@@ -37,7 +37,7 @@ evidence-first* policy.
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 python -m pytest            # full suite (SQLite)
-UAO_TEST_PG=1 python -m pytest tests/dist   # distributed suite on PostgreSQL (needs pgserver or UAO_TEST_PG_URL)
+UAO_TEST_PG_URL=postgresql://USER:PASSWORD@HOST:5432/postgres python -m pytest tests/distributed   # also on PostgreSQL (or pip install pgserver)
 python3 tools/roadmap_audit.py roadmap/ROADMAP.csv
 python3 tools/build_active_roadmap.py --check
 ```

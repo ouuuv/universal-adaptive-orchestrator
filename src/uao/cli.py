@@ -142,6 +142,23 @@ def _settings(args: argparse.Namespace) -> Settings:
 
 
 def main(argv: list[str] | None = None) -> int:
+    import sys
+
+    raw = list(sys.argv[1:] if argv is None else argv)
+    # Distributed runtime entry points (ADR-0007/0009); the legacy local-mode
+    # commands below are unchanged.
+    if raw and raw[0] == "server":
+        from .distributed.server import main_server
+
+        return main_server(raw[1:])
+    if raw and raw[0] == "worker":
+        from .distributed.worker import main_worker
+
+        return main_worker(raw[1:])
+    if raw and raw[0] == "dist":
+        from .distributed.ctl import main_ctl
+
+        return main_ctl(raw[1:])
     parser = build_parser()
     args = parser.parse_args(argv)
     settings = _settings(args)
