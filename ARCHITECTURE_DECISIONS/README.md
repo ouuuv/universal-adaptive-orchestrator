@@ -25,3 +25,6 @@ here. An ADR is never deleted; superseded ADRs are marked `superseded by`.
 | [0018](0018-human-tasks.md) | Human work items: responsibility, refusal, escalation, shifts | accepted | UAO-P06-109 |
 | [0019](0019-ot-gateway-implementation.md) | OT gateway implementation (amends 0011) | accepted | UAO-P04-101, UAO-P04-102 |
 | [0020](0020-enterprise-connectors.md) | REST routes in the HTTP connector; ERP simulator | accepted | UAO-P04-103, UAO-P11-103 |
+| [0021](0021-sandbox-sbom.md) | bubblewrap sandbox for process connectors/importer; CycloneDX SBOM (amends 0013) | accepted | UAO-P08-005, UAO-P08-103, UAO-P08-003 |
+| [0022](0022-audit-anchoring.md) | External HMAC anchoring of the audit hash chain | accepted | UAO-P08-104, UAO-P08-008 |
+| [0023](0023-abac-extension.md) | ABAC: classification/clearance, read paths, site-scoped approvals | accepted | UAO-P08-101, UAO-P08-004 |

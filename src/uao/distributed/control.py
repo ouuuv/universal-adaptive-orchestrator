@@ -233,6 +233,14 @@ class ControlPlane:
             raise DistError(f"invalid roles: {sorted(bad or {'node'})}")
         if "admin" in roles and actor.tenant_id != "*" and tenant_id != actor.tenant_id:
             raise Forbidden("cannot grant admin outside own tenant")
+        from ..security import abac
+
+        attrs = dict(attrs or {})
+        if "clearance" in attrs and attrs["clearance"] not in abac.LEVELS:
+            raise DistError(f"attrs.clearance must be one of {list(abac.LEVELS)}")
+        if "sites" in attrs and (not isinstance(attrs["sites"], list)
+                                 or not all(isinstance(x, str) and x for x in attrs["sites"])):
+            raise DistError("attrs.sites must be a list of site ids")
 
         def _tx(tx: Tx) -> dict:
             if not tx.scalar("SELECT COUNT(*) FROM uao_tenants WHERE tenant_id=?", (tenant_id,)):
@@ -479,6 +487,12 @@ class ControlPlane:
                     if (s.get("requirements") or {}).get("pool", "ot-gateway") != "ot-gateway":
                         raise DistError(f"step {s['id']}: OT capabilities run only in pool 'ot-gateway'")
                     req["pool"], req["trust"] = "ot-gateway", "high"
+                    tag_sites = [t[5:] for t in manifest.get("tags") or [] if t.startswith("site:") and t[5:] != "*"]
+                    if tag_sites:
+                        # the gateway serves one site: route there and scope approvals to it (ADR-0023)
+                        if req["site"] not in ("*", tag_sites[0]):
+                            raise DistError(f"step {s['id']}: capability serves site {tag_sites[0]!r} only")
+                        req["site"] = tag_sites[0]
                     if not idempotent:
                         requires_approval = True
                         s = {**s, "approvers": list(OT_WRITE_APPROVERS),
@@ -658,6 +672,9 @@ class ControlPlane:
                 raise Forbidden("approver role required")
             if actor.principal_id == row["requested_by"]:
                 raise Forbidden("requester cannot approve own request")
+            site = loads(row["context_json"], {}).get("site")
+            if site and not self._approver_site_ok(tx, actor, row["tenant_id"], site):
+                raise Forbidden("ABAC: approver is not authorised for this site", detail={"site": site})
             decisions = loads(row["decisions_json"], [])
             if any(d["by"] == actor.principal_id for d in decisions):
                 raise Conflict("already decided by this approver")
@@ -691,6 +708,22 @@ class ControlPlane:
         return self.store.run_tx(_tx)
 
     # ================================================================== nodes
+    @staticmethod
+    def _approver_site_ok(tx: Tx, actor: Principal, tenant_id: str, site: str) -> bool:
+        """ABAC for approvals: a site-restricted approver may only decide for its sites.
+
+        ``attrs.sites`` holds domain Site entity ids; a node/gateway site label matches the Site entity
+        with that key, or the label itself.
+        """
+        from ..security import abac
+
+        sites = abac.sites_of(actor)
+        if sites is None or site in sites:
+            return True
+        row = tx.query_one("SELECT entity_id FROM uao_entities WHERE tenant_id=? AND type='Site' AND key=?",
+                           (tenant_id, site))
+        return bool(row and row["entity_id"] in sites)
+
     def create_enrollment_token(self, actor: Principal, *, pool: str, site: str, trust: str = "standard",
                                 labels: dict | None = None, tenant_id: str | None = None,
                                 ttl: float | None = None) -> dict:

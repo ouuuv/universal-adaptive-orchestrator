@@ -1,0 +1,255 @@
+=========================== short test summary info ============================
+PASSED tests/distributed/test_abac.py::test_policy_function_is_deterministic
+PASSED tests/distributed/test_abac.py::test_site_scope_applies_to_every_read_path[sqlite]
+PASSED tests/distributed/test_abac.py::test_classification_vs_clearance[sqlite]
+PASSED tests/distributed/test_abac.py::test_principal_attributes_are_validated[sqlite]
+PASSED tests/distributed/test_abac.py::test_ot_steps_are_routed_to_the_gateway_site_and_approvals_are_site_scoped[sqlite]
+PASSED tests/distributed/test_audit_anchor.py::test_anchor_only_when_head_moves_and_anchors_chain[sqlite]
+PASSED tests/distributed/test_audit_anchor.py::test_tail_truncation_is_detected_only_with_anchors[sqlite]
+PASSED tests/distributed/test_audit_anchor.py::test_tail_rewrite_with_recomputed_hashes_is_detected[sqlite]
+PASSED tests/distributed/test_audit_anchor.py::test_edits_to_the_anchor_file_are_detected[sqlite]
+PASSED tests/distributed/test_audit_anchor.py::test_replica_anchorer_and_offline_cli[sqlite]
+PASSED tests/distributed/test_audit_anchor.py::test_short_anchor_key_is_rejected[sqlite]
+PASSED tests/distributed/test_cluster_processes.py::test_multi_replica_crash_and_pause_failover_without_duplicates[sqlite]
+PASSED tests/distributed/test_cluster_processes.py::test_worker_kill_reroutes_and_resumes_from_checkpoint[sqlite]
+PASSED tests/distributed/test_cluster_processes.py::test_side_effect_not_duplicated_after_worker_crash[sqlite-crash_after_effect]
+PASSED tests/distributed/test_cluster_processes.py::test_side_effect_not_duplicated_after_worker_crash[sqlite-crash_after_begin]
+PASSED tests/distributed/test_cluster_processes.py::test_site_partition_safe_stop_then_reroute[sqlite]
+PASSED tests/distributed/test_cluster_processes.py::test_site_partition_store_and_forward_completes_offline[sqlite]
+PASSED tests/distributed/test_cluster_processes.py::test_node_drain_upgrade_and_deregister[sqlite]
+PASSED tests/distributed/test_cluster_processes.py::test_outbox_webhook_retries_then_dlq_and_replay[sqlite]
+PASSED tests/distributed/test_cluster_processes.py::test_backpressure_returns_429[sqlite]
+PASSED tests/distributed/test_cluster_processes.py::test_cli_against_live_cluster[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_migrations_are_versioned_reversible_and_non_destructive[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_partition_ownership_and_fencing_rejects_stale_owner[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_concurrent_coordinators_never_commit_with_two_owners[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_stale_report_after_reclaim_is_stored_but_not_applied[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_claim_matching_pool_site_labels_trust_and_tenant[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_unknown_effect_is_reconciled_not_repeated[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_unknown_effect_without_reconcile_needs_human_and_resumes[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_retry_with_backoff_then_fail[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_saga_compensation_runs_in_reverse[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_pause_resume_cancel[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_two_person_approval_with_scope_binding[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_quotas_backpressure_deadline_and_budget[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_tenant_isolation_and_role_checks[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_invalid_plans_rejected[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_submission_idempotency_key[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_node_drain_deregister_and_lost[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_outbox_ordering_retry_and_dead_letter[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_inbox_deduplicates[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_audit_chain_detects_tampering[sqlite]
+PASSED tests/distributed/test_core_inproc.py::test_backup_restore_roundtrip[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_model_covers_every_mandated_entity_type
+PASSED tests/distributed/test_domain_inproc.py::test_entity_validation_versioning_state_machines_and_archive[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_relations_are_typed_and_dependency_cycles_rejected[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_provenance_trust_and_fact_supersession[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_impact_analysis_follows_hierarchy_and_dependencies[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_export_import_roundtrip_is_all_or_nothing[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_tenant_isolation_and_abac_site_scope[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_human_task_shift_assignment_refusal_escalation_and_completion[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_unaccepted_task_escalates_on_timeout_and_accept_is_exclusive[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_unassigned_task_picks_up_people_when_their_shift_starts[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_forbid_requester_and_cancel_closes_human_task[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_invalid_human_and_domain_step_specs_are_rejected[sqlite]
+PASSED tests/distributed/test_domain_inproc.py::test_domain_step_failure_rolls_back_partial_writes[sqlite]
+PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://127.0.0.1/x]
+PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://localhost:8080/]
+PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://10.0.0.5/]
+PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://192.168.1.1/]
+PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://172.16.0.1/]
+PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://169.254.169.254/latest/meta-data/]
+PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://[::1]/]
+PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://[fd00::1]/]
+PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://0.0.0.0/]
+PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://[::ffff:127.0.0.1]/]
+PASSED tests/distributed/test_egress.py::test_bad_schemes_and_credentials_blocked[file:///etc/passwd]
+PASSED tests/distributed/test_egress.py::test_bad_schemes_and_credentials_blocked[gopher://x/]
+PASSED tests/distributed/test_egress.py::test_bad_schemes_and_credentials_blocked[ftp://example.com/]
+PASSED tests/distributed/test_egress.py::test_bad_schemes_and_credentials_blocked[http://user:pw@example.com/]
+PASSED tests/distributed/test_egress.py::test_hostname_resolving_to_private_address_blocked
+PASSED tests/distributed/test_egress.py::test_public_and_allowlisted_allowed
+PASSED tests/distributed/test_egress.py::test_effect_connector_does_not_follow_redirects
+PASSED tests/distributed/test_http_routes.py::test_routes_idempotency_and_reconcile_lookup
+PASSED tests/distributed/test_http_routes.py::test_business_errors_are_not_retryable
+PASSED tests/distributed/test_http_routes.py::test_auth_required
+PASSED tests/distributed/test_http_routes.py::test_redirects_are_not_followed_and_egress_enforced
+PASSED tests/distributed/test_http_routes.py::test_erp_fault_injection_needs_admin_token
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation0-safety tag]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation1-safety tag]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation2-exact tags]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation3-only setpoint]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation4-numeric min and max]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation5-mode is read-only]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation6-cannot be bypassed]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation7-plaintext]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation8-real-time]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation9-deny by default]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation10-mode must be]
+PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation11-digital-twin]
+PASSED tests/distributed/test_ot_gateway.py::test_default_mode_is_read_only
+PASSED tests/distributed/test_ot_gateway.py::test_read_allowlist_auth_and_provenance
+PASSED tests/distributed/test_ot_gateway.py::test_read_rate_limit
+PASSED tests/distributed/test_ot_gateway.py::test_read_only_gateway_denies_writes
+PASSED tests/distributed/test_ot_gateway.py::test_write_policy_chain
+PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[estop]
+PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[reset]
+PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[start]
+PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[stop]
+PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[bypass_interlock]
+PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[realtime]
+PASSED tests/distributed/test_ot_gateway.py::test_plant_interlocks_are_independent_of_uao
+PASSED tests/distributed/test_ot_gateway.py::test_digital_twin_rejects_setpoints_that_would_trip
+PASSED tests/distributed/test_ot_gateway.py::test_overtemp_fault_latches_until_local_reset
+PASSED tests/distributed/test_ot_gateway.py::test_audit_chain_records_every_decision
+PASSED tests/distributed/test_ot_gateway.py::test_gateway_runs_as_separate_process
+PASSED tests/distributed/test_scenarios.py::test_enterprise_procure_to_pay[sqlite]
+PASSED tests/distributed/test_scenarios.py::test_enterprise_budget_exceeded_stops_before_any_erp_call[sqlite]
+PASSED tests/distributed/test_scenarios.py::test_factory_alarm_to_maintenance_quality_setpoint_delivery[sqlite]
+PASSED tests/distributed/test_scenarios.py::test_factory_setpoint_refused_by_plant_interlock[sqlite]
+PASSED tests/security/test_sandbox.py::test_no_network_even_to_host_loopback
+PASSED tests/security/test_sandbox.py::test_host_files_secrets_and_env_are_invisible
+PASSED tests/security/test_sandbox.py::test_readonly_binds_cannot_be_modified
+PASSED tests/security/test_sandbox.py::test_cpu_memory_and_wall_clock_limits
+PASSED tests/security/test_sandbox.py::test_background_children_do_not_survive_the_sandbox
+PASSED tests/security/test_sandbox.py::test_fails_closed_without_bubblewrap
+PASSED tests/security/test_sandbox.py::test_process_connector_runs_inside_sandbox_when_required
+PASSED tests/security/test_sandbox.py::test_distributed_worker_enables_sandbox_by_default
+PASSED tests/security/test_sandbox.py::test_quarantined_import_is_tested_only_in_isolation
+PASSED tests/security/test_sandbox.py::test_failing_isolation_test_keeps_state_and_is_audited
+PASSED tests/security/test_sbom.py::test_sbom_covers_every_requirement_with_version_purl_and_hash
+PASSED tests/security/test_sbom.py::test_sbom_check_detects_a_missing_component
+PASSED tests/test_api.py::test_health
+PASSED tests/test_api.py::test_capabilities_listed
+PASSED tests/test_api.py::test_goal_run
+PASSED tests/test_api.py::test_workflow_detail
+PASSED tests/test_api.py::test_import_and_transition
+PASSED tests/test_api.py::test_roadmap_endpoints
+PASSED tests/test_api.py::test_events_and_audit
+PASSED tests/test_api.py::test_dashboard_served
+PASSED tests/test_api.py::test_unknown_capability_404
+PASSED tests/test_baseline_integrity.py::test_original_zip_hash
+PASSED tests/test_baseline_integrity.py::test_zip_has_17_files_and_unpacked_copy_matches
+PASSED tests/test_baseline_integrity.py::test_baseline_roadmap_identical_to_package
+PASSED tests/test_baseline_integrity.py::test_baseline_roadmap_audit_reports_known_cycles
+PASSED tests/test_baseline_integrity.py::test_active_roadmap_up_to_date_superset_and_acyclic
+PASSED tests/test_baseline_integrity.py::test_traceability_matrix_current_and_paths_exist
+PASSED tests/test_connectors.py::test_builtin_normalizer
+PASSED tests/test_connectors.py::test_builtin_unsupported_operation
+PASSED tests/test_connectors.py::test_process_connector
+PASSED tests/test_connectors.py::test_mcp_connector
+PASSED tests/test_connectors.py::test_http_connector
+PASSED tests/test_connectors.py::test_human_connector_requests_approval
+PASSED tests/test_importer.py::test_import_manifest_quarantines
+PASSED tests/test_importer.py::test_import_path_detects_manifest
+PASSED tests/test_importer.py::test_import_path_flags_secrets
+PASSED tests/test_importer.py::test_import_path_flags_executables
+PASSED tests/test_importer.py::test_invalid_manifest_is_a_finding
+PASSED tests/test_integration.py::test_full_lifecycle
+PASSED tests/test_integration.py::test_multi_capability_chain
+PASSED tests/test_models.py::test_manifest_requires_operations
+PASSED tests/test_models.py::test_manifest_rejects_duplicate_operations
+PASSED tests/test_models.py::test_manifest_rejects_bad_capability_id
+PASSED tests/test_models.py::test_task_transition_allows_happy_path
+PASSED tests/test_models.py::test_task_transition_rejects_illegal
+PASSED tests/test_models.py::test_lifecycle_transition_rejects_skip
+PASSED tests/test_models.py::test_lifecycle_happy_path
+PASSED tests/test_planner.py::test_explicit_plan_builds_edges
+PASSED tests/test_planner.py::test_unknown_capability_rejected
+PASSED tests/test_planner.py::test_cycle_rejected
+PASSED tests/test_planner.py::test_duplicate_step_ids_rejected
+PASSED tests/test_planner.py::test_heuristic_plan_matches_active_capabilities
+PASSED tests/test_planner.py::test_template_resolution
+PASSED tests/test_planner.py::test_template_resolution_nested
+PASSED tests/test_policy.py::test_low_risk_does_not_require_approval
+PASSED tests/test_policy.py::test_high_risk_requires_approval
+PASSED tests/test_policy.py::test_manual_autonomy_requires_approval
+PASSED tests/test_policy.py::test_operation_flag_requires_approval
+PASSED tests/test_policy.py::test_inactive_capability_denied
+PASSED tests/test_policy.py::test_inline_secret_blocked
+PASSED tests/test_policy.py::test_grant_and_revoke
+PASSED tests/test_policy.py::test_untrusted_context_cannot_set_policy
+PASSED tests/test_registry.py::test_register_and_get
+PASSED tests/test_registry.py::test_duplicate_registration_rejected
+PASSED tests/test_registry.py::test_unknown_capability_raises
+PASSED tests/test_registry.py::test_activation_requires_health
+PASSED tests/test_registry.py::test_activation_requires_owner
+PASSED tests/test_registry.py::test_full_lifecycle_and_history
+PASSED tests/test_registry.py::test_disable_active_capability
+PASSED tests/test_roadmap.py::test_load_csv
+PASSED tests/test_roadmap.py::test_validate_detects_known_cycles
+PASSED tests/test_roadmap.py::test_stats
+PASSED tests/test_roadmap.py::test_duplicate_work_id_rejected
+PASSED tests/test_roadmap.py::test_evidence_required
+PASSED tests/test_roadmap.py::test_add_evidence_and_close
+PASSED tests/test_roadmap.py::test_find_similar
+PASSED tests/test_roadmap.py::test_unknown_work_item
+PASSED tests/test_validation.py::test_valid_payload
+PASSED tests/test_validation.py::test_invalid_payload_reports_path
+PASSED tests/test_validation.py::test_missing_required_field
+PASSED tests/test_validation.py::test_empty_schema_accepts_anything
+PASSED tests/test_validation.py::test_trust_labels
+PASSED tests/test_workflow.py::test_end_to_end_success
+PASSED tests/test_workflow.py::test_retry_then_fail
+PASSED tests/test_workflow.py::test_partial_failure_cancels_dependents
+PASSED tests/test_workflow.py::test_approval_pause_and_resume
+PASSED tests/test_workflow.py::test_rejected_approval_fails_task
+PASSED tests/test_workflow.py::test_cancel_workflow
+PASSED tests/test_workflow.py::test_idempotent_invocation
+PASSED tests/test_workflow.py::test_workflow_events_recorded
+SKIPPED [1] tests/distributed/test_abac.py:64: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_abac.py:90: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_abac.py:118: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_abac.py:136: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_audit_anchor.py:43: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_audit_anchor.py:56: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_audit_anchor.py:69: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_audit_anchor.py:85: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_audit_anchor.py:106: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_audit_anchor.py:128: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_cluster_processes.py:48: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_cluster_processes.py:92: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [2] tests/distributed/test_cluster_processes.py:109: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_cluster_processes.py:142: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_cluster_processes.py:171: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_cluster_processes.py:191: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_cluster_processes.py:221: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_cluster_processes.py:244: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_cluster_processes.py:256: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:90: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:119: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:144: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:197: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:225: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:252: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:279: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:309: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:322: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:343: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:361: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:384: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:406: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:429: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:442: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:451: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:479: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:521: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:526: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_core_inproc.py:535: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:117: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:156: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:173: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:215: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:232: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:255: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:295: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:335: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:369: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:382: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:405: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_domain_inproc.py:418: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_scenarios.py:147: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_scenarios.py:245: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_scenarios.py:264: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_scenarios.py:369: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+198 passed, 56 skipped in 118.69s (0:01:58)

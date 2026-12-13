@@ -3,7 +3,9 @@
 Importing is deliberately not the same as trusting. A source is copied into a
 quarantine area, fingerprinted, statically inspected and only then registered
 in the QUARANTINED lifecycle state. Nothing is executed here (UAO-DOC-04
-sections 4 and 4.2).
+sections 4 and 4.2). The only execution path for imported code is
+``test_in_isolation``, which runs the quarantined copy inside the bubblewrap
+sandbox (no network, private filesystem view, resource limits; ADR-0021).
 """
 
 from __future__ import annotations
@@ -156,6 +158,69 @@ class Importer:
             data={"digest": digest, "risk_flags": risk_flags},
         )
         return report
+
+    # ------------------------------------------------------------------ test in isolation
+    def test_in_isolation(self, import_id: str, operation: str, payload: dict[str, Any] | None = None, *,
+                          actor: str = "system", timeout_seconds: float = 30.0) -> dict[str, Any]:
+        """Run one operation of a quarantined process capability inside the sandbox.
+
+        The capability must be INSPECTED (a human has reviewed the static
+        findings). Success moves it to TESTED; failure keeps the state and is
+        recorded as a finding. Network access is never available.
+        """
+        from .connectors.base import InvocationContext
+        from .connectors.process import ProcessConnector
+        from .errors import UAOError
+
+        if not re.fullmatch(r"imp_[A-Za-z0-9]+", import_id or ""):
+            raise ValidationError("invalid import id")
+        qdir = (self.settings.store_root / "quarantine" / import_id).resolve()
+        if not qdir.is_dir():
+            raise ValidationError(f"unknown import: {import_id}")
+        manifest_path = self._find_manifest(qdir)
+        if manifest_path is None:
+            raise ValidationError("quarantined import has no manifest")
+        manifest = self.registry.load_manifest_file(manifest_path)
+        record = self.registry.get(manifest.capability_id)
+        if record.lifecycle_state is not LifecycleState.INSPECTED:
+            raise ValidationError(
+                f"capability must be INSPECTED before testing (is {record.lifecycle_state.value})")
+        if manifest.protocol != "process-json-stdio":
+            raise ValidationError("test in isolation supports process-json-stdio capabilities only")
+        command = []
+        for arg in (manifest.entrypoint or {}).get("command") or []:
+            cand = (manifest_path.parent / arg).resolve() if isinstance(arg, str) and not arg.startswith("-") else None
+            if cand is not None and cand.is_file() and str(cand).startswith(str(qdir)):
+                command.append(str(cand))
+            else:
+                command.append(arg)
+        perms = dict(manifest.permissions or {})
+        perms["sandbox"] = True
+        perms["filesystem"] = [str(qdir)]
+        isolated = manifest.model_copy(update={"entrypoint": {**(manifest.entrypoint or {}), "command": command},
+                                               "permissions": perms})
+        connector = ProcessConnector(isolated, self.settings)
+        ctx = InvocationContext(task_id=new_id("tst"), workflow_id="isolation-test", trace_id=new_id("trc"),
+                                idempotency_key=new_id("idk"), timeout_seconds=int(timeout_seconds))
+        outcome: dict[str, Any]
+        try:
+            env = connector.invoke(operation, payload or {}, ctx)
+            outcome = {"status": "passed", "output": env.output,
+                       "isolation": (env.provenance or {}).get("isolation")}
+        except UAOError as exc:
+            outcome = {"status": "failed", "error": str(exc),
+                       "category": getattr(getattr(exc, "category", None), "value", None)}
+        if outcome["status"] == "passed":
+            self.registry.transition(manifest.capability_id, LifecycleState.TESTED, actor=actor,
+                                     reason=f"isolation test passed ({operation})")
+        self.audit.record(actor=actor, action="capability.test_in_isolation", resource_type="import",
+                          resource_id=import_id,
+                          detail={"capability_id": manifest.capability_id, "operation": operation,
+                                  "status": outcome["status"], "isolation": outcome.get("isolation"),
+                                  "error": outcome.get("error")})
+        state = self.registry.get(manifest.capability_id).lifecycle_state.value
+        return {"import_id": import_id, "capability_id": manifest.capability_id, "operation": operation,
+                "state": state, **outcome}
 
     # ------------------------------------------------------------------ internals
     def _copy_and_fingerprint(self, source: Path, dest: Path) -> tuple[list[str], str]:

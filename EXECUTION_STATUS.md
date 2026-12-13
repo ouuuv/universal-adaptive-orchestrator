@@ -1,6 +1,6 @@
 # حالة التنفيذ — UAO
 
-آخر تحديث: 2026-12-13 — المرحلة 2 (المؤسسة/المصنع وبوابة OT).
+آخر تحديث: 2026-12-13 — المرحلة 3أ (الأمن: sandbox، SBOM، تثبيت التدقيق، ABAC).
 
 القاعدة: لا يوضع DONE دون دليل قابل لإعادة التحقق. البوابات غير المنفذة مكتوبة صراحة **لم تُختبر بعد**.
 
@@ -11,7 +11,8 @@
 | 0 | فحص المستودع، تقرير خط الأساس، الحزمة الأصلية، تدقيق خارطة الطريق، التتبع، ADRs، ملفات الحوكمة، CI | منجز (PR #1 مدمج، CI أخضر) | `docs/BASELINE_REPORT_2026-12-13.md`، `TEST_EVIDENCE/baseline/` |
 | 1 | مخزن حالة متعدد المحركات، ملكية الأقسام بـfencing، صف الإرسال بالـleases، العمال، outbox/inbox/DLQ، سجل الآثار، الموافقات، الحصص، saga، النسخ/الاستعادة، CLI | منجز على مضيف واحد (PR #7) | `tests/distributed/`، `TEST_EVIDENCE/phase1/`، وظيفة CI `distributed-postgres` |
 | 2 | نموذج المؤسسة/المصنع، المهام البشرية، بوابة OT والمحاكي، السيناريوهات | منجز محلياً على محاكيات (فرع `phase2/enterprise-ot`، PR المرحلة 2) | `tests/distributed/test_domain_inproc.py`، `test_ot_gateway.py`، `test_scenarios.py`، `test_http_routes.py`، `TEST_EVIDENCE/phase2/` |
-| 3 | الأمن (ABAC، sandbox، SBOM)، الرصد، القياس، RPO/RTO، الواجهة الإدارية الحقيقية | لم يبدأ | — |
+| 3أ | الأمن: sandbox بـbubblewrap، SBOM، تثبيت خارجي لسلسلة التدقيق، ABAC | منجز محلياً (فرع `phase3/security`) | `TEST_EVIDENCE/phase3/` |
+| 3ب | الرصد OTel، القياس p50/p95/p99، تمرين RPO/RTO، فشل القاعدة، الواجهة الإدارية الحقيقية | قيد التنفيذ | — |
 
 ## ما أُنجز في المرحلة 1 (مع حدوده)
 
@@ -26,9 +27,9 @@
 | Outbox/Inbox/DLQ، ترتيب لكل سير عمل، إعادة تشغيل | `outbox.py` | webhooks فاشلة ثم ناجحة، DLQ ثم replay، إزالة تكرار inbox | at-least-once فقط، لا ادعاء exactly-once |
 | إيقاف/استئناف/إلغاء، retry مع backoff، saga تعويض عكسي، مهل، ميزانية، حصص، back-pressure (429) | `coordinator.py` | `test_core_inproc.py` | حدود لكل قدرة/عقدة جزئية |
 | موافقات بشخصين، فصل الواجبات، ربط بالنطاق (scope_hash) | `control.py` | `test_two_person_approval_with_scope_binding` | المناوبات والتصعيد في المرحلة 2 |
-| عزل المستأجرين وRBAC | `control.py` | `test_tenant_isolation_and_role_checks` | ABAC في المرحلة 3 |
+| عزل المستأجرين وRBAC | `control.py` | `test_tenant_isolation_and_role_checks` | ABAC أُضيف في المرحلة 3أ (ADR-0023) |
 | حماية SSRF للاتصالات الصادرة، منع تتبع إعادة التوجيه | `src/uao/security/egress.py` | `tests/distributed/test_egress.py` | DNS rebinding خطر متبقٍ موثق؛ موصل HTTP وموصل بوابة OT مربوطان في المرحلة 2 (`UAO_EGRESS_ENFORCE=1` افتراضياً في العمال) |
-| سجل تدقيق بسلسلة بصمات منفصل عن السجلات | `audit.py` | كشف التعديل | الاقتطاع من الذيل يحتاج تثبيتاً خارجياً (المرحلة 3) |
+| سجل تدقيق بسلسلة بصمات منفصل عن السجلات | `audit.py` | كشف التعديل | التثبيت الخارجي أُضيف في المرحلة 3أ (ADR-0022) |
 | نسخ احتياطي/استعادة منطقية عبر المحركين | `backup.py` | `test_backup_restore_roundtrip` | **RPO/RTO لم يُقس بعد** |
 | API + CLI (`uao server|worker|dist`) | `server.py`، `ctl.py` | `test_cli_against_live_cluster` | الواجهة الإدارية `/admin` ما زالت placeholder |
 
@@ -44,6 +45,17 @@
 | فرض pool `ot-gateway` وثقة `high` لقدرات OT، ورفض أي pool آخر | `control.py` | `test_scenarios.py` (رفض تجاوز الـpool) | — |
 | موصل HTTP بمسارات REST وIdempotency-Key وtraceparent ومنع إعادة التوجيه، ومحاكي ERP (أوامر شراء، استلام، فواتير، دفع بموافقة، مخزون، موظفون) مع حقن أعطال | `connectors/http.py`، `src/uao/sim/erp.py` (ADR-0020) | `test_http_routes.py`؛ سيناريو مشتريات حتى الدفع مع ضياع الاستجابة بعد الإيداع → مصالحة، عدد أوامر الشراء المقاس عند ERP = 1 | ERP محاكٍ؛ **لا ERP حقيقي** |
 | سيناريو مصنع: إنذار → صيانة (رفض + تصعيد) → جودة → نقطة ضبط بموافقة دورين → تسليم؛ وكتابة ترفضها interlocks المنشأة | `tests/distributed/test_scenarios.py` | على SQLite وPostgreSQL | محاكاة على مضيف واحد |
+
+## ما أُنجز في المرحلة 3أ (مع حدوده)
+
+| القدرة | التنفيذ | الاختبار | الحدود |
+|---|---|---|---|
+| صندوق عزل bubblewrap: بلا شبكة، بلا رؤية لملفات المضيف أو بيئته، ربط للقراءة فقط، حدود CPU/ذاكرة/ملفات/وقت، يرفض التشغيل عند غيابه | `src/uao/security/sandbox.py` (ADR-0021) | `tests/security/test_sandbox.py` (10 اختبارات)؛ CI يثبت bubblewrap ويفرض `UAO_REQUIRE_SANDBOX=1` | لا seccomp ولا `RLIMIT_NPROC`؛ ليس بديلاً عن VM/gVisor للشيفرة العدائية (غير مُختبر) |
+| موصلات process داخل الصندوق افتراضياً في العمال الموزعين؛ رفض طلب الشبكة | `connectors/process.py`، `worker.py` | `test_process_connector_runs_inside_sandbox_when_required`، `test_distributed_worker_enables_sandbox_by_default` | — |
+| اختبار المستورد في العزل (INSPECTED → TESTED) مع تدقيق | `importer.py`، `POST /api/imports/{id}/test` | `test_quarantined_import_is_tested_only_in_isolation` | process-json-stdio فقط |
+| SBOM بصيغة CycloneDX 1.5 (purl، ترخيص، SHA-256) | `tools/sbom.py` | `tests/security/test_sbom.py`؛ يُولَّد ويُرفع في CI | فحص الثغرات مقابل OSV ليس بوابة بعد |
+| تثبيت خارجي لسلسلة التدقيق بـHMAC يكشف الاقتطاع وإعادة الكتابة الكاملة | `distributed/audit.py`، `uao audit-verify` (ADR-0022) | `tests/distributed/test_audit_anchor.py` على المحركين | نافذة التعرض = فترة التثبيت؛ مسار الشاهد غير مُختبر؛ WORM غير مُختبر |
+| ABAC: المواقع والتصنيف/التصريح على كل قراءة وكتابة (404 للمخفي)، منع التصدير، توجيه OT حسب الموقع، موافقات حسب الموقع | `security/abac.py`، `domain/service.py`، `control.py` (ADR-0023) | `tests/distributed/test_abac.py` على المحركين | قوائم سير العمل/المهام/التدقيق غير مرشحة حسب الموقع؛ لا قواعد زمنية/سياقية |
 
 ## تقسيم المهام والملكية
 

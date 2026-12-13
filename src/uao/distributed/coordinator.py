@@ -545,6 +545,9 @@ class Coordinator:
                    "input": loads(task["input_json"], {}), "assignee": meta.get("assignee")}
             if meta.get("require_each_role"):
                 ctx["require_each_role"] = True
+            task_site = loads(task["requirements_json"], {}).get("site")
+            if task_site and task_site != "*":
+                ctx["site"] = task_site            # approvals are site-scoped for ABAC (ADR-0023)
             self._create_approval(tx, wf, task, kind=kind, action=task["kind"] if task["kind"] != "capability"
                                   else f"{task['capability_id']}.{task['operation']}", roles=roles,
                                   required=int(meta.get("required_approvals", 1)), context=ctx, t=t)

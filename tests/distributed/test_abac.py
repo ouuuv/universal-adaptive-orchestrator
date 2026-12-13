@@ -1,0 +1,158 @@
+"""ABAC: site scope and data classification on every domain read/write, site-scoped approvals (ADR-0023).
+
+SQLite and PostgreSQL (store_kind fixture).
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from inproc import Env
+from uao.distributed.builtin_manifests import ot_gateway_manifest
+from uao.distributed.common import DistError, Forbidden, NotFound
+from uao.domain.service import DomainAPI
+from uao.security import abac
+
+
+@pytest.fixture
+def env(store_url):
+    e = Env(store_url)
+    e.dom = DomainAPI(e.store)
+    e.coordinator("A")
+    yield e
+    e.close()
+
+
+def ent(env, etype, key, parent=None, actor=None, **attrs):
+    return env.dom.upsert(actor or env.admin, {"tenant_id": "acme", "type": etype, "key": key, "name": key,
+                                               "parent": parent, "attrs": attrs})
+
+
+def principal(env, roles, **attrs):
+    res = env.cp.create_principal(env.admin, tenant_id="acme", name="p", roles=roles, attrs=attrs)
+    return env.cp.authenticate(res["token"])
+
+
+def two_sites(env):
+    ent(env, "Org", "acme-co")
+    s1 = ent(env, "Site", "plant1", "Org:acme-co")["entity_id"]
+    s2 = ent(env, "Site", "plant2", "Org:acme-co")["entity_id"]
+    ent(env, "Line", "L1", "Site:plant1")
+    ent(env, "Line", "L2", "Site:plant2")
+    ent(env, "Machine", "M1", "Line:L1")
+    ent(env, "Machine", "M2", "Line:L2")
+    env.dom.link(env.admin, {"tenant_id": "acme", "type": "depends_on", "src": "Line:L1", "dst": "Line:L2"})
+    return s1, s2
+
+
+def test_policy_function_is_deterministic():
+    class P:
+        is_admin = False
+
+        def __init__(self, attrs):
+            self.attrs = attrs
+
+    assert abac.explain(P({}), site_id=None, classification=None).allow
+    assert abac.explain(P({"sites": ["s1"]}), site_id="s2", classification="public").reason == "site_not_authorised"
+    assert abac.explain(P({"sites": ["s1"]}), site_id=None, classification="public").reason == "site_not_authorised"
+    assert abac.explain(P({"sites": ["*"]}), site_id="s2", classification="internal").allow
+    assert abac.explain(P({}), site_id=None, classification="confidential").reason == "clearance_insufficient"
+    assert abac.explain(P({"clearance": "restricted"}), site_id=None, classification="restricted").allow
+    assert abac.classification_of({"classification": "bogus"}) == "restricted"   # unknown = most sensitive
+
+
+def test_site_scope_applies_to_every_read_path(env):
+    s1, s2 = two_sites(env)
+    env.dom.record_fact(env.admin, {"tenant_id": "acme", "subject": "Machine:M2", "predicate": "temp", "value": 70,
+                             "provenance": {"source": "sensor"}})
+    op1 = principal(env, ["operator"], sites=[s1])
+    # entity, history, facts, impact of a foreign-site object: not found (no existence oracle)
+    for call in (lambda: env.dom.get(op1, "Machine:M2"), lambda: env.dom.history(op1, "Machine:M2"),
+                 lambda: env.dom.facts(op1, "Machine:M2"), lambda: env.dom.impact(op1, "Line:L2")):
+        with pytest.raises(NotFound):
+            call()
+    # own site is readable; neighbours from the other site are filtered
+    res = env.dom.get(op1, "Line:L1")
+    assert res["entity"]["site_id"] == s1
+    assert res["outgoing"] == []                       # depends_on -> Line:L2 (plant2) hidden
+    assert {c["key"] for c in res["children"]} == {"M1"}
+    assert {e["key"] for e in env.dom.list(op1, etype="Machine")} == {"M1"}
+    # impact discloses how many impacted objects were hidden
+    imp = env.dom.impact(env.admin, "Line:L2", tenant_id="acme")
+    assert any(i["ref"] == "Line:L1" for i in imp["impacted"])
+    # linking to an invisible entity is refused as not found
+    with pytest.raises(NotFound):
+        env.dom.link(op1, {"type": "depends_on", "src": "Line:L1", "dst": "Machine:M2"})
+    with pytest.raises(Forbidden):
+        env.dom.export(op1)
+
+
+def test_classification_vs_clearance(env):
+    s1, _ = two_sites(env)
+    ent(env, "Policy", "safety-case", "Site:plant1", classification="restricted")
+    ent(env, "Policy", "handbook", "Site:plant1", classification="public")
+    internal = principal(env, ["operator"])
+    confidential = principal(env, ["operator"], clearance="confidential")
+    restricted = principal(env, ["operator", "auditor"], clearance="restricted")
+
+    with pytest.raises(NotFound):
+        env.dom.get(internal, "Policy:safety-case")
+    assert env.dom.get(restricted, "Policy:safety-case")["entity"]["key"] == "safety-case"
+    assert {e["key"] for e in env.dom.list(internal, etype="Policy")} == {"handbook"}
+    imp = env.dom.impact(internal, "Site:plant1")
+    assert imp["hidden_by_policy"] >= 1
+    # writing data above one's clearance is forbidden; so is changing a restricted object
+    with pytest.raises(Forbidden):
+        ent(env, "Policy", "secret2", "Site:plant1", actor=confidential, classification="restricted")
+    with pytest.raises(Forbidden):
+        env.dom.transition(confidential, "Policy:safety-case", "ACTIVE", tenant_id="acme")
+    ent(env, "Policy", "conf1", "Site:plant1", actor=confidential, classification="confidential")
+    with pytest.raises(DistError):
+        ent(env, "Policy", "bad", "Site:plant1", classification="top-secret")
+    # export needs clearance for the most sensitive object in the tenant
+    with pytest.raises(Forbidden):
+        env.dom.export(principal(env, ["auditor"], clearance="confidential"))
+    assert env.dom.export(restricted)["entities"]
+
+
+def test_principal_attributes_are_validated(env):
+    with pytest.raises(DistError):
+        principal(env, ["operator"], clearance="ultra")
+    with pytest.raises(DistError):
+        principal(env, ["operator"], sites="plant1")
+
+
+def _ot_capability(env):
+    env.cp.register_capability(env.admin, ot_gateway_manifest("acme.ot.plant1", "http://127.0.0.1:9", site="plant1"),
+                               tenant_id="*")
+    for target in ("quarantined", "inspected", "tested", "approved", "active"):
+        env.cp.transition_capability(env.admin, "acme.ot.plant1", target)
+
+
+SETPOINT = [{"id": "sp", "capability": "acme.ot.plant1", "operation": "write_setpoint",
+             "input": {"tag": "line1.oven.setpoint", "value": 180}}]
+
+
+def test_ot_steps_are_routed_to_the_gateway_site_and_approvals_are_site_scoped(env):
+    s1, s2 = two_sites(env)
+    _ot_capability(env)
+    with pytest.raises(DistError):                    # a plant1 gateway cannot be pinned to another site
+        env.cp.submit_workflow(env.admin, {"goal": "g", "tenant_id": "acme",
+                                           "steps": [{**SETPOINT[0], "requirements": {"site": "plant2"}}]})
+    submitter = principal(env, ["submitter"])
+    wf = env.cp.submit_workflow(submitter, {"goal": "set oven", "tenant_id": "acme", "steps": SETPOINT})
+    task = env.store.query_one("SELECT requirements_json FROM uao_tasks WHERE workflow_id=?", (wf["workflow_id"],))
+    assert '"site": "plant1"' in task["requirements_json"].replace('":"', '": "')
+    env.tick(3)
+    appr = env.store.query_one("SELECT approval_id, scope_hash, context_json FROM uao_approvals WHERE workflow_id=?",
+                               (wf["workflow_id"],))
+    assert appr is not None and "plant1" in appr["context_json"]
+
+    other_site_owner = principal(env, ["site_owner"], sites=[s2])
+    owner = principal(env, ["site_owner"], sites=[s1])
+    safety = principal(env, ["safety_officer"], sites=[s1])
+    with pytest.raises(Forbidden):
+        env.cp.decide_approval(other_site_owner, appr["approval_id"], "approve", scope=appr["scope_hash"])
+    assert env.cp.decide_approval(owner, appr["approval_id"], "approve", scope=appr["scope_hash"])["status"] == "PENDING"
+    assert env.cp.decide_approval(safety, appr["approval_id"], "approve",
+                                  scope=appr["scope_hash"])["status"] == "APPROVED"
