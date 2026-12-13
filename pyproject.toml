@@ -16,7 +16,7 @@ dependencies = [
   "uvicorn[standard]>=0.27",
   "pydantic>=2.6",
   "jsonschema>=4.21",
-  "PyYAML>=6.0",
+  "PyYAML>=6.0.4",
   "requests>=2.34.2",
 ]
 
