@@ -33,6 +33,33 @@ replicas could both promote, retry or finalise the same workflow (split brain).
 
 ## Consequences
 - Split brain is prevented at the storage layer and is tested with multiple OS
-  processes (`tests/dist/test_split_brain.py`).
+  processes (`tests/distributed/test_split_brain.py`).
 - Takeover latency ≈ lease TTL (default 5 s, configurable).
 - Cost: one extra row lock per coordinator transaction.
+
+## Implementation notes (Phase 1, 2026-12-13)
+- Code: `src/uao/distributed/coordinator.py`. The fencing error class is
+  `uao.distributed.common.Fenced` (named `FencingError` above).
+- `fence()` re-reads the partition row under `FOR UPDATE` at the start of every
+  coordinator transaction and requires `owner_id == me AND epoch == mine AND
+  lease_until >= now`. A takeover updates the same row, so it serialises with
+  any in-flight transaction of the old owner; once committed, every later
+  transaction of the old owner aborts.
+- **Clock assumption.** Safety (no two owners committing for one partition)
+  does not depend on clocks: it depends only on the epoch check under the row
+  lock. Wall-clock skew between replicas only changes *when* a lease is
+  considered expired (liveness). The local deadline (`0.8 × TTL`, monotonic
+  clock) makes a replica stop working on a partition before its lease can
+  expire in the store, reducing wasted work after GC pauses.
+- Work done by a stale owner *outside* the store (e.g. publishing an outbox
+  message) can still happen once; consumers therefore deduplicate by
+  `message_id` (ADR-0008). This is at-least-once, not exactly-once.
+- Tests (multiple OS processes, SQLite and PostgreSQL):
+  `tests/distributed/test_cluster_processes.py::test_multi_replica_crash_and_pause_failover_without_duplicates`
+  (kill -9 of one replica, SIGSTOP of another beyond the TTL, then SIGCONT),
+  `tests/distributed/test_core_inproc.py::test_partition_ownership_and_fencing_rejects_stale_owner`,
+  `test_concurrent_coordinators_never_commit_with_two_owners` (3 coordinators,
+  forced lease expiries, every committed decision tagged with epoch/owner and
+  checked for a single owner per epoch and monotonic epochs).
+  The file `tests/distributed/test_split_brain.py` named above was not created; the
+  tests above replace it.

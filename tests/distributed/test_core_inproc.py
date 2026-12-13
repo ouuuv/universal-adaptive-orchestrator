@@ -1,0 +1,548 @@
+"""Deterministic in-process tests of the distributed core on SQLite and PostgreSQL.
+
+These drive the ControlPlane (API-side operations) and Coordinators (partition
+owners) directly, without HTTP, so failure interleavings can be forced exactly.
+Multi-process tests with real kills/partitions live in test_cluster_processes.py.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+
+import pytest
+
+from inproc import Env
+from uao.config import Settings
+from uao.connectors import ConnectorRegistry, InvocationContext
+from uao.distributed.audit import verify_chain
+from uao.distributed.backup import backup, restore
+from uao.distributed.builtin_manifests import effect_manifest
+from uao.distributed.common import Conflict, DistError, Fenced, Forbidden, NotFound, Overloaded
+from uao.distributed.outbox import OutboxPublisher
+from uao.errors import UAOError
+from uao.models import CapabilityManifest
+from uao.store import SqlStore, migrate, rollback, schema_version
+from uao.store.migrations import applied_versions
+
+
+@pytest.fixture
+def env(store_url):
+    e = Env(store_url)
+    yield e
+    e.close()
+
+
+def submit(env: Env, steps: list[dict], actor=None, **extra) -> str:
+    res = env.cp.submit_workflow(actor or env.admin, {"goal": "test goal", "tenant_id": "acme", "steps": steps,
+                                                      **extra})
+    return res["workflow_id"]
+
+
+def wf(env: Env, wf_id: str) -> dict:
+    return env.cp.get_workflow(env.admin, wf_id)
+
+
+def task(env: Env, wf_id: str, step: str) -> dict:
+    return next(t for t in wf(env, wf_id)["tasks"] if t["step_id"] == step)
+
+
+def run_inline(env: Env, node_id: str, node, *, max_items: int = 4) -> list[dict]:
+    """Claim and execute like a worker would (idempotent operations only)."""
+    items = env.cp.claim(node, node_id, max_items)
+    registry = ConnectorRegistry(Settings())
+    for item in items:
+        connector = registry.create(CapabilityManifest.model_validate(item["manifest"]))
+        ctx = InvocationContext(task_id=item["task_id"], workflow_id=item["workflow_id"], trace_id="t",
+                                tenant_id=item["tenant_id"], idempotency_key=item["idempotency_key"])
+        try:
+            out = connector.invoke(item["operation"], item["input"], ctx).output
+            env.cp.report(node, node_id, {"dispatch_id": item["dispatch_id"], "lease_token": item["lease_token"],
+                                          "kind": "result", "payload": {"output": out}})
+        except UAOError as exc:
+            env.cp.report(node, node_id, {"dispatch_id": item["dispatch_id"], "lease_token": item["lease_token"],
+                                          "kind": "failure", "payload": {"error": {"code": exc.category.value,
+                                                                                   "retryable": exc.retryable}}})
+    return items
+
+
+def drive(env: Env, node_id: str, node, wf_id: str, *, until=("SUCCEEDED", "FAILED", "COMPENSATED", "CANCELED"),
+          rounds: int = 200) -> dict:
+    for _ in range(rounds):
+        env.tick()
+        state = wf(env, wf_id)
+        if state["status"] in until:
+            return state
+        run_inline(env, node_id, node)
+        time.sleep(0.01)
+    raise AssertionError(f"workflow did not finish: {wf(env, wf_id)}")
+
+
+TWO_STEPS = [
+    {"id": "a", "capability": "uao.builtin.text-normalizer", "operation": "normalize",
+     "input": {"text": "  Hello   World "}},
+    {"id": "b", "capability": "uao.builtin.word-counter", "operation": "count",
+     "input": {"text": "${a.output.normalized_text}"}, "depends_on": ["a"]},
+]
+
+
+# ---------------------------------------------------------------------------- store
+def test_migrations_are_versioned_reversible_and_non_destructive(store_url):
+    store = SqlStore(store_url)
+    assert migrate(store) == [1]
+    assert migrate(store) == []  # idempotent
+    store.execute("INSERT INTO uao_tenants(tenant_id, name, quotas_json, created_at) VALUES ('t1','T','{}',1)")
+    rollback(store, 1)
+    assert schema_version(store) == 0
+    # data was renamed aside, not dropped
+    assert store.scalar("SELECT COUNT(*) FROM uao_tenants__retired_v1") == 1
+    assert migrate(store) == [1]
+    assert store.scalar("SELECT name FROM uao_tenants WHERE tenant_id='t1'") == "T"
+    # tampering with an applied migration is detected
+    store.execute("UPDATE uao_schema_migrations SET checksum='x' WHERE version=1")
+    with pytest.raises(Exception, match="checksum mismatch"):
+        migrate(store)
+    assert applied_versions(store)[1]["state"] == "applied"
+    store.close()
+
+
+# ---------------------------------------------------------------------------- leases & fencing
+def test_partition_ownership_and_fencing_rejects_stale_owner(env):
+    a, b = env.coordinator("A"), env.coordinator("B")
+    a.tick()
+    assert sorted(a.owned) == [0, 1, 2, 3]
+    epochs_a = dict(a.owned)
+    wf_id = submit(env, TWO_STEPS)
+    # A is "paused" past its lease: simulate by expiring the lease in the store
+    env.store.execute("UPDATE uao_partitions SET lease_until=0")
+    env.store.execute("UPDATE uao_replicas SET last_seen=0 WHERE replica_id='A'")
+    b.tick()
+    assert sorted(b.owned) == [0, 1, 2, 3]
+    assert all(b.owned[p] == epochs_a[p] + 1 for p in b.owned)
+    events_before = env.store.scalar("SELECT COUNT(*) FROM uao_events")
+    for pid in range(4):
+        with pytest.raises(Fenced):
+            a.process_partition_once(pid)
+    assert env.store.scalar("SELECT COUNT(*) FROM uao_events") == events_before  # nothing committed by A
+    a.tick()  # renew fails -> A drops everything
+    assert a.owned == {}
+    node_id, node = env.node()
+    env.coords.remove(a)
+    state = drive(env, node_id, node, wf_id)
+    assert state["status"] == "SUCCEEDED"
+
+
+def test_concurrent_coordinators_never_commit_with_two_owners(env):
+    """3 coordinators race for 4 partitions with forced lease expiries; every committed
+    decision must carry a strictly ordered (epoch -> single owner) history per partition."""
+    coords = [env.coordinator(n) for n in ("A", "B", "C")]
+    original = coords[0]._process_partition.__func__
+
+    def marked(self, tx, pid, epoch):
+        original(self, tx, pid, epoch)
+        tx.execute("INSERT INTO uao_events(event_id, type, tenant_id, data_json, time) VALUES (?,?,?,?,?)",
+                   (f"m-{time.time_ns()}-{self.replica_id}-{pid}", "test.commit", "*",
+                    f'{{"pid": {pid}, "epoch": {epoch}, "owner": "{self.replica_id}"}}', time.time()))
+
+    for c in coords:
+        c._process_partition = marked.__get__(c)
+    stop = time.monotonic() + 4
+    errors: list[BaseException] = []
+
+    def loop(c):
+        try:
+            while time.monotonic() < stop:
+                c.tick()
+                time.sleep(0.01)
+        except BaseException as exc:  # pragma: no cover
+            errors.append(exc)
+
+    def chaos():
+        while time.monotonic() < stop:
+            time.sleep(0.3)
+            env.store.execute("UPDATE uao_partitions SET lease_until=0 WHERE partition_id=?",
+                              (int(time.time() * 10) % 4,))
+
+    threads = [threading.Thread(target=loop, args=(c,)) for c in coords] + [threading.Thread(target=chaos)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors
+    import json
+
+    rows = env.store.query("SELECT data_json FROM uao_events WHERE type='test.commit' ORDER BY seq")
+    assert len(rows) > 50
+    last_epoch: dict[int, int] = {}
+    owner_of: dict[tuple[int, int], str] = {}
+    for r in rows:
+        d = json.loads(r["data_json"])
+        key = (d["pid"], d["epoch"])
+        assert owner_of.setdefault(key, d["owner"]) == d["owner"], f"two owners committed for {key}"
+        assert d["epoch"] >= last_epoch.get(d["pid"], 0), "commit with an older epoch after a newer one"
+        last_epoch[d["pid"]] = d["epoch"]
+    assert max(last_epoch.values()) > 1  # ownership actually moved
+
+
+# ---------------------------------------------------------------------------- dispatch & leases
+def test_stale_report_after_reclaim_is_stored_but_not_applied(env):
+    c = env.coordinator("A")
+    c.tick()
+    wf_id = submit(env, TWO_STEPS[:1])
+    env.tick()
+    n1, p1 = env.node()
+    n2, p2 = env.node()
+    [item] = env.cp.claim(p1, n1, 1)
+    env.store.execute("UPDATE uao_dispatch SET lease_until=0 WHERE dispatch_id=?", (item["dispatch_id"],))
+    env.tick()  # reclaim -> requeue (idempotent)
+    assert env.cp.heartbeat(p1, n1, [{"dispatch_id": item["dispatch_id"], "lease_token": item["lease_token"]}])[
+        "revoked"] == [item["dispatch_id"]]
+    env.tick()
+    [item2] = env.cp.claim(p2, n2, 1)
+    assert item2["attempt"] == 2
+    env.cp.report(p1, n1, {"dispatch_id": item["dispatch_id"], "lease_token": item["lease_token"], "kind": "result",
+                           "payload": {"output": {"from": "stale"}}})
+    env.cp.report(p2, n2, {"dispatch_id": item2["dispatch_id"], "lease_token": item2["lease_token"],
+                           "kind": "result", "payload": {"output": {"from": "fresh"}}})
+    env.tick(2)
+    t = task(env, wf_id, "a")
+    assert t["status"] == "SUCCEEDED" and t["output"] == {"from": "fresh"}
+    outcomes = {r["outcome"] for r in env.store.query("SELECT outcome FROM uao_reports")}
+    assert outcomes == {"stale", "succeeded"}
+    with pytest.raises(Forbidden):  # a node cannot report on another node's dispatch
+        env.cp.report(p1, n1, {"dispatch_id": item2["dispatch_id"], "lease_token": "x", "kind": "result"})
+
+
+def test_claim_matching_pool_site_labels_trust_and_tenant(env):
+    env.cp.create_tenant(env.admin, "beta", "Beta")
+    env.coordinator("A")
+    env.tick()
+    steps = [{"id": "x", "capability": "uao.builtin.uppercase", "operation": "transform", "input": {"text": "a"},
+              "requirements": {"pool": "gpu", "site": "plant-1", "labels": {"zone": "z1"}, "trust": "high"}}]
+    submit(env, steps)
+    env.tick()
+    wrong_pool = env.node(pool="default", site="plant-1", trust="high", labels={"zone": "z1"})
+    wrong_site = env.node(pool="gpu", site="plant-2", trust="high", labels={"zone": "z1"})
+    wrong_label = env.node(pool="gpu", site="plant-1", trust="high", labels={"zone": "z2"})
+    low_trust = env.node(pool="gpu", site="plant-1", trust="standard", labels={"zone": "z1"})
+    other_tenant = env.node(pool="gpu", site="plant-1", trust="high", labels={"zone": "z1"}, tenant="beta")
+    for nid, p in (wrong_pool, wrong_site, wrong_label, low_trust, other_tenant):
+        assert env.cp.claim(p, nid, 4) == []
+    right = env.node(pool="gpu", site="plant-1", trust="high", labels={"zone": "z1"}, tenant="acme")
+    assert len(env.cp.claim(right[1], right[0], 4)) == 1
+
+
+# ---------------------------------------------------------------------------- effect ledger
+def _effect_capability(env: Env, cap_id: str, *, reconcile: bool) -> None:
+    env.cp.register_capability(env.admin, effect_manifest(cap_id, "http://127.0.0.1:9", with_reconcile=reconcile),
+                               tenant_id="*")
+    for target in ("quarantined", "inspected", "tested", "approved", "active"):
+        env.cp.transition_capability(env.admin, cap_id, target)
+
+
+def test_unknown_effect_is_reconciled_not_repeated(env):
+    _effect_capability(env, "test.effect", reconcile=True)
+    env.coordinator("A")
+    env.tick()
+    wf_id = submit(env, [{"id": "pay", "capability": "test.effect", "operation": "post", "input": {"data": 1}}])
+    env.tick()
+    n1, p1 = env.node()
+    [item] = env.cp.claim(p1, n1, 1)
+    assert item["idempotent"] is False
+    assert env.cp.effect_begin(p1, n1, item)["decision"] == "proceed"
+    # worker crashes after applying the effect, before recording it
+    env.store.execute("UPDATE uao_dispatch SET lease_until=0 WHERE dispatch_id=?", (item["dispatch_id"],))
+    env.tick()
+    assert task(env, wf_id, "pay")["status"] == "RECONCILING"
+    n2, p2 = env.node()
+    [rec] = env.cp.claim(p2, n2, 1)
+    assert rec["kind"] == "reconcile" and rec["operation"] == "status" and rec["idempotent"] is True
+    env.cp.report(p2, n2, {"dispatch_id": rec["dispatch_id"], "lease_token": rec["lease_token"], "kind": "result",
+                           "payload": {"output": {"applied": True, "receipt": "r1"}}})
+    env.tick(2)
+    t = task(env, wf_id, "pay")
+    assert t["status"] == "SUCCEEDED" and t["output"]["receipt"] == "r1"
+    assert env.store.scalar("SELECT state FROM uao_effects") == "APPLIED"
+    # no execute dispatch was ever issued twice for this task
+    assert env.store.scalar("SELECT COUNT(*) FROM uao_dispatch WHERE kind='execute'") == 1
+
+
+def test_unknown_effect_without_reconcile_needs_human_and_resumes(env):
+    _effect_capability(env, "test.effect2", reconcile=False)
+    env.coordinator("A")
+    env.tick()
+    wf_id = submit(env, [{"id": "pay", "capability": "test.effect2", "operation": "post", "input": {}}])
+    env.tick()
+    n1, p1 = env.node()
+    [item] = env.cp.claim(p1, n1, 1)
+    env.cp.effect_begin(p1, n1, item)
+    env.store.execute("UPDATE uao_dispatch SET lease_until=0")
+    env.tick()
+    assert task(env, wf_id, "pay")["status"] == "NEEDS_RECONCILIATION"
+    [apr] = env.cp.list_approvals(env.admin)
+    assert apr["kind"] == "reconcile"
+    operator = env.user("acme", ["operator"])
+    with pytest.raises(DistError):
+        env.cp.decide_approval(operator, apr["approval_id"], "approve", scope=apr["scope_hash"])  # no resolution
+    env.cp.decide_approval(operator, apr["approval_id"], "approve", scope=apr["scope_hash"], resolution="not_applied")
+    env.tick(2)
+    [item2] = env.cp.claim(p1, n1, 1)
+    assert env.cp.effect_begin(p1, n1, item2)["decision"] == "proceed"
+    env.cp.effect_finish(p1, n1, {**item2, "outcome": "applied", "result": {"ok": 1}})
+    # a duplicate delivery of the same task now short-circuits from the ledger
+    env.store.execute("UPDATE uao_dispatch SET lease_until=0 WHERE dispatch_id=?", (item2["dispatch_id"],))
+    env.tick(2)
+    t = task(env, wf_id, "pay")
+    assert t["status"] == "SUCCEEDED" and t["output"] == {"ok": 1}
+
+
+# ---------------------------------------------------------------------------- workflow semantics
+def test_retry_with_backoff_then_fail(env):
+    env.coordinator("A")
+    nid, node = env.node()
+    wf_id = submit(env, [{"id": "f", "capability": "uao.builtin.failing-tool", "operation": "fail",
+                          "max_attempts": 3}])
+    state = drive(env, nid, node, wf_id)
+    assert state["status"] == "FAILED"
+    t = task(env, wf_id, "f")
+    assert t["attempt"] == 3 and t["status"] == "FAILED"
+    kinds = [e["type"] for e in env.cp.events(env.admin, wf_id)]
+    assert kinds.count("task.retry_scheduled") == 2
+
+
+def test_saga_compensation_runs_in_reverse(env):
+    env.coordinator("A")
+    nid, node = env.node()
+    comp = {"capability": "uao.builtin.text-normalizer", "operation": "normalize",
+            "input": {"text": "undo ${original.output.text}"}}
+    wf_id = submit(env, [
+        {"id": "a", "capability": "uao.builtin.uppercase", "operation": "transform", "input": {"text": "x"},
+         "compensate": comp},
+        {"id": "b", "capability": "uao.builtin.uppercase", "operation": "transform", "input": {"text": "y"},
+         "compensate": comp, "depends_on": ["a"]},
+        {"id": "c", "capability": "uao.builtin.failing-tool", "operation": "fail", "max_attempts": 1,
+         "depends_on": ["b"]},
+    ])
+    state = drive(env, nid, node, wf_id)
+    assert state["status"] == "COMPENSATED", state
+    by = {t["step_id"]: t for t in state["tasks"]}
+    assert by["a"]["status"] == by["b"]["status"] == "COMPENSATED"
+    assert by["compensate:b"]["output"]["normalized_text"] == "undo Y"
+    assert by["compensate:b"]["finished_at"] <= by["compensate:a"]["finished_at"]
+
+
+def test_pause_resume_cancel(env):
+    env.coordinator("A")
+    nid, node = env.node()
+    wf_id = submit(env, TWO_STEPS)
+    env.cp.command(env.admin, wf_id, "pause")
+    env.tick(3)
+    assert wf(env, wf_id)["paused"] and run_inline(env, nid, node) == []
+    env.cp.command(env.admin, wf_id, "resume")
+    assert drive(env, nid, node, wf_id)["status"] == "SUCCEEDED"
+    wf2 = submit(env, TWO_STEPS)
+    env.tick()
+    env.cp.command(env.admin, wf2, "cancel")
+    env.tick(2)
+    state = wf(env, wf2)
+    assert state["status"] == "CANCELED" and all(t["status"] == "CANCELED" for t in state["tasks"])
+    assert env.cp.claim(node, nid, 4) == []
+
+
+def test_two_person_approval_with_scope_binding(env):
+    env.coordinator("A")
+    nid, node = env.node()
+    submitter = env.user("acme", ["submitter"])
+    a1, a2 = env.user("acme", ["approver"]), env.user("acme", ["approver"])
+    wf_id = submit(env, [{"id": "s", "capability": "uao.builtin.uppercase", "operation": "transform",
+                          "input": {"text": "go"}, "requires_approval": True, "required_approvals": 2}],
+                   actor=submitter)
+    env.tick(2)
+    [apr] = env.cp.list_approvals(a1)
+    with pytest.raises(Forbidden):
+        env.cp.decide_approval(submitter, apr["approval_id"], "approve", scope=apr["scope_hash"])
+    with pytest.raises(Conflict):
+        env.cp.decide_approval(a1, apr["approval_id"], "approve", scope="tampered")
+    assert env.cp.decide_approval(a1, apr["approval_id"], "approve", scope=apr["scope_hash"])["status"] == "PENDING"
+    with pytest.raises(Conflict):
+        env.cp.decide_approval(a1, apr["approval_id"], "approve", scope=apr["scope_hash"])
+    env.tick(2)
+    assert run_inline(env, nid, node) == []  # still gated
+    assert env.cp.decide_approval(a2, apr["approval_id"], "approve", scope=apr["scope_hash"])["status"] == "APPROVED"
+    assert drive(env, nid, node, wf_id)["status"] == "SUCCEEDED"
+
+
+def test_quotas_backpressure_deadline_and_budget(env):
+    env.coordinator("A")
+    nid, node = env.node()
+    env.cp.set_quotas(env.admin, "acme", {"max_active_workflows": 1, "max_inflight_tasks": 1})
+    wf1 = submit(env, [{"id": f"s{i}", "capability": "uao.builtin.uppercase", "operation": "transform",
+                        "input": {"text": "q"}} for i in range(3)])
+    with pytest.raises(Overloaded):
+        submit(env, TWO_STEPS)
+    env.tick(3)
+    assert env.store.scalar("SELECT COUNT(*) FROM uao_dispatch WHERE state IN ('QUEUED','LEASED')") == 1
+    assert drive(env, nid, node, wf1)["status"] == "SUCCEEDED"
+    env.cp.set_quotas(env.admin, "acme", {})
+    late = submit(env, [{"id": "s", "capability": "uao.builtin.uppercase", "operation": "transform"}],
+                  deadline_seconds=0.05)
+    time.sleep(0.1)
+    env.tick(2)
+    assert wf(env, late)["error"]["code"] == "DEADLINE_EXCEEDED"
+    poor = submit(env, TWO_STEPS, budget={"max_cost": 1})
+    state = drive(env, nid, node, poor)
+    assert state["status"] == "FAILED" and task(env, poor, "b")["error"]["code"] == "BUDGET_EXCEEDED"
+
+
+def test_tenant_isolation_and_role_checks(env):
+    env.cp.create_tenant(env.admin, "beta", "Beta")
+    wf_id = submit(env, TWO_STEPS)
+    beta_admin = env.user("beta", ["admin"])
+    beta_sub = env.user("beta", ["submitter"])
+    viewer = env.user("acme", ["viewer"])
+    with pytest.raises(NotFound):
+        env.cp.get_workflow(beta_admin, wf_id)
+    assert env.cp.list_workflows(beta_admin) == []
+    with pytest.raises(Forbidden):
+        env.cp.submit_workflow(beta_sub, {"goal": "g", "tenant_id": "acme", "steps": TWO_STEPS})
+    with pytest.raises(Forbidden):
+        env.cp.submit_workflow(viewer, {"goal": "g", "steps": TWO_STEPS})
+    with pytest.raises(Forbidden):
+        env.cp.create_tenant(beta_admin, "gamma", "G")
+    with pytest.raises(Forbidden):
+        env.cp.create_principal(beta_admin, tenant_id="acme", name="x", roles=["admin"])
+    with pytest.raises(NotFound):
+        env.cp.command(beta_admin, wf_id, "cancel")
+    with pytest.raises(DistError):
+        env.cp.create_principal(env.admin, tenant_id="acme", name="x", roles=["node"])
+
+
+def test_invalid_plans_rejected(env):
+    bad = [
+        [{"id": "a", "capability": "nope", "operation": "x"}],
+        [{"id": "a", "capability": "uao.builtin.uppercase", "operation": "transform", "depends_on": ["b"]},
+         {"id": "b", "capability": "uao.builtin.uppercase", "operation": "transform", "depends_on": ["a"]}],
+        [{"id": "a", "capability": "uao.builtin.uppercase", "operation": "missing"}],
+        [{"id": "a", "capability": "uao.builtin.uppercase", "operation": "transform", "offline_policy": "yolo"}],
+    ]
+    for steps in bad:
+        with pytest.raises(DistError):
+            submit(env, steps)
+
+
+def test_submission_idempotency_key(env):
+    r1 = env.cp.submit_workflow(env.admin, {"goal": "g", "tenant_id": "acme", "steps": TWO_STEPS,
+                                            "idempotency_key": "order-42"})
+    r2 = env.cp.submit_workflow(env.admin, {"goal": "g", "tenant_id": "acme", "steps": TWO_STEPS,
+                                            "idempotency_key": "order-42"})
+    assert r1["workflow_id"] == r2["workflow_id"] and r2["duplicate"] is True
+
+
+# ---------------------------------------------------------------------------- nodes
+def test_node_drain_deregister_and_lost(env):
+    env.coordinator("A")
+    env.tick()
+    nid, node = env.node()
+    submit(env, TWO_STEPS[:1])
+    env.tick()
+    env.cp.node_admin(env.admin, nid, "drain", reason="upgrade")
+    assert env.cp.claim(node, nid, 4) == []
+    assert env.cp.heartbeat(node, nid, [])["status"] == "DRAINING"
+    env.cp.node_admin(env.admin, nid, "undrain")
+    [item] = env.cp.claim(node, nid, 4)
+    with pytest.raises(Conflict):
+        env.cp.node_admin(env.admin, nid, "deregister")
+    env.cp.report(node, nid, {"dispatch_id": item["dispatch_id"], "lease_token": item["lease_token"],
+                              "kind": "result", "payload": {"output": {}}})
+    env.tick()
+    env.cp.node_admin(env.admin, nid, "deregister")
+    with pytest.raises(Exception):
+        env.cp.claim(env.cp.authenticate("bogus"), nid, 1)
+    n2, p2 = env.node()
+    env.store.execute("UPDATE uao_nodes SET last_heartbeat=0 WHERE node_id=?", (n2,))
+    env.tick()
+    assert {n["node_id"]: n["status"] for n in env.cp.list_nodes(env.admin)}[n2] == "LOST"
+    history = [h["type"] for h in env.cp.node_history(env.admin, nid)]
+    assert history == ["registered", "drain", "undrain", "deregister"]
+
+
+# ---------------------------------------------------------------------------- outbox / inbox / audit / backup
+def test_outbox_ordering_retry_and_dead_letter(env):
+    received: list[dict] = []
+    failures = {"left": 2}
+
+    def flaky(msg):
+        if failures["left"] > 0:
+            failures["left"] -= 1
+            raise RuntimeError("sink down")
+        received.append(msg)
+
+    c = env.coordinator("A")
+    c.publisher = OutboxPublisher([flaky], max_attempts=3)
+    nid, node = env.node()
+    wf_id = submit(env, TWO_STEPS)
+    drive(env, nid, node, wf_id)
+    deadline = time.time() + 10
+    while time.time() < deadline and env.store.scalar(
+            "SELECT COUNT(*) FROM uao_outbox WHERE published_at IS NULL AND dead=0"):
+        env.tick()
+        time.sleep(0.05)
+    mine = [m for m in received if m["ordering_key"] == wf_id]
+    assert [m["topic"] for m in mine] == ["workflow.submitted", "task.succeeded", "task.succeeded",
+                                          "workflow.succeeded"]
+    assert [m["seq"] for m in mine] == sorted(m["seq"] for m in mine)
+
+    def broken(msg):
+        raise RuntimeError("permanent")
+
+    c.publisher = OutboxPublisher([broken], max_attempts=2)
+    submit(env, TWO_STEPS)
+    deadline = time.time() + 10
+    while time.time() < deadline and not env.store.scalar("SELECT COUNT(*) FROM uao_dead_letters"):
+        env.tick()
+        time.sleep(0.05)
+    [dl] = env.cp.dead_letters(env.admin)
+    assert dl["attempts"] == 2
+    c.publisher = OutboxPublisher([lambda m: received.append(m)])
+    env.cp.replay_dead_letter(env.admin, dl["id"])
+    env.tick(2)
+    assert any(m["message_id"] == dl["message_id"] for m in received)
+
+
+def test_inbox_deduplicates(env):
+    assert env.cp.receive_event(env.admin, "erp", "m-1", {"a": 1})["duplicate"] is False
+    assert env.cp.receive_event(env.admin, "erp", "m-1", {"a": 1})["duplicate"] is True
+
+
+def test_audit_chain_detects_tampering(env):
+    submit(env, TWO_STEPS)
+    result = verify_chain(env.store)
+    assert result["ok"] and result["records"] >= 3
+    env.store.execute("UPDATE uao_audit_chain SET actor='mallory' WHERE seq=2")
+    broken = verify_chain(env.store)
+    assert broken == {"ok": False, "records": 1, "broken_at_seq": 2}
+
+
+def test_backup_restore_roundtrip(env, tmp_path, store_kind):
+    env.coordinator("A")
+    nid, node = env.node()
+    wf_id = submit(env, TWO_STEPS)
+    drive(env, nid, node, wf_id)
+    info = backup(env.store, str(tmp_path / "b.jsonl.gz"))
+    assert info["rows"] > 20
+    from harness import new_store_url
+
+    target_kind = "sqlite" if store_kind == "postgresql" else store_kind
+    target = SqlStore(new_store_url(target_kind, tmp_path / "restore"))
+    (tmp_path / "restore").mkdir(exist_ok=True)
+    res = restore(target, str(tmp_path / "b.jsonl.gz"))
+    assert res["restored_rows"] == info["rows"]
+    from uao.distributed.control import ControlPlane
+
+    cp2 = ControlPlane(target, env.config)
+    cp2.bootstrap()
+    assert cp2.get_workflow(env.admin, wf_id)["status"] == "SUCCEEDED"
+    assert verify_chain(target)["ok"]
+    with pytest.raises(ValueError, match="not empty"):
+        restore(target, str(tmp_path / "b.jsonl.gz"))
+    target.close()

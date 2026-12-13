@@ -82,4 +82,133 @@ additions:
 # ---------------------------------------------------------------------------
 # Status updates (with evidence). Only items with reproducible evidence move.
 # ---------------------------------------------------------------------------
-status_updates: []
+status_updates:
+  - work_id: UAO-P03-101
+    change_id: ST-P1-P03-101
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_core_inproc.py::test_migrations_are_versioned_reversible_and_non_destructive"
+      - "tests/distributed/test_core_inproc.py::test_backup_restore_roundtrip"
+      - "SQLite + PostgreSQL 16 (CI job distributed-postgres)"
+  - work_id: UAO-P03-102
+    change_id: ST-P1-P03-102
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - ".github/workflows/ci.yml jobs tests (py3.12/3.14) + distributed-postgres (postgres:16 service)"
+  - work_id: UAO-P06-101
+    change_id: ST-P1-P06-101
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_cluster_processes.py::test_multi_replica_crash_and_pause_failover_without_duplicates"
+      - "tests/distributed/test_core_inproc.py::test_partition_ownership_and_fencing_rejects_stale_owner"
+      - "tests/distributed/test_core_inproc.py::test_concurrent_coordinators_never_commit_with_two_owners"
+  - work_id: UAO-P06-102
+    change_id: ST-P1-P06-102
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_cluster_processes.py::test_worker_kill_reroutes_and_resumes_from_checkpoint"
+      - "tests/distributed/test_core_inproc.py::test_stale_report_after_reclaim_is_stored_but_not_applied"
+  - work_id: UAO-P06-103
+    change_id: ST-P1-P06-103
+    status: IN_PROGRESS
+    percent_complete: 80
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_cluster_processes.py::test_node_drain_upgrade_and_deregister"
+      - "tests/distributed/test_core_inproc.py::test_claim_matching_pool_site_labels_trust_and_tenant"
+      - "per-node CPU/RAM enforcement not implemented (slots only)"
+  - work_id: UAO-P06-104
+    change_id: ST-P1-P06-104
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_core_inproc.py::test_outbox_ordering_retry_and_dead_letter"
+      - "tests/distributed/test_core_inproc.py::test_inbox_deduplicates"
+      - "tests/distributed/test_cluster_processes.py::test_outbox_webhook_retries_then_dlq_and_replay"
+  - work_id: UAO-P06-105
+    change_id: ST-P1-P06-105
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_cluster_processes.py::test_side_effect_not_duplicated_after_worker_crash"
+      - "tests/distributed/test_core_inproc.py::test_unknown_effect_is_reconciled_not_repeated"
+      - "tests/distributed/test_core_inproc.py::test_unknown_effect_without_reconcile_needs_human_and_resumes"
+  - work_id: UAO-P06-106
+    change_id: ST-P1-P06-106
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_cluster_processes.py::test_site_partition_safe_stop_then_reroute"
+      - "tests/distributed/test_cluster_processes.py::test_site_partition_store_and_forward_completes_offline"
+      - "single host, TCP proxy cut; multi-site WAN untested (UAO-P12-101)"
+  - work_id: UAO-P06-107
+    change_id: ST-P1-P06-107
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_core_inproc.py::test_saga_compensation_runs_in_reverse"
+      - "tests/distributed/test_core_inproc.py::test_pause_resume_cancel"
+  - work_id: UAO-P06-108
+    change_id: ST-P1-P06-108
+    status: IN_PROGRESS
+    percent_complete: 60
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_core_inproc.py::test_quotas_backpressure_deadline_and_budget"
+      - "tests/distributed/test_cluster_processes.py::test_backpressure_returns_429"
+      - "capability/node-level limits partial (circuit breaker, slots)"
+  - work_id: UAO-P08-101
+    change_id: ST-P1-P08-101
+    status: IN_PROGRESS
+    percent_complete: 50
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_core_inproc.py::test_tenant_isolation_and_role_checks"
+      - "tests/distributed/test_core_inproc.py::test_two_person_approval_with_scope_binding"
+      - "ABAC attributes pending Phase 3"
+  - work_id: UAO-P08-104
+    change_id: ST-P1-P08-104
+    status: IN_PROGRESS
+    percent_complete: 70
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_core_inproc.py::test_audit_chain_detects_tampering"
+      - "tail truncation needs external anchoring (Phase 3)"
+  - work_id: UAO-P10-103
+    change_id: ST-P1-P10-103
+    status: IN_PROGRESS
+    percent_complete: 40
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_core_inproc.py::test_backup_restore_roundtrip"
+      - "RPO/RTO not measured yet"
+  - work_id: UAO-P11-101
+    change_id: ST-P1-P11-101
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_cluster_processes.py::test_multi_replica_crash_and_pause_failover_without_duplicates"
+      - "tests/distributed/test_core_inproc.py::test_concurrent_coordinators_never_commit_with_two_owners"
+  - work_id: UAO-P11-102
+    change_id: ST-P1-P11-102
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_cluster_processes.py::test_worker_kill_reroutes_and_resumes_from_checkpoint"
+      - "tests/distributed/test_cluster_processes.py::test_side_effect_not_duplicated_after_worker_crash"
+      - "tests/distributed/test_cluster_processes.py::test_site_partition_safe_stop_then_reroute"
+      - "TEST_EVIDENCE/phase1/"
