@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Build roadmap/ROADMAP.active.csv from the immutable baseline + change set.
+
+Usage: python3 tools/build_active_roadmap.py [--check]
+
+* Reads roadmap/ROADMAP.csv (baseline, never modified) and
+  roadmap/active_changes.yaml (corrections, additions, status updates).
+* Writes roadmap/ROADMAP.active.csv. With --check, only verifies that the
+  committed active file is up to date (used by CI) and exits 1 otherwise.
+* Fails if a Work ID would be duplicated or reused, if a dependency is unknown,
+  or if the active hard-dependency graph still contains a cycle.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import sys
+from pathlib import Path
+
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from roadmap_audit import ID_RE, parse_deps, tarjan  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+BASELINE = ROOT / "roadmap" / "ROADMAP.csv"
+CHANGES = ROOT / "roadmap" / "active_changes.yaml"
+ACTIVE = ROOT / "roadmap" / "ROADMAP.active.csv"
+
+COLUMNS = [
+    "work_id", "phase", "phase_name", "title", "acceptance_criterion",
+    "dependencies_baseline", "dependencies_active", "soft_dependencies",
+    "suggested_owner_role", "priority", "status", "percent_complete",
+    "evidence", "blocked_by", "updated_at", "origin", "change_refs",
+]
+
+
+def build() -> str:
+    text = BASELINE.read_bytes().decode("utf-8-sig")
+    base_rows = list(csv.DictReader(text.splitlines()))
+    changes = yaml.safe_load(CHANGES.read_text(encoding="utf-8"))
+    phase_names = {r["phase"]: r["phase_name"] for r in base_rows}
+
+    rows: dict[str, dict] = {}
+    for r in base_rows:
+        deps = parse_deps(r["dependencies"])
+        rows[r["work_id"]] = {
+            "work_id": r["work_id"], "phase": r["phase"], "phase_name": r["phase_name"],
+            "title": r["title"], "acceptance_criterion": r["acceptance_criterion"],
+            "dependencies_baseline": ";".join(deps), "dependencies_active": list(deps),
+            "soft_dependencies": [], "suggested_owner_role": r["suggested_owner_role"],
+            "priority": r["priority"], "status": r["status"],
+            "percent_complete": r["percent_complete"], "evidence": r["evidence"],
+            "blocked_by": r["blocked_by"], "updated_at": r["updated_at"],
+            "origin": "baseline-v0.1.0", "change_refs": [],
+        }
+
+    for add in changes.get("additions", []):
+        wid = add["work_id"]
+        if not ID_RE.match(wid):
+            raise SystemExit(f"malformed Work ID {wid}")
+        if wid in rows:
+            raise SystemExit(f"Work ID reuse forbidden: {wid}")
+        rows[wid] = {
+            "work_id": wid, "phase": add["phase"], "phase_name": phase_names[add["phase"]],
+            "title": add["title"], "acceptance_criterion": add["acceptance"],
+            "dependencies_baseline": "", "dependencies_active": list(add.get("dependencies", [])),
+            "soft_dependencies": [], "suggested_owner_role": add["owner"],
+            "priority": add["priority"], "status": "NOT_STARTED", "percent_complete": "0",
+            "evidence": "", "blocked_by": "", "updated_at": "",
+            "origin": f"active-changes-{changes['change_set_version']}", "change_refs": ["ADD"],
+        }
+
+    for cor in changes.get("dependency_corrections", []):
+        row = rows[cor["work_id"]]
+        dep = cor["demote_dependency"]
+        if dep not in row["dependencies_active"]:
+            raise SystemExit(f"{cor['change_id']}: {dep} not a dependency of {cor['work_id']}")
+        row["dependencies_active"].remove(dep)
+        row["soft_dependencies"].append(dep)
+        row["change_refs"].append(cor["change_id"])
+
+    for upd in changes.get("status_updates", []) or []:
+        row = rows[upd["work_id"]]
+        row["status"] = upd["status"]
+        row["percent_complete"] = str(upd.get("percent_complete", row["percent_complete"]))
+        row["evidence"] = " | ".join(upd.get("evidence", []))
+        row["updated_at"] = upd.get("updated_at", "")
+        if upd.get("blocked_by"):
+            row["blocked_by"] = " | ".join(upd["blocked_by"])
+        row["change_refs"].append(upd.get("change_id", "STATUS"))
+
+    known = set(rows)
+    for wid, row in rows.items():
+        for d in row["dependencies_active"] + row["soft_dependencies"]:
+            if d not in known:
+                raise SystemExit(f"{wid}: unknown dependency {d}")
+    cycles = tarjan({k: v["dependencies_active"] for k, v in rows.items()})
+    if cycles:
+        raise SystemExit(f"active graph still has cycles: {cycles}")
+
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    for wid in sorted(rows):
+        row = dict(rows[wid])
+        for key in ("dependencies_active", "soft_dependencies", "change_refs"):
+            row[key] = ";".join(row[key])
+        writer.writerow(row)
+    return buf.getvalue()
+
+
+def main(argv: list[str]) -> int:
+    content = build()
+    if "--check" in argv:
+        current = ACTIVE.read_text(encoding="utf-8") if ACTIVE.exists() else ""
+        if current != content:
+            print("roadmap/ROADMAP.active.csv is out of date; run tools/build_active_roadmap.py")
+            return 1
+        print("active roadmap up to date")
+        return 0
+    ACTIVE.write_text(content, encoding="utf-8")
+    print(f"wrote {ACTIVE.relative_to(ROOT)} ({content.count(chr(10)) - 1} items)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

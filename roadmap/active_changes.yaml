@@ -1,0 +1,85 @@
+# Active roadmap change set (applied on top of the immutable baseline).
+#
+# The baseline file roadmap/ROADMAP.csv is byte-identical to the ROADMAP.csv in
+# spec/baseline/UAO_Architecture_Package_v0.1.0.zip and is NEVER edited.
+# tools/build_active_roadmap.py reads the baseline + this file and writes
+# roadmap/ROADMAP.active.csv. No Work ID is deleted or reused; every change has
+# a change_id and a reason. See roadmap/DEPENDENCY_CORRECTIONS.md.
+
+change_set_version: "1.0.0"
+
+# ---------------------------------------------------------------------------
+# Dependency corrections (cycle breaking). The baseline edge is NOT erased: it
+# is moved from `dependencies_active` to `soft_dependencies` ("integrate-after"
+# relation) and stays visible in `dependencies_baseline`.
+# ---------------------------------------------------------------------------
+dependency_corrections:
+  - change_id: CR-0001
+    work_id: UAO-P04-002
+    demote_dependency: UAO-P08-005
+    reason: >-
+      Cycle UAO-P04-002 <-> UAO-P08-005. The sandbox (P08-005) hardens the
+      process wrapper and must be built on top of it, so the wrapper is the
+      hard prerequisite. P04-002 may not be declared production-ready until
+      P08-005 is DONE (soft "integrate-after" dependency).
+  - change_id: CR-0002
+    work_id: UAO-P04-009
+    demote_dependency: UAO-P08-003
+    reason: >-
+      Cycle UAO-P04-009 <-> UAO-P08-003. Supply-chain scanning (P08-003)
+      inspects material that the importer (P04-009) places in quarantine, so
+      the importer is the hard prerequisite. Imported items may not be
+      activated until P08-003 is DONE (soft dependency).
+  - change_id: CR-0003
+    work_id: UAO-P11-009
+    demote_dependency: UAO-P07-006
+    reason: >-
+      Cycle UAO-P07-006 <-> UAO-P11-009. The feedback/evaluation loop (P07-006)
+      consumes the evaluation set (P11-009); the evaluation set can be authored
+      first. P11-009 keeps a soft link to P07-006 for iteration.
+
+# ---------------------------------------------------------------------------
+# Additions required by mandate section A (distributed, enterprise, industrial
+# and verification requirements not itemised in the baseline). New IDs use the
+# 1xx range inside the matching phase so baseline numbering is never reused.
+# ---------------------------------------------------------------------------
+additions:
+  - {work_id: UAO-P02-101, phase: P02, title: "قرارات ADR للحالة الموزعة والتنسيق والرسائل", acceptance: "ADR-0006..0012 بالبدائل وآثار التوسع والأمن والتكلفة", dependencies: [UAO-P02-010], owner: "مهندس المعمارية", priority: "حرج"}
+  - {work_id: UAO-P03-101, phase: P03, title: "مخزن حالة متعدد المحركات SQLite/PostgreSQL مع ترحيلات", acceptance: "ترحيلات مرقمة قابلة للعكس دون فقد بيانات واختبارها على المحركين", dependencies: [UAO-P03-005, UAO-P02-101], owner: "مهندس البيانات", priority: "حرج"}
+  - {work_id: UAO-P03-102, phase: P03, title: "CI على إصدارات Python المعلنة مع خدمة PostgreSQL", acceptance: "تشغيل CI أخضر موثق برابط لكل PR", dependencies: [UAO-P03-003], owner: "مهندس DevOps", priority: "حرج"}
+  - {work_id: UAO-P03-103, phase: P03, title: "ملفات الحوكمة للمستودع العام", acceptance: "SECURITY/CONTRIBUTING/CODE_OF_CONDUCT/GOVERNANCE/CODEOWNERS/dependabot/CodeQL", dependencies: [UAO-P00-006], owner: "مالك المشروع", priority: "عالٍ"}
+  - {work_id: UAO-P06-101, phase: P06, title: "ملكية مجزأة لمستوى التحكم بعقود إيجار وfencing tokens", acceptance: "اختبار عدة نسخ يثبت منع Split-Brain ورفض كتابة القائد القديم", dependencies: [UAO-P03-101, UAO-P06-005], owner: "مهندس الأنظمة الموزعة", priority: "حرج"}
+  - {work_id: UAO-P06-102, phase: P06, title: "توزيع المهام بعقود إيجار وheartbeat واسترداد", acceptance: "اختبار توقف عامل أثناء مهمة وإعادة توجيهها دون تكرار الأثر", dependencies: [UAO-P06-101], owner: "مهندس الأنظمة الموزعة", priority: "حرج"}
+  - {work_id: UAO-P06-103, phase: P06, title: "Node/Worker Runtime مع pools ومواقع وتصريف وحدود موارد", acceptance: "عمال في عمليات منفصلة يسجلون ويُصرَّفون ويُلغى تسجيلهم مع تدقيق", dependencies: [UAO-P06-102, UAO-P08-101], owner: "مهندس الأنظمة الموزعة", priority: "حرج"}
+  - {work_id: UAO-P06-104, phase: P06, title: "Outbox/Inbox وdead-letter", acceptance: "اختبارات عدم فقد الأحداث وإزالة التكرار وDLQ", dependencies: [UAO-P03-101], owner: "مهندس الأنظمة الموزعة", priority: "حرج"}
+  - {work_id: UAO-P06-105, phase: P06, title: "سجل الآثار والمصالحة للعمليات غير المتساوية", acceptance: "أثر خارجي واحد رغم تعطل العامل بعد التنفيذ؛ تصعيد عند الحالة المجهولة", dependencies: [UAO-P06-102, UAO-P06-007], owner: "مهندس الأنظمة الموزعة", priority: "حرج"}
+  - {work_id: UAO-P06-106, phase: P06, title: "Store-and-Forward والتوقف الآمن عند انقطاع المواقع", acceptance: "اختبار انقطاع شبكة فعلي عبر وكيل TCP ثم عودة الاتصال", dependencies: [UAO-P06-103], owner: "مهندس الأنظمة الموزعة", priority: "عالٍ"}
+  - {work_id: UAO-P06-107, phase: P06, title: "Saga/تعويض وأوامر الإيقاف والتعليق والاستئناف", acceptance: "اختبار تعويض بعد فشل جزئي واستئناف بعد تعليق", dependencies: [UAO-P06-101], owner: "مهندس سير العمل", priority: "عالٍ"}
+  - {work_id: UAO-P06-108, phase: P06, title: "حصص وميزانيات وحدود موارد لكل مستأجر/سير/مهمة/قدرة/عقدة", acceptance: "رفض العمل فوق الحد واختبار منع الحلقات غير المحدودة", dependencies: [UAO-P06-101], owner: "مهندس المنصة", priority: "حرج"}
+  - {work_id: UAO-P06-109, phase: P06, title: "مهام بشرية بمسؤولية ورفض وتصعيد ومناوبات", acceptance: "اختبار قبول/رفض/تصعيد مع سجل موافقة وفصل واجبات", dependencies: [UAO-P06-101, UAO-P07-101], owner: "مهندس سير العمل", priority: "عالٍ"}
+  - {work_id: UAO-P06-110, phase: P06, title: "مخطط هجين بقرارات اختيار قابلة للتفسير", acceptance: "أسباب اختيار مسجلة وقواعد منع صلبة ومقترح نموذج يعامل كبيانات غير موثوقة", dependencies: [UAO-P06-002, UAO-P05-006], owner: "مهندس التخطيط", priority: "حرج"}
+  - {work_id: UAO-P07-101, phase: P07, title: "نموذج المؤسسة والمنشأة الصناعية", acceptance: "كيانات وعلاقات مُصدَّرة ومتحقق منها مع API وواجهة", dependencies: [UAO-P03-101], owner: "مهندس المجال", priority: "حرج"}
+  - {work_id: UAO-P07-102, phase: P07, title: "فصل مستوى البيانات والمعرفة مع وسوم المصدر والثقة", acceptance: "كل معلومة تحمل مصدراً ونسخة ومالكاً وتاريخاً ونطاقاً ووسم ثقة", dependencies: [UAO-P07-003], owner: "مهندس البيانات", priority: "عالٍ"}
+  - {work_id: UAO-P04-101, phase: P04, title: "بوابة OT منفصلة للقراءة افتراضياً مع allowlist", acceptance: "اختبارات تثبت رفض الكتابة وعدم تجاوز interlocks أو allowlist", dependencies: [UAO-P04-001, UAO-P08-101], owner: "مهندس أمن OT", priority: "حرج"}
+  - {work_id: UAO-P04-102, phase: P04, title: "محاكي منشأة/Digital Twin", acceptance: "محاكاة مواد وخط ومعدة وأعطال وinterlocks مستقلة", dependencies: [UAO-P04-101], owner: "مهندس OT", priority: "عالٍ"}
+  - {work_id: UAO-P04-103, phase: P04, title: "موصل REST/OpenAPI مؤسسي ومحاكي ERP", acceptance: "اختبار تكامل حقيقي عبر HTTP مع مهلة ومصادقة وفشل", dependencies: [UAO-P04-003], owner: "مهندس التكامل", priority: "عالٍ"}
+  - {work_id: UAO-P04-104, phase: P04, title: "موصلات مزودي النماذج (OpenAI-compatible ومحلي)", acceptance: "اختبار عقد مع خادم متوافق محلي ومزود حتمي محلي", dependencies: [UAO-P04-006], owner: "مهندس التكامل", priority: "متوسط"}
+  - {work_id: UAO-P08-101, phase: P08, title: "مصادقة المستخدمين والعقد وRBAC/ABAC وعزل المستأجرين", acceptance: "اختبارات تصعيد صلاحيات وعزل مستأجرين سلبية", dependencies: [UAO-P08-001, UAO-P08-004], owner: "مهندس الأمن", priority: "حرج"}
+  - {work_id: UAO-P08-102, phase: P08, title: "حماية SSRF لموصلات HTTP", acceptance: "رفض العناوين الداخلية والمعادة التوجيه دون allowlist", dependencies: [UAO-P04-003], owner: "مهندس الأمن", priority: "حرج"}
+  - {work_id: UAO-P08-103, phase: P08, title: "اختبار معزول للمستورد دون شبكة أو وصول للمضيف", acceptance: "اختبار يثبت فشل الخروج الشبكي وقراءة ملفات المضيف", dependencies: [UAO-P08-005], owner: "مهندس الأمن", priority: "حرج"}
+  - {work_id: UAO-P08-104, phase: P08, title: "سجل تدقيق بسلسلة بصمات", acceptance: "كشف أي تعديل أو حذف لسجل تدقيق بالتحقق", dependencies: [UAO-P08-008], owner: "مهندس الأمن", priority: "عالٍ"}
+  - {work_id: UAO-P09-101, phase: P09, title: "واجهة إدارة للمؤسسة والعقد والخطط والموافقات والتكاليف", acceptance: "واجهة تعمل على API الحقيقي مع اختبار دخان", dependencies: [UAO-P09-005, UAO-P07-101], owner: "مهندس الواجهات", priority: "عالٍ"}
+  - {work_id: UAO-P10-101, phase: P10, title: "انتشار trace من الهدف إلى العقدة وتصدير OTLP وPrometheus", acceptance: "trace واحد يربط الهدف والخطة والمهام والعقد والموصلات", dependencies: [UAO-P10-001], owner: "مهندس SRE", priority: "عالٍ"}
+  - {work_id: UAO-P10-102, phase: P10, title: "حزمة قياس أداء قابلة لإعادة التشغيل", acceptance: "p50/p95/p99 وthroughput وCPU/RAM وزمن التعافي مع وصف البيئة", dependencies: [UAO-P06-103], owner: "مهندس الأداء", priority: "عالٍ"}
+  - {work_id: UAO-P10-103, phase: P10, title: "تمرين نسخ احتياطي واستعادة بقياس RPO/RTO", acceptance: "استعادة فعلية مع تحقق من السلامة وأرقام مقاسة", dependencies: [UAO-P03-101], owner: "مهندس SRE", priority: "حرج"}
+  - {work_id: UAO-P11-101, phase: P11, title: "اختبارات عدة نسخ تحكم ومنع Split-Brain", acceptance: "اختبار متعدد العمليات على PostgreSQL وSQLite", dependencies: [UAO-P06-101], owner: "مهندس الجودة", priority: "حرج"}
+  - {work_id: UAO-P11-102, phase: P11, title: "اختبارات حقن أعطال لعدة عمال", acceptance: "فقد اتصال/توقف/عودة/انتهاء lease/إعادة توجيه/منع تكرار", dependencies: [UAO-P06-102, UAO-P06-105], owner: "مهندس الجودة", priority: "حرج"}
+  - {work_id: UAO-P11-103, phase: P11, title: "سيناريو مؤسسة متعدد الإدارات", acceptance: "مشتريات ومالية ومخزون وموارد بشرية وموافقات من طرف إلى طرف", dependencies: [UAO-P07-101, UAO-P06-109], owner: "مهندس الجودة", priority: "عالٍ"}
+  - {work_id: UAO-P11-104, phase: P11, title: "سيناريو مصنع ضمن المحاكاة", acceptance: "مواد وجدولة ومعدة وصيانة وجودة وموافقات مع حدود OT", dependencies: [UAO-P04-102, UAO-P07-101], owner: "مهندس الجودة", priority: "عالٍ"}
+  - {work_id: UAO-P11-105, phase: P11, title: "تقييم جودة التخطيط على حالات معيارية", acceptance: "معدلات الخطأ والتحقق والرفض والتصعيد مسجلة", dependencies: [UAO-P06-110, UAO-P11-009], owner: "مهندس الجودة", priority: "عالٍ"}
+  - {work_id: UAO-P12-101, phase: P12, title: "بوابة النشر على أجهزة/VMs متعددة فعلية", acceptance: "تشغيل على مضيفين منفصلين على الأقل بشبكة حقيقية", dependencies: [UAO-P06-103, UAO-P12-001], owner: "مهندس SRE", priority: "عالٍ"}
+
+# ---------------------------------------------------------------------------
+# Status updates (with evidence). Only items with reproducible evidence move.
+# ---------------------------------------------------------------------------
+status_updates: []
