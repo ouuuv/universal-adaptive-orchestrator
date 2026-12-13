@@ -2,7 +2,7 @@
 
 Raw pytest summaries (`-rA`, every test listed with its outcome). Local paths
 replaced by `<venv>` / `<tmp>`; nothing else edited. CI JUnit artefacts for the
-same tests are attached to the GitHub Actions runs of PR #2 (jobs
+same tests are attached to the GitHub Actions runs of PR #7 (jobs
 `tests (py3.12)`, `tests (py3.14)`, `distributed-postgres`).
 
 ## Environment (local run, 2026-12-13)
@@ -10,7 +10,7 @@ same tests are attached to the GitHub Actions runs of PR #2 (jobs
   (timings in these logs are **not** performance measurements).
 - Python 3.12.15 with psycopg 3.3.10 and a local PostgreSQL 16.2 (pgserver);
   Python 3.14.8 without a PostgreSQL server (PostgreSQL variants skipped there).
-- Code: branch `phase1/distributed-runtime` on top of `ede2620` (working tree as committed in PR #2).
+- Code: branch `phase1/distributed-runtime` on top of `ede2620` (working tree as committed in PR #7).
 
 ## Results
 | File | Command | Result |
