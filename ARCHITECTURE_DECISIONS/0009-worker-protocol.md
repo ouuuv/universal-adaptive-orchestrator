@@ -30,3 +30,29 @@
 ## Alternatives
 Push (control plane calls workers): requires inbound reachability into sites;
 rejected for OT/edge. gRPC streaming: lower latency; deferred until measured.
+
+## Implementation notes (Phase 1, 2026-12-13)
+- Code: `src/uao/distributed/worker.py` (`uao worker`), node endpoints in
+  `server.py`, claim/heartbeat/report/effect ledger in `control.py`.
+- Enrollment tokens are single-use and assign pool/site/trust/tenant/labels;
+  the node credential is stored 0600 and re-registration with it (e.g. after
+  an upgrade) records a `re-registered` event with old/new version.
+- Reports carry the lease token; reports for a reclaimed lease are stored with
+  outcome `stale` and never applied.
+- Effect ledger states: `PENDING → APPLIED | ABSENT | UNKNOWN`. A worker
+  crash after `effects-begin` leaves `PENDING`; on lease expiry the coordinator
+  dispatches the declared `reconcile_operation` (read-only) or, if none is
+  declared, sets the task to `NEEDS_RECONCILIATION` with an approval of kind
+  `reconcile` that must be resolved `applied` or `not_applied`.
+- Duplicate effects are measured at the receiving system in
+  `test_side_effect_not_duplicated_after_worker_crash[crash_after_effect|crash_after_begin]`.
+  The external system must honour the `Idempotency-Key` header or provide a
+  status query; without either, duplicates cannot be excluded and the human
+  reconciliation path is used.
+- Safe stop: a `safe_stop` task stops at the next checkpoint when the node has
+  not heard from the control plane for `0.6 × lease_ttl`, i.e. before the lease
+  can be reclaimed. This relies on bounded clock-rate drift between the node
+  (monotonic clock) and the control plane, not on synchronised wall clocks.
+- Tested on one host with separate OS processes and a TCP proxy for the
+  partition; multi-host/VM deployment and TLS between hosts remain an
+  **untested gate**.

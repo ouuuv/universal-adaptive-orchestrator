@@ -68,6 +68,90 @@ def _sleep(payload: dict[str, Any]) -> dict[str, Any]:
     return {"slept": seconds}
 
 
+def _stepper(payload: dict[str, Any], connector: "BuiltinConnector", context: InvocationContext) -> dict[str, Any]:
+    """Long-running, checkpointed, cooperatively stoppable work.
+
+    Resumes from ``context.metadata['checkpoint']['step']`` when present, calls
+    ``context.metadata['on_checkpoint']`` after every step and stops at a safe
+    point when ``context.metadata['should_stop']()`` returns True.
+    """
+    steps = max(0, min(int(payload.get("steps", 5)), 10000))
+    step_seconds = max(0.0, min(float(payload.get("step_seconds", 0.05)), 5.0))
+    checkpoint = context.metadata.get("checkpoint") or {}
+    start = int(checkpoint.get("step", 0))
+    on_checkpoint = context.metadata.get("on_checkpoint")
+    should_stop = context.metadata.get("should_stop")
+    done = start
+    for index in range(start, steps):
+        if should_stop is not None and should_stop():
+            raise ConnectorError(
+                f"safe stop at step {index}",
+                category=ErrorCategory.CANCELED,
+                retryable=True,
+                detail={"safe_stop": True, "step": index},
+            )
+        time.sleep(step_seconds)
+        done = index + 1
+        if on_checkpoint is not None:
+            on_checkpoint({"step": done})
+    return {"steps_done": done, "resumed_from": start}
+
+
+def _effect_post(payload: dict[str, Any], connector: "BuiltinConnector", context: InvocationContext) -> dict[str, Any]:
+    """Non-idempotent side effect: POST to the manifest's configured endpoint.
+
+    The target comes from the (admin-approved) manifest, never from task input,
+    and every request carries the task's idempotency key.
+    """
+    import requests
+
+    endpoint = connector.manifest.endpoint
+    if not endpoint:
+        raise ConnectorError("effect capability has no endpoint", category=ErrorCategory.INVALID_INPUT)
+    from ..security.egress import check_egress
+
+    check_egress(endpoint)
+    response = requests.post(
+        endpoint.rstrip("/") + "/effects",
+        json={"key": context.idempotency_key, "data": payload.get("data")},
+        headers={"Idempotency-Key": context.idempotency_key, "traceparent": context.metadata.get("traceparent", "")},
+        timeout=context.timeout_seconds,
+        allow_redirects=False,
+    )
+    if response.status_code >= 500:
+        raise ConnectorError("effect endpoint unavailable", category=ErrorCategory.TRANSIENT_UNAVAILABLE, retryable=True)
+    if response.status_code >= 300:
+        raise ConnectorError(f"effect rejected: {response.status_code}", category=ErrorCategory.PERMANENT_FAILURE)
+    return {"applied": True, "receipt": response.json().get("receipt")}
+
+
+def _effect_status(payload: dict[str, Any], connector: "BuiltinConnector", context: InvocationContext) -> dict[str, Any]:
+    """Read-only reconcile operation for ``_effect_post``."""
+    import requests
+
+    endpoint = connector.manifest.endpoint
+    if not endpoint:
+        raise ConnectorError("effect capability has no endpoint", category=ErrorCategory.INVALID_INPUT)
+    from ..security.egress import check_egress
+
+    check_egress(endpoint)
+    response = requests.get(
+        endpoint.rstrip("/") + "/effects/" + context.idempotency_key, timeout=context.timeout_seconds,
+        allow_redirects=False,
+    )
+    if response.status_code == 404:
+        return {"applied": False}
+    if response.status_code >= 300:
+        raise ConnectorError("effect status unavailable", category=ErrorCategory.TRANSIENT_UNAVAILABLE, retryable=True)
+    return {"applied": True, "receipt": response.json().get("receipt")}
+
+
+CONTEXT_BUILTINS: dict[str, dict[str, Callable[..., dict[str, Any]]]] = {
+    "uao.builtin.stepper": {"run": _stepper},
+    "uao.builtin.effect": {"post": _effect_post, "status": _effect_status},
+}
+
+
 BUILTINS: dict[str, dict[str, Callable[[dict[str, Any]], dict[str, Any]]]] = {
     "uao.builtin.text-normalizer": {"normalize": _normalize},
     "uao.builtin.word-counter": {"count": _count},
@@ -81,13 +165,37 @@ BUILTINS: dict[str, dict[str, Callable[[dict[str, Any]], dict[str, Any]]]] = {
 class BuiltinConnector(Connector):
     protocol = "builtin"
 
+    def _builtin_key(self) -> str:
+        """Implementation key: ``entrypoint.builtin`` if set, else the capability id."""
+        entry = self.manifest.entrypoint or {}
+        return str(entry.get("builtin") or self.manifest.capability_id)
+
     def health(self) -> str:
-        return "healthy" if self.manifest.capability_id in BUILTINS else "unhealthy"
+        key = self._builtin_key()
+        known = key in BUILTINS or key in CONTEXT_BUILTINS
+        return "healthy" if known else "unhealthy"
 
     def invoke(
         self, operation: str, payload: dict[str, Any], context: InvocationContext
     ) -> Envelope:
-        ops = BUILTINS.get(self.manifest.capability_id)
+        ctx_ops = CONTEXT_BUILTINS.get(self._builtin_key())
+        if ctx_ops is not None:
+            ctx_func = ctx_ops.get(operation)
+            if ctx_func is None:
+                raise ConnectorError(
+                    f"unsupported operation {operation}", category=ErrorCategory.UNSUPPORTED_OPERATION
+                )
+            started = time.perf_counter()
+            output = ctx_func(payload, self, context)
+            self._usage = {"duration_ms": round((time.perf_counter() - started) * 1000, 3), "calls": 1}
+            return self._envelope(
+                status="succeeded",
+                output=output,
+                usage=self._usage,
+                provenance={"protocol": self.protocol, "capability_id": self.manifest.capability_id,
+                            "operation": operation, "input_digest": _digest(payload)},
+            )
+        ops = BUILTINS.get(self._builtin_key())
         if ops is None:
             raise ConnectorError(
                 f"unknown builtin capability {self.manifest.capability_id}",
