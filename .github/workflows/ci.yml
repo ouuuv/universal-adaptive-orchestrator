@@ -67,3 +67,43 @@ jobs:
         with:
           name: pytest-${{ matrix.python }}
           path: pytest-${{ matrix.python }}.xml
+
+  distributed-postgres:
+    name: distributed-postgres
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      UAO_TEST_PG_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      UAO_REQUIRE_PG: "1"
+      UAO_TEST_STORE: postgresql   # SQLite variants already run in the tests (py3.12/3.14) jobs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt "psycopg[binary]>=3.2"
+      - name: Distributed runtime tests on PostgreSQL 16 (multi-process)
+        run: python -m pytest tests/distributed -rA -p no:cacheprovider --junitxml=pytest-distributed.xml
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pytest-distributed
+          path: pytest-distributed.xml

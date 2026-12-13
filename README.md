@@ -253,6 +253,30 @@ made here are recorded in `docs/adr/`:
 
 ---
 
+## Distributed runtime (Phase 1)
+
+Beside the original single-process engine (kept unchanged, `uao serve`), the
+repository contains a distributed runtime under `src/uao/distributed/`:
+multiple control-plane replicas coordinate through partition leases with
+fencing epochs on a shared store (PostgreSQL; SQLite for single-host use),
+and worker nodes run as separate processes that enroll, pull work with leases,
+heartbeat, checkpoint and record side effects in an effect ledger.
+
+```bash
+pip install -e '.[postgres]'
+export UAO_BOOTSTRAP_TOKEN_FILE=$PWD/admin.tok
+uao server --store sqlite:///$PWD/uao.db --port 8080 --replica-id r0 &
+uao dist --server http://127.0.0.1:8080 --token-file admin.tok tenant acme --name Acme
+uao dist --server http://127.0.0.1:8080 --token-file admin.tok enroll --out enroll.tok
+uao worker --server http://127.0.0.1:8080 --enrollment-token-file enroll.tok \
+  --credential-file node.cred.json --spool node.spool.db &
+```
+
+Delivery is at-least-once; there is no exactly-once claim. Design: ADR-0006..0010
+in `ARCHITECTURE_DECISIONS/`; operations: `OPERATIONS_RUNBOOKS/`; status and
+untested gates: `EXECUTION_STATUS.md`. Tests: `tests/distributed/` (set
+`UAO_TEST_PG_URL` to also run every test on PostgreSQL).
+
 ## Testing
 
 ```bash
