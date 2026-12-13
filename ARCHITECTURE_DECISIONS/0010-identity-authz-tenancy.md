@@ -19,3 +19,18 @@
 - Legacy routes (`/api/*`) stay available for compatibility; when
   `UAO_AUTH_REQUIRED=1` they also require a token (default for the distributed
   control plane).
+
+## Implementation notes (Phase 1, 2026-12-13)
+- Implemented roles in the distributed control plane (`uao.distributed.common.ROLES`):
+  `admin`, `operator`, `submitter`, `approver`, `viewer`, `auditor`, `node`.
+  A principal of tenant `*` is a platform principal. The richer role list
+  above (`safety_officer`, `site_owner`, ...) and ABAC attributes arrive with
+  the enterprise/OT model in Phase 2/3.
+- Tokens are random 256-bit bearer tokens stored as SHA-256 hashes; bootstrap
+  admin token written once to `UAO_BOOTSTRAP_TOKEN_FILE` (0600).
+- Cross-tenant reads return 404; the requester of an approval cannot approve
+  it; multi-approver approvals need distinct approvers and the exact `scope_hash`.
+- The `UAO_AUTH_REQUIRED` switch for legacy `/api/*` routes is **not implemented yet**;
+  the legacy single-process API is unchanged.
+- Tests: `test_tenant_isolation_and_role_checks`, `test_two_person_approval_with_scope_binding`,
+  `test_claim_matching_pool_site_labels_trust_and_tenant`.

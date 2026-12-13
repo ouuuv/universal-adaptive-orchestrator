@@ -166,6 +166,10 @@ class Operation(BaseModel):
     idempotent: bool = False
     timeout_seconds: int | None = Field(default=None, ge=1)
     requires_approval: bool = False
+    # Optional read-only operation that reports whether a previous, possibly
+    # interrupted invocation with the same idempotency key took effect
+    # (used by the distributed runtime to reconcile UNKNOWN effects).
+    reconcile_operation: str | None = None
 
 
 class CapabilityManifest(BaseModel):
