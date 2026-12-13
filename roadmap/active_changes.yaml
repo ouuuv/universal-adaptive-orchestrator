@@ -212,3 +212,76 @@ status_updates:
       - "tests/distributed/test_cluster_processes.py::test_side_effect_not_duplicated_after_worker_crash"
       - "tests/distributed/test_cluster_processes.py::test_site_partition_safe_stop_then_reroute"
       - "TEST_EVIDENCE/phase1/"
+  # ---------------------------------------------------------------- Phase 2 (enterprise/factory, OT)
+  - work_id: UAO-P07-101
+    change_id: ST-P2-P07-101
+    status: IN_PROGRESS
+    percent_complete: 85
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_domain_inproc.py::test_model_covers_every_mandated_entity_type"
+      - "tests/distributed/test_domain_inproc.py::test_entity_validation_versioning_state_machines_and_archive"
+      - "tests/distributed/test_domain_inproc.py::test_export_import_roundtrip_is_all_or_nothing"
+      - "API + CLI done; admin UI for the domain model pending (UAO-P09-101, Phase 3)"
+  - work_id: UAO-P07-102
+    change_id: ST-P2-P07-102
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_domain_inproc.py::test_provenance_trust_and_fact_supersession"
+      - "ADR-0017"
+  - work_id: UAO-P06-109
+    change_id: ST-P2-P06-109
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_domain_inproc.py::test_human_task_shift_assignment_refusal_escalation_and_completion"
+      - "tests/distributed/test_domain_inproc.py::test_unaccepted_task_escalates_on_timeout_and_accept_is_exclusive"
+      - "tests/distributed/test_domain_inproc.py::test_forbid_requester_and_cancel_closes_human_task"
+      - "ADR-0018; notifications not implemented"
+  - work_id: UAO-P04-101
+    change_id: ST-P2-P04-101
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_ot_gateway.py (config rejection, read-only, allowlist, bounds, approval, command 403, audit chain, separate process)"
+      - "tests/distributed/test_scenarios.py::test_factory_setpoint_refused_by_plant_interlock"
+      - "simulator backend only; real PLC/OPC UA/MQTT is an untested gate (ADR-0019)"
+  - work_id: UAO-P04-102
+    change_id: ST-P2-P04-102
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_ot_gateway.py::test_plant_interlocks_are_independent_of_uao"
+      - "tests/distributed/test_ot_gateway.py::test_overtemp_fault_latches_until_local_reset"
+      - "tests/distributed/test_ot_gateway.py::test_digital_twin_rejects_setpoints_that_would_trip"
+  - work_id: UAO-P04-103
+    change_id: ST-P2-P04-103
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_http_routes.py"
+      - "tests/distributed/test_scenarios.py::test_enterprise_procure_to_pay (unknown outcome reconciled, 1 PO measured at the ERP)"
+  - work_id: UAO-P11-103
+    change_id: ST-P2-P11-103
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_scenarios.py::test_enterprise_procure_to_pay"
+      - "tests/distributed/test_scenarios.py::test_enterprise_budget_exceeded_stops_before_any_erp_call"
+      - "SQLite + PostgreSQL 16; ERP is a simulator"
+  - work_id: UAO-P11-104
+    change_id: ST-P2-P11-104
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_scenarios.py::test_factory_alarm_to_maintenance_quality_setpoint_delivery"
+      - "tests/distributed/test_scenarios.py::test_factory_setpoint_refused_by_plant_interlock"
+      - "SQLite + PostgreSQL 16; plant is a simulator"

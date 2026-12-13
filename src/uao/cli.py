@@ -155,6 +155,14 @@ def main(argv: list[str] | None = None) -> int:
         from .distributed.worker import main_worker
 
         return main_worker(raw[1:])
+    if raw and raw[0] == "ot-gateway":
+        from .ot.gateway import main_gateway
+
+        return main_gateway(raw[1:])
+    if raw and raw[0] == "erp-sim":
+        from .sim.erp import main_erp
+
+        return main_erp(raw[1:])
     if raw and raw[0] == "dist":
         from .distributed.ctl import main_ctl
 

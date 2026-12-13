@@ -8,7 +8,9 @@ never stored in the manifest (UAO-DOC-04 section 3).
 from __future__ import annotations
 
 import os
+import re
 from typing import Any
+from urllib.parse import quote
 
 import requests
 
@@ -26,6 +28,20 @@ _STATUS_MAP = {
     422: ErrorCategory.INVALID_INPUT,
     429: ErrorCategory.RATE_LIMITED,
 }
+
+
+_PLACEHOLDER = re.compile(r"\{([A-Za-z0-9_]+)\}")
+
+
+def _render_path(template: str, payload: dict[str, Any], context: InvocationContext) -> str:
+    def sub(m: re.Match) -> str:
+        name = m.group(1)
+        value = context.idempotency_key if name == "idempotency_key" else payload.get(name)
+        if value is None:
+            raise ConnectorError(f"missing path parameter {name}", category=ErrorCategory.INVALID_INPUT)
+        return quote(str(value), safe="")
+
+    return _PLACEHOLDER.sub(sub, template)
 
 
 class HttpConnector(Connector):
@@ -56,17 +72,33 @@ class HttpConnector(Connector):
         if not self.manifest.endpoint:
             raise ConnectorError("endpoint is required", category=ErrorCategory.PERMANENT_FAILURE)
         config = self._config()
-        method = str(config.get("method", "POST")).upper()
-        path = str(config.get("path", ""))
+        route = (config.get("routes") or {}).get(operation)
+        headers = self._headers()
+        if route is not None:
+            # REST/OpenAPI-style route: {method, path with {placeholders}}; the raw input is the JSON body.
+            method = str(route.get("method", "POST")).upper()
+            path = _render_path(str(route.get("path", "")), payload, context)
+            body: Any = payload if method in ("POST", "PUT", "PATCH") else None
+            headers["Idempotency-Key"] = context.idempotency_key
+            if context.metadata.get("traceparent"):
+                headers["traceparent"] = context.metadata["traceparent"]
+        else:
+            method = str(config.get("method", "POST")).upper()
+            path = str(config.get("path", ""))
+            body = {"operation": operation, "input": payload, "idempotency_key": context.idempotency_key}
         url = self.manifest.endpoint.rstrip("/") + path
-        body = {"operation": operation, "input": payload, "idempotency_key": context.idempotency_key}
+        if os.environ.get("UAO_EGRESS_ENFORCE") == "1":
+            from ..security.egress import check_egress
+
+            check_egress(url)
         try:
             response = requests.request(
                 method,
                 url,
                 json=body,
-                headers=self._headers(),
+                headers=headers,
                 timeout=context.timeout_seconds,
+                allow_redirects=False,
             )
         except requests.Timeout as exc:
             raise TimeoutError_(f"HTTP request timed out after {context.timeout_seconds}s") from exc
@@ -76,6 +108,14 @@ class HttpConnector(Connector):
                 category=ErrorCategory.TRANSIENT_UNAVAILABLE,
             ) from exc
 
+        if route is not None and response.status_code == 404 and route.get("not_found") == "absent":
+            # reconcile lookups: "no such record" means the effect was not applied
+            self._usage = {"calls": 1, "status_code": 404}
+            return self._envelope(status="succeeded", output={"applied": False}, usage=self._usage,
+                                  provenance={"operation": operation, "status_code": 404})
+        if 300 <= response.status_code < 400:
+            raise ConnectorError(f"HTTP {response.status_code}: redirects are not followed",
+                                 category=ErrorCategory.PERMANENT_FAILURE)
         if response.status_code >= 400:
             category = _STATUS_MAP.get(
                 response.status_code,

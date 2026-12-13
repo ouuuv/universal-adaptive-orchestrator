@@ -7,4 +7,6 @@
 | [reconciliation.md](reconciliation.md) | الآثار غير المعروفة والمصالحة البشرية | مُختبر |
 | [outbox-dlq.md](outbox-dlq.md) | webhooks، إعادة المحاولة، DLQ | مُختبر |
 | [backup-restore.md](backup-restore.md) | نسخ واستعادة | الاستعادة مُختبرة؛ RPO/RTO لم يُقس |
-| (Phase 2) OT gateway / factory incidents | — | لم يبدأ |
+| [domain-model.md](domain-model.md) | الكيانات، العلاقات، الحقائق والمصدر، التصدير/الاستيراد | مُختبر |
+| [human-tasks.md](human-tasks.md) | القبول/الرفض/التصعيد/المناوبات/إعادة الإسناد | مُختبر |
+| [ot-gateway.md](ot-gateway.md) | تشغيل بوابة OT، رموز الرفض، حوادث المصنع | مُختبر على المحاكي فقط |
