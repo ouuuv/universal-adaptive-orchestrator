@@ -1,0 +1,127 @@
+"""Local process connector (process-json-stdio).
+
+Runs a declared command with a JSON request on stdin and expects a JSON
+response on stdout. The process gets a scratch working directory, a minimal
+environment and a hard timeout; it never inherits the orchestrator's secrets
+(UAO-DOC-04 section 3, UAO-DOC-05 section 6).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import tempfile
+import time
+from typing import Any
+
+from ..errors import ConnectorError, ErrorCategory, TimeoutError_
+from ..models import Envelope
+from ..observability import redact
+from .base import Connector, InvocationContext
+
+
+class ProcessConnector(Connector):
+    protocol = "process-json-stdio"
+
+    def _command(self) -> list[str]:
+        entrypoint = self.manifest.entrypoint or {}
+        command = entrypoint.get("command")
+        if not command:
+            raise ConnectorError(
+                "process connector requires entrypoint.command",
+                category=ErrorCategory.PERMANENT_FAILURE,
+            )
+        return self.resolve_command(list(command))
+
+    def validate_config(self) -> list[str]:
+        problems = []
+        if not (self.manifest.entrypoint or {}).get("command"):
+            problems.append("entrypoint.command is required")
+        return problems
+
+    def invoke(
+        self, operation: str, payload: dict[str, Any], context: InvocationContext
+    ) -> Envelope:
+        command = self._command()
+        request = {
+            "operation": operation,
+            "input": payload,
+            "context": {
+                "task_id": context.task_id,
+                "workflow_id": context.workflow_id,
+                "trace_id": context.trace_id,
+                "idempotency_key": context.idempotency_key,
+            },
+        }
+        timeout = min(
+            context.timeout_seconds,
+            next(
+                (op.timeout_seconds for op in self.manifest.operations if op.name == operation),
+                context.timeout_seconds,
+            )
+            or context.timeout_seconds,
+        )
+        started = time.perf_counter()
+        with tempfile.TemporaryDirectory(prefix="uao-proc-") as workdir:
+            env = {
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "HOME": workdir,
+                "LANG": "C.UTF-8",
+                "PYTHONIOENCODING": "utf-8",
+            }
+            try:
+                proc = subprocess.run(
+                    command,
+                    input=json.dumps(request),
+                    text=True,
+                    capture_output=True,
+                    timeout=timeout,
+                    cwd=workdir,
+                    env=env,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise TimeoutError_(f"process timed out after {timeout}s") from exc
+            except OSError as exc:
+                raise ConnectorError(
+                    f"failed to start process: {exc}",
+                    category=ErrorCategory.PERMANENT_FAILURE,
+                ) from exc
+
+        elapsed_ms = round((time.perf_counter() - started) * 1000, 3)
+        self._usage = {"duration_ms": elapsed_ms, "calls": 1}
+        if proc.returncode != 0:
+            raise ConnectorError(
+                f"process exited {proc.returncode}",
+                category=ErrorCategory.PERMANENT_FAILURE,
+                detail={"stderr": redact(proc.stderr[-2000:])},
+            )
+        try:
+            data = json.loads(proc.stdout or "{}")
+        except json.JSONDecodeError as exc:
+            raise ConnectorError(
+                "process returned non-JSON output",
+                category=ErrorCategory.OUTPUT_INVALID,
+                detail={"stdout": redact(proc.stdout[:500])},
+            ) from exc
+        output = data.get("output", data) if isinstance(data, dict) else data
+        return self._envelope(
+            status="succeeded",
+            output=output,
+            usage=self._usage,
+            provenance={"operation": operation, "exit_code": proc.returncode},
+        )
+
+    def health(self) -> str:
+        healthcheck = self.manifest.healthcheck or {}
+        command = healthcheck.get("command")
+        if not command:
+            return "unknown"
+        try:
+            proc = subprocess.run(
+                list(command), capture_output=True, timeout=10, check=False
+            )
+            return "healthy" if proc.returncode == 0 else "unhealthy"
+        except (OSError, subprocess.TimeoutExpired):
+            return "unhealthy"
