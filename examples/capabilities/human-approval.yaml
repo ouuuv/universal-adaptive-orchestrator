@@ -1,0 +1,42 @@
+# Example: human approval capability.
+manifest_version: "1.0"
+capability_id: "org.example.human-approval"
+name: "Human Approval"
+description: "Pauses a workflow until a human approves the step."
+kind: "human"
+version: "1.0.0"
+publisher: "UAO Examples"
+source:
+  type: "internal"
+  digest: "sha256:example-human-approval"
+protocol: "human"
+entrypoint:
+  assignee: "release-manager"
+  prompt: "Approve this release step"
+operations:
+  - name: "review"
+    input_schema:
+      type: "object"
+      properties:
+        prompt: {type: "string"}
+    output_schema:
+      type: "object"
+      required: ["prompt", "assignee", "operation"]
+      properties:
+        prompt: {type: "string"}
+        assignee: {type: "string"}
+        operation: {type: "string"}
+    idempotent: false
+    timeout_seconds: 5
+permissions:
+  filesystem: []
+  network: "deny"
+  secrets: []
+resource_limits:
+  memory_mb: 64
+risk_class: "medium"
+license: "Apache-2.0"
+owner: "team-operations"
+provenance:
+  source_digest: "sha256:example-human-approval"
+tags: ["human", "approval", "release"]

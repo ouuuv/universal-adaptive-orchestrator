@@ -1,0 +1,40 @@
+# Example: local process capability (process-json-stdio).
+manifest_version: "1.0"
+capability_id: "org.example.process-echo"
+name: "Process Echo"
+description: "Echoes the input payload through a local JSON-stdio process."
+kind: "tool"
+version: "1.0.0"
+publisher: "UAO Examples"
+source:
+  type: "file"
+  repository: "examples/tools/echo_tool.py"
+  digest: "sha256:example-process-echo"
+protocol: "process-json-stdio"
+entrypoint:
+  command: ["python3", "examples/tools/echo_tool.py"]
+operations:
+  - name: "echo"
+    input_schema:
+      type: "object"
+    output_schema:
+      type: "object"
+      required: ["echo"]
+      properties:
+        echo: {type: "object"}
+    idempotent: true
+    timeout_seconds: 10
+permissions:
+  filesystem: []
+  network: "deny"
+  secrets: []
+resource_limits:
+  cpu: "1"
+  memory_mb: 128
+  max_output_bytes: 1048576
+risk_class: "low"
+license: "Apache-2.0"
+owner: "team-integrations"
+provenance:
+  source_digest: "sha256:example-process-echo"
+tags: ["echo", "process", "demo"]

@@ -1,0 +1,12 @@
+{
+  "goal": "Review a draft before publishing",
+  "owner": "demo",
+  "steps": [
+    {
+      "id": "review",
+      "capability": "uao.builtin.human-review",
+      "operation": "review",
+      "input": {"prompt": "Approve the draft for publishing"}
+    }
+  ]
+}

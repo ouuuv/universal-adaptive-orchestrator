@@ -1,0 +1,12 @@
+{
+  "goal": "Echo a payload through a local process",
+  "owner": "demo",
+  "steps": [
+    {
+      "id": "echo",
+      "capability": "org.example.process-echo",
+      "operation": "echo",
+      "input": {"message": "hello from uao"}
+    }
+  ]
+}

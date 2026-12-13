@@ -1,0 +1,38 @@
+# Example: MCP server capability (JSON-RPC over stdio).
+manifest_version: "1.0"
+capability_id: "org.example.mcp-echo"
+name: "MCP Echo"
+description: "Calls an echo tool exposed by a local MCP server."
+kind: "tool"
+version: "1.0.0"
+publisher: "UAO Examples"
+source:
+  type: "file"
+  repository: "examples/tools/mcp_server.py"
+  digest: "sha256:example-mcp-echo"
+protocol: "mcp"
+entrypoint:
+  command: ["python3", "examples/tools/mcp_server.py"]
+operations:
+  - name: "echo"
+    input_schema:
+      type: "object"
+    output_schema:
+      type: "object"
+      required: ["echo"]
+      properties:
+        echo: {type: "object"}
+    idempotent: true
+    timeout_seconds: 10
+permissions:
+  filesystem: []
+  network: "deny"
+  secrets: []
+resource_limits:
+  memory_mb: 128
+risk_class: "low"
+license: "Apache-2.0"
+owner: "team-integrations"
+provenance:
+  source_digest: "sha256:example-mcp-echo"
+tags: ["mcp", "echo", "demo"]

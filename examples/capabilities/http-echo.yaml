@@ -1,0 +1,37 @@
+# Example: HTTP/REST capability (placeholder endpoint, not called in tests).
+manifest_version: "1.0"
+capability_id: "org.example.http-echo"
+name: "HTTP Echo"
+description: "Calls a remote HTTP service that echoes the request payload."
+kind: "api"
+version: "1.0.0"
+publisher: "UAO Examples"
+source:
+  type: "url"
+  repository: "https://example.invalid/echo"
+  digest: "sha256:example-http-echo"
+protocol: "http"
+endpoint: "https://example.invalid/echo"
+entrypoint:
+  method: "POST"
+  path: "/invoke"
+  auth_profile: "UAO_EXAMPLE_API_TOKEN"
+operations:
+  - name: "echo"
+    input_schema:
+      type: "object"
+    output_schema:
+      type: "object"
+    idempotent: true
+    timeout_seconds: 10
+permissions:
+  network: "allow:example.invalid"
+  secrets: ["UAO_EXAMPLE_API_TOKEN"]
+resource_limits:
+  memory_mb: 128
+risk_class: "low"
+license: "Apache-2.0"
+owner: "team-integrations"
+provenance:
+  source_digest: "sha256:example-http-echo"
+tags: ["http", "rest", "echo", "demo"]

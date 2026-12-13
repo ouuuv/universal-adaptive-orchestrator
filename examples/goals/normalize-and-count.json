@@ -1,0 +1,22 @@
+{
+  "goal": "Normalize and count the words in a sample text",
+  "owner": "demo",
+  "steps": [
+    {
+      "id": "normalize",
+      "capability": "uao.builtin.text-normalizer",
+      "operation": "normalize",
+      "input": {
+        "text": "  The   quick brown fox   jumps over the lazy dog.  ",
+        "lowercase": true
+      }
+    },
+    {
+      "id": "count",
+      "capability": "uao.builtin.word-counter",
+      "operation": "count",
+      "input": {"text": "${normalize.normalized_text}"},
+      "depends_on": ["normalize"]
+    }
+  ]
+}
