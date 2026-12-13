@@ -354,7 +354,8 @@ class Worker:
             actor=f"node:{self.node_id}", idempotency_key=item["idempotency_key"],
             timeout_seconds=int(item.get("timeout_seconds") or 30),
             metadata={"checkpoint": item.get("checkpoint"), "on_checkpoint": on_checkpoint,
-                      "should_stop": lambda: self._should_stop(lease), "traceparent": item.get("traceparent", "")},
+                      "should_stop": lambda: self._should_stop(lease), "traceparent": item.get("traceparent", ""),
+                      "approval_id": item.get("approval_id")},
         )
         try:
             envelope = connector.invoke(item["operation"], item.get("input") or {}, ctx)
@@ -417,6 +418,8 @@ def main_worker(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.environ.get("UAO_LOG_LEVEL", "INFO").upper(),
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # distributed workers always apply the SSRF egress guard to HTTP connectors (ADR-0020)
+    os.environ.setdefault("UAO_EGRESS_ENFORCE", "1")
     servers = args.server or [s for s in os.environ.get("UAO_SERVERS", "").split(",") if s]
     token = None
     if args.enrollment_token_file:

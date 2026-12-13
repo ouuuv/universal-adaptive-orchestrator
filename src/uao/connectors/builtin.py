@@ -146,9 +146,77 @@ def _effect_status(payload: dict[str, Any], connector: "BuiltinConnector", conte
     return {"applied": True, "receipt": response.json().get("receipt")}
 
 
+def _ot_call(connector: "BuiltinConnector", context: InvocationContext, method: str, path: str,
+             body: dict[str, Any] | None = None) -> Any:
+    """Call the site's OT gateway named by the (admin-approved) manifest endpoint.
+
+    The gateway token is read on the worker from the environment variable named by
+    ``entrypoint.auth_profile``; it is never stored in the manifest or the control plane.
+    """
+    import os
+
+    import requests
+
+    from ..security.egress import check_egress
+
+    endpoint = connector.manifest.endpoint
+    if not endpoint:
+        raise ConnectorError("OT capability has no gateway endpoint", category=ErrorCategory.INVALID_INPUT)
+    check_egress(endpoint)
+    profile = str((connector.manifest.entrypoint or {}).get("auth_profile") or "UAO_OT_GATEWAY_TOKEN")
+    token = os.environ.get(profile)
+    if not token:
+        raise ConnectorError(f"OT gateway credential {profile} is not configured on this node",
+                             category=ErrorCategory.AUTHENTICATION)
+    try:
+        response = requests.request(method, endpoint.rstrip("/") + path, json=body, timeout=context.timeout_seconds,
+                                    headers={"Authorization": f"Bearer {token}",
+                                             "traceparent": context.metadata.get("traceparent", "")},
+                                    allow_redirects=False)
+    except requests.RequestException as exc:
+        raise ConnectorError(f"OT gateway unreachable: {exc}", category=ErrorCategory.TRANSIENT_UNAVAILABLE,
+                             retryable=True) from exc
+    if response.status_code >= 500:
+        raise ConnectorError("OT gateway error", category=ErrorCategory.TRANSIENT_UNAVAILABLE, retryable=True)
+    if response.status_code >= 300:
+        try:
+            err = response.json().get("error", {})
+        except ValueError:
+            err = {}
+        category = {401: ErrorCategory.AUTHENTICATION, 403: ErrorCategory.SECURITY_BLOCK,
+                    422: ErrorCategory.INVALID_INPUT, 429: ErrorCategory.RATE_LIMITED}.get(
+            response.status_code, ErrorCategory.PERMANENT_FAILURE)
+        raise ConnectorError(f"OT gateway refused: {err.get('code', response.status_code)}", category=category,
+                             detail={"code": err.get("code"), "message": err.get("message")})
+    return response.json()
+
+
+def _ot_read(payload: dict[str, Any], connector: "BuiltinConnector", context: InvocationContext) -> dict[str, Any]:
+    res = _ot_call(connector, context, "POST", "/ot/v1/read", {"tags": payload.get("tags")})
+    # template-friendly view: workflow templates address path segments without dots
+    res["flat"] = {t.replace(".", "_"): v.get("value") for t, v in (res.get("values") or {}).items()}
+    return res
+
+
+def _ot_write(payload: dict[str, Any], connector: "BuiltinConnector", context: InvocationContext) -> dict[str, Any]:
+    approval = payload.get("approval_ref") or context.metadata.get("approval_id")
+    return _ot_call(connector, context, "POST", "/ot/v1/write",
+                    {"tag": payload.get("tag"), "value": payload.get("value"), "reason": payload.get("reason", ""),
+                     "request_id": context.idempotency_key, "approval_ref": approval})
+
+
+def _ot_write_status(payload: dict[str, Any], connector: "BuiltinConnector",
+                     context: InvocationContext) -> dict[str, Any]:
+    from urllib.parse import quote
+
+    res = _ot_call(connector, context, "GET", "/ot/v1/writes/" + quote(context.idempotency_key, safe=""))
+    return {"applied": bool(res.get("applied")), "result": res.get("result")}
+
+
 CONTEXT_BUILTINS: dict[str, dict[str, Callable[..., dict[str, Any]]]] = {
     "uao.builtin.stepper": {"run": _stepper},
     "uao.builtin.effect": {"post": _effect_post, "status": _effect_status},
+    "uao.builtin.ot-gateway": {"read_tags": _ot_read, "write_setpoint": _ot_write, "write_status": _ot_write_status},
 }
 
 

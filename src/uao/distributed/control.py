@@ -45,7 +45,8 @@ from .common import (
 )
 
 TRUST_ORDER = {"low": 0, "standard": 1, "high": 2}
-STEP_KINDS = {"capability", "human", "approval"}
+STEP_KINDS = {"capability", "human", "approval", "domain"}
+OT_WRITE_APPROVERS = ("site_owner", "safety_officer")
 OFFLINE_POLICIES = {"safe_stop", "store_and_forward"}
 
 
@@ -402,7 +403,7 @@ class ControlPlane:
             depth = tx.scalar("SELECT COUNT(*) FROM uao_dispatch WHERE state='QUEUED'")
             if int(depth) >= self.config.max_queue_depth:
                 raise Overloaded("dispatch queue is full (back-pressure)", detail={"queue_depth": int(depth)})
-            rows = self._validate_steps(tx, tenant_id, workflow_id, steps, t0)
+            rows = self._validate_steps(tx, tenant_id, workflow_id, steps, t0, actor=actor)
             tx.execute(
                 "INSERT INTO uao_workflows(workflow_id, tenant_id, partition_id, goal, status, owner, plan_json,"
                 " budget_json, trace_id, priority, deadline, created_at, updated_at, client_key, root_span_id,"
@@ -432,7 +433,8 @@ class ControlPlane:
 
         return self.store.run_tx(_tx)
 
-    def _validate_steps(self, tx: Tx, tenant_id: str, workflow_id: str, steps: list[dict], t0: float) -> list[dict]:
+    def _validate_steps(self, tx: Tx, tenant_id: str, workflow_id: str, steps: list[dict], t0: float, *,
+                        actor: Principal | None = None) -> list[dict]:
         if not isinstance(steps, list) or not steps or len(steps) > 500:
             raise DistError("steps must be a non-empty list (max 500)")
         ids = [s.get("id") for s in steps]
@@ -471,6 +473,17 @@ class ControlPlane:
                 idempotent = bool(op.get("idempotent", False))
                 requires_approval = requires_approval or bool(op.get("requires_approval")) or \
                     manifest.get("risk_class") in ("high", "critical")
+                if "ot" in (manifest.get("tags") or []):
+                    # ADR-0011/0019: OT work only runs on dedicated gateway-pool nodes; OT writes need two
+                    # distinct approvers covering both the site-owner and the safety-officer role.
+                    if (s.get("requirements") or {}).get("pool", "ot-gateway") != "ot-gateway":
+                        raise DistError(f"step {s['id']}: OT capabilities run only in pool 'ot-gateway'")
+                    req["pool"], req["trust"] = "ot-gateway", "high"
+                    if not idempotent:
+                        requires_approval = True
+                        s = {**s, "approvers": list(OT_WRITE_APPROVERS),
+                             "required_approvals": max(2, int(s.get("required_approvals", 2))),
+                             "require_each_role": True}
                 if offline == "store_and_forward" and not idempotent:
                     raise DistError(f"step {s['id']}: store_and_forward requires an idempotent operation")
                 if compensation:
@@ -480,6 +493,19 @@ class ControlPlane:
             elif kind == "human":
                 if not s.get("assignee"):
                     raise DistError(f"human step {s['id']} needs an assignee (role/person/team)")
+                from ..domain.humantasks import validate_step
+
+                validate_step(s)
+            elif kind == "domain":
+                from ..domain.service import DOMAIN_OPS, WRITE_ROLES
+
+                if operation not in DOMAIN_OPS:
+                    raise DistError(f"step {s['id']}: unknown domain operation {operation!r}",
+                                    detail={"allowed": sorted(DOMAIN_OPS)})
+                if actor is not None and operation not in ("get_entity", "impact") and not actor.has(*WRITE_ROLES):
+                    raise Forbidden(f"step {s['id']}: domain writes need operator or steward role")
+                if actor is not None and actor.attrs.get("sites") is not None and not actor.is_admin:
+                    raise Forbidden(f"step {s['id']}: site-restricted principals cannot submit domain steps")
             deadline_s = s.get("deadline_seconds")
             rows.append({
                 "task_id": new_id("task"), "workflow_id": workflow_id, "tenant_id": tenant_id,
@@ -496,7 +522,13 @@ class ControlPlane:
                                         "required_approvals": int(s.get("required_approvals", 1)),
                                         "offline_grace_seconds": float(s.get("offline_grace_seconds", 0)),
                                         "timeout_seconds": int(s.get("timeout_seconds", 30)),
-                                        "escalate_after_seconds": s.get("escalate_after_seconds")}),
+                                        "escalate_after_seconds": s.get("escalate_after_seconds"),
+                                        "escalation": s.get("escalation") or [],
+                                        "complete_within_seconds": s.get("complete_within_seconds"),
+                                        "title": s.get("title"), "instructions": s.get("instructions"),
+                                        "output_schema": s.get("output_schema"),
+                                        "forbid_requester": bool(s.get("forbid_requester", False)),
+                                        "require_each_role": bool(s.get("require_each_role", False))}),
                 "deadline": (t0 + float(deadline_s)) if deadline_s else None,
                 "created_at": t0, "updated_at": t0,
             })
@@ -632,12 +664,14 @@ class ControlPlane:
             if row["kind"] == "reconcile" and decision == "approve" and resolution not in ("applied", "not_applied"):
                 raise DistError("reconcile approvals need resolution=applied|not_applied")
             decisions.append({"by": actor.principal_id, "decision": decision, "at": now(), "note": note[:500],
-                              "resolution": resolution})
+                              "resolution": resolution, "roles": sorted(actor.roles & roles)})
             approvals = [d for d in decisions if d["decision"] == "approve"]
+            covered = {r for d in approvals for r in d.get("roles") or []}
+            each_role = bool(loads(row["context_json"], {}).get("require_each_role"))
             status = "PENDING"
             if decision == "reject":
                 status = "REJECTED"
-            elif len(approvals) >= int(row["required_count"]):
+            elif len(approvals) >= int(row["required_count"]) and (not each_role or roles <= covered):
                 status = "APPROVED"
             tx.execute("UPDATE uao_approvals SET decisions_json=?, status=?, decided_at=? WHERE approval_id=?",
                        (dumps(decisions), status, now() if status != "PENDING" else None, approval_id))

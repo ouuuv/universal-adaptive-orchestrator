@@ -15,9 +15,13 @@ here. An ADR is never deleted; superseded ADRs are marked `superseded by`.
 | [0008](0008-messaging-outbox.md) | Transactional outbox/inbox + DB-backed dispatch queue | accepted | UAO-P06-104 |
 | [0009](0009-worker-protocol.md) | Pull-based worker protocol with lease tokens and effect ledger | accepted | UAO-P06-102/103/105 |
 | [0010](0010-identity-authz-tenancy.md) | Identity, RBAC+ABAC and tenant isolation | accepted | UAO-P08-101 |
-| [0011](0011-ot-safety-boundary.md) | OT gateway safety boundary (read-only default) | accepted | UAO-P04-101 |
+| [0011](0011-ot-safety-boundary.md) | OT gateway safety boundary (read-only default) | accepted, **amended by 0019** | UAO-P04-101 |
 | [0012](0012-hybrid-planner.md) | Hybrid planner with deterministic authorisation | accepted | UAO-P06-110 |
 | [0013](0013-sandbox.md) | Quarantine/test sandbox with bubblewrap + rlimits | accepted | UAO-P08-103 |
 | [0014](0014-observability-audit.md) | W3C trace context, OTLP export, hash-chained audit | accepted | UAO-P10-101, UAO-P08-104 |
 | [0015](0015-compatibility-no-deletion.md) | Legacy engine retention and compatibility policy | accepted | UAO-P13-004 |
 | [0016](0016-baseline-conflicts.md) | Conflicts between baseline package and mandate | accepted | UAO-P01-007 |
+| [0017](0017-domain-model-knowledge-plane.md) | Enterprise/factory domain model and knowledge plane | accepted | UAO-P07-101, UAO-P07-102 |
+| [0018](0018-human-tasks.md) | Human work items: responsibility, refusal, escalation, shifts | accepted | UAO-P06-109 |
+| [0019](0019-ot-gateway-implementation.md) | OT gateway implementation (amends 0011) | accepted | UAO-P04-101, UAO-P04-102 |
+| [0020](0020-enterprise-connectors.md) | REST routes in the HTTP connector; ERP simulator | accepted | UAO-P04-103, UAO-P11-103 |

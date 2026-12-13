@@ -35,6 +35,9 @@ from .common import (
     traceparent,
 )
 from .control import RuntimeConfig, event, outbox, scope_hash
+from ..domain import humantasks
+from ..domain.service import execute_domain_op
+from .common import DistError
 
 log = logging.getLogger("uao.coordinator")
 
@@ -228,6 +231,7 @@ class Coordinator:
         t = now()
         self._apply_commands(tx, pid, t)
         self._apply_reports(tx, pid, t)
+        humantasks.escalate_due(tx, pid, t)
         self._reclaim_expired(tx, pid, t)
         self._advance_workflows(tx, pid, t)
 
@@ -259,10 +263,40 @@ class Coordinator:
                     outcome = "ignored_terminal"
             elif c["kind"] == "approval_decided":
                 outcome = self._apply_approval(tx, wf, payload, t)
+            elif c["kind"] == "human_completed":
+                outcome = self._apply_human_completed(tx, wf, payload, t)
             else:
                 outcome = "unknown_command"
             tx.execute("UPDATE uao_commands SET applied=1, applied_at=?, outcome=? WHERE command_id=?",
                        (t, outcome, c["command_id"]))
+
+    def _apply_human_completed(self, tx: Tx, wf: dict, payload: dict, t: float) -> str:
+        task = tx.query_one("SELECT * FROM uao_tasks WHERE task_id=?", (payload.get("task_id"),))
+        if not task:
+            return "unknown_task"
+        if task["status"] != "WAITING_HUMAN":
+            return "ignored_state"
+        self._complete_task(tx, wf, task, {"output": payload.get("output"), "completed_by": payload.get("completed_by"),
+                                           "htask_id": payload.get("htask_id")}, t)
+        return "applied"
+
+    def _run_domain_step(self, tx: Tx, wf: dict, task: dict, tasks: list[dict], t: float) -> None:
+        """Execute a ``kind: domain`` step atomically inside the fenced coordinator transaction."""
+        outputs = {x["step_id"]: loads(x["output_json"]) for x in tasks if x["status"] == "SUCCEEDED"}
+        data = resolve_templates(loads(task["input_json"], {}), outputs)
+        tx.execute("UPDATE uao_tasks SET attempt=attempt+1, started_at=COALESCE(started_at, ?), updated_at=?"
+                   " WHERE task_id=?", (t, t, task["task_id"]))
+        tx.execute("SAVEPOINT uao_domain_step")
+        try:
+            out = execute_domain_op(tx, task["tenant_id"], f"workflow:{wf['workflow_id']}", task["operation"], data)
+        except DistError as exc:
+            tx.execute("ROLLBACK TO SAVEPOINT uao_domain_step")
+            tx.execute("RELEASE SAVEPOINT uao_domain_step")
+            self._fail_task(tx, wf, task, {"code": f"DOMAIN_{exc.code}", "message": exc.message[:300],
+                                           "detail": exc.detail, "retryable": False}, t)
+            return
+        tx.execute("RELEASE SAVEPOINT uao_domain_step")
+        self._complete_task(tx, wf, task, out, t)
 
     def _apply_approval(self, tx: Tx, wf: dict, payload: dict, t: float) -> str:
         task = tx.query_one("SELECT * FROM uao_tasks WHERE task_id=?", (payload.get("task_id"),))
@@ -286,6 +320,7 @@ class Coordinator:
         if status == "APPROVED":
             meta = loads(task["assignee_json"], {})
             meta["approved"] = True
+            meta["approval_id"] = payload.get("approval_id")
             if kind == "human" or task["kind"] in ("approval", "human"):
                 decision = tx.query_one("SELECT decisions_json FROM uao_approvals WHERE approval_id=?",
                                         (payload.get("approval_id"),))
@@ -490,6 +525,16 @@ class Coordinator:
     def _start_task(self, tx: Tx, wf: dict, task: dict, tasks: list[dict], t: float,
                     inflight_cache: dict[str, int], *, retry: bool = False) -> None:
         meta = loads(task["assignee_json"], {})
+        if task["kind"] == "domain":
+            self._run_domain_step(tx, wf, task, tasks, t)
+            return
+        if task["kind"] == "human" and humantasks.is_domain_assignee(meta.get("assignee")):
+            htask_id = humantasks.create_for_task(tx, wf, task, meta, t)
+            tx.execute("UPDATE uao_tasks SET status='WAITING_HUMAN', started_at=COALESCE(started_at, ?), updated_at=?"
+                       " WHERE task_id=?", (t, t, task["task_id"]))
+            event(tx, "task.waiting_human", tenant_id=task["tenant_id"], workflow_id=task["workflow_id"],
+                  task_id=task["task_id"], trace_id=wf["trace_id"], data={"htask_id": htask_id})
+            return
         if task["kind"] in ("approval", "human") or (meta.get("requires_approval") and not meta.get("approved")):
             kind = "human" if task["kind"] == "human" else "step"
             roles = meta.get("approvers") or ["approver"]
@@ -498,6 +543,8 @@ class Coordinator:
                 roles = [assignee] if isinstance(assignee, str) else list(assignee.get("roles") or roles)
             ctx = {"step_id": task["step_id"], "capability_id": task["capability_id"], "operation": task["operation"],
                    "input": loads(task["input_json"], {}), "assignee": meta.get("assignee")}
+            if meta.get("require_each_role"):
+                ctx["require_each_role"] = True
             self._create_approval(tx, wf, task, kind=kind, action=task["kind"] if task["kind"] != "capability"
                                   else f"{task['capability_id']}.{task['operation']}", roles=roles,
                                   required=int(meta.get("required_approvals", 1)), context=ctx, t=t)
@@ -562,6 +609,7 @@ class Coordinator:
             "checkpoint": loads(task["checkpoint_json"]), "offline_policy": task["offline_policy"],
             "timeout_seconds": int(meta.get("timeout_seconds", 30)), "deadline": task["deadline"],
             "traceparent": traceparent(wf["trace_id"], span_id),
+            "approval_id": meta.get("approval_id"),
         }
         grace = float(meta.get("offline_grace_seconds", 0)) if task["offline_policy"] == "store_and_forward" else 0.0
         tx.execute(
@@ -690,6 +738,7 @@ class Coordinator:
             self._finish_workflow(tx, wf, "FAILED", t, error=loads(wf["error_json"]) or {"code": "TASKS_NOT_SUCCEEDED"})
 
     def _finish_workflow(self, tx: Tx, wf: dict, status: str, t: float, *, error: dict | None = None) -> None:
+        humantasks.cancel_for_workflow(tx, wf["workflow_id"], t, reason=f"workflow {status.lower()}")
         tx.execute("UPDATE uao_workflows SET status=?, error_json=?, finished_at=?, updated_at=?,"
                    " row_version=row_version+1 WHERE workflow_id=?",
                    (status, dumps(error) if error else None, t, t, wf["workflow_id"]))

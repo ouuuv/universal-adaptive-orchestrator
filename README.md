@@ -277,6 +277,25 @@ in `ARCHITECTURE_DECISIONS/`; operations: `OPERATIONS_RUNBOOKS/`; status and
 untested gates: `EXECUTION_STATUS.md`. Tests: `tests/distributed/` (set
 `UAO_TEST_PG_URL` to also run every test on PostgreSQL).
 
+## Enterprise, factory and OT (Phase 2)
+
+- Domain model and knowledge plane (`src/uao/domain/`, ADR-0017): versioned
+  enterprise/factory entities, typed links, facts with source/owner/time/scope/
+  trust, atomic export/import (`uao dist entity|link|fact|domain-export|domain-import`).
+- Human work items (ADR-0018): shift-based assignment, exclusive accept,
+  refusal, timeout escalation, separation of duties (`uao dist htask ...`).
+- OT gateway (`uao ot-gateway --config gw.json`, ADR-0019 amending ADR-0011): a
+  separate process, read-only by default, tag allowlist, value/rate bounds,
+  digital-twin dry run, no run/stop/bypass/E-stop commands, two-role approval
+  (`site_owner` + `safety_officer`) for setpoint writes. The backend is a plant
+  simulator (`src/uao/ot/plant.py`) whose interlocks are independent of UAO.
+  Real PLC / OPC UA / MQTT drivers are not implemented.
+- ERP simulator (`uao erp-sim`, test/demo only) and REST routes in the HTTP
+  connector (ADR-0020).
+
+Scenarios: `tests/distributed/test_scenarios.py`. Runbooks:
+`OPERATIONS_RUNBOOKS/domain-model.md`, `human-tasks.md`, `ot-gateway.md`.
+
 ## Testing
 
 ```bash

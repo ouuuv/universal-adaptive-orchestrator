@@ -89,15 +89,24 @@ TWO_STEPS = [
 # ---------------------------------------------------------------------------- store
 def test_migrations_are_versioned_reversible_and_non_destructive(store_url):
     store = SqlStore(store_url)
-    assert migrate(store) == [1]
+    assert migrate(store) == [1, 2]
     assert migrate(store) == []  # idempotent
     store.execute("INSERT INTO uao_tenants(tenant_id, name, quotas_json, created_at) VALUES ('t1','T','{}',1)")
+    store.execute("INSERT INTO uao_facts(fact_id, tenant_id, subject_id, predicate, value_json, source, owner,"
+                  " observed_at, valid_from, scope, trust, recorded_by, recorded_at)"
+                  " VALUES ('f1','t1','e1','p','1','s','o',1,1,'tenant','internal','x',1)")
+    with pytest.raises(Exception, match="roll back later migrations first"):
+        rollback(store, 1)
+    rollback(store, 2)
+    assert schema_version(store) == 1
     rollback(store, 1)
     assert schema_version(store) == 0
     # data was renamed aside, not dropped
     assert store.scalar("SELECT COUNT(*) FROM uao_tenants__retired_v1") == 1
-    assert migrate(store) == [1]
+    assert store.scalar("SELECT COUNT(*) FROM uao_facts__retired_v2") == 1
+    assert migrate(store) == [1, 2]
     assert store.scalar("SELECT name FROM uao_tenants WHERE tenant_id='t1'") == "T"
+    assert store.scalar("SELECT predicate FROM uao_facts WHERE fact_id='f1'") == "p"
     # tampering with an applied migration is detected
     store.execute("UPDATE uao_schema_migrations SET checksum='x' WHERE version=1")
     with pytest.raises(Exception, match="checksum mismatch"):

@@ -197,7 +197,53 @@ M1 = Migration(
     ],
 )
 
-MIGRATIONS: list[Migration] = [M1]
+M2_TABLES = ["uao_entities", "uao_entity_versions", "uao_relations", "uao_facts", "uao_human_tasks"]
+
+M2 = Migration(
+    version=2,
+    name="domain_model_knowledge_human_tasks",
+    tables=M2_TABLES,
+    up=[
+        """CREATE TABLE uao_entities (
+            entity_id {text} PRIMARY KEY, tenant_id {text} NOT NULL, type {text} NOT NULL, key {text} NOT NULL,
+            name {text} NOT NULL, status {text} NOT NULL DEFAULT 'ACTIVE', parent_id {text}, site_id {text},
+            principal_id {text}, attrs_json {text} NOT NULL DEFAULT '{{}}', prov_json {text} NOT NULL DEFAULT '{{}}',
+            version {bigint} NOT NULL DEFAULT 1, created_at {real} NOT NULL, updated_at {real} NOT NULL,
+            created_by {text} NOT NULL, updated_by {text} NOT NULL, UNIQUE (tenant_id, type, key))""",
+        "CREATE INDEX ix_entities_parent ON uao_entities(parent_id)",
+        "CREATE INDEX ix_entities_principal ON uao_entities(principal_id)",
+        "CREATE INDEX ix_entities_tenant_type ON uao_entities(tenant_id, type, status)",
+        """CREATE TABLE uao_entity_versions (
+            entity_id {text} NOT NULL, version {bigint} NOT NULL, snapshot_json {text} NOT NULL,
+            actor {text} NOT NULL, at {real} NOT NULL, change {text} NOT NULL, PRIMARY KEY (entity_id, version))""",
+        """CREATE TABLE uao_relations (
+            relation_id {text} PRIMARY KEY, tenant_id {text} NOT NULL, type {text} NOT NULL, src_id {text} NOT NULL,
+            dst_id {text} NOT NULL, status {text} NOT NULL DEFAULT 'ACTIVE', attrs_json {text} NOT NULL DEFAULT '{{}}',
+            prov_json {text} NOT NULL DEFAULT '{{}}', created_at {real} NOT NULL, created_by {text} NOT NULL,
+            updated_at {real} NOT NULL, UNIQUE (tenant_id, type, src_id, dst_id))""",
+        "CREATE INDEX ix_relations_src ON uao_relations(src_id, type)",
+        "CREATE INDEX ix_relations_dst ON uao_relations(dst_id, type)",
+        """CREATE TABLE uao_facts (
+            fact_id {text} PRIMARY KEY, tenant_id {text} NOT NULL, subject_id {text} NOT NULL,
+            predicate {text} NOT NULL, value_json {text} NOT NULL, source {text} NOT NULL,
+            source_version {text} NOT NULL DEFAULT '', owner {text} NOT NULL, observed_at {real} NOT NULL,
+            valid_from {real} NOT NULL, valid_to {real}, scope {text} NOT NULL, trust {text} NOT NULL,
+            superseded_by {text}, recorded_by {text} NOT NULL, recorded_at {real} NOT NULL)""",
+        "CREATE INDEX ix_facts_subject ON uao_facts(subject_id, predicate)",
+        """CREATE TABLE uao_human_tasks (
+            htask_id {text} PRIMARY KEY, tenant_id {text} NOT NULL, workflow_id {text} NOT NULL,
+            task_id {text} NOT NULL UNIQUE, partition_id {int} NOT NULL, title {text} NOT NULL,
+            instructions {text} NOT NULL DEFAULT '', spec_json {text} NOT NULL, state {text} NOT NULL,
+            candidates_json {text} NOT NULL DEFAULT '[]', refused_json {text} NOT NULL DEFAULT '[]',
+            assigned_to {text}, level {int} NOT NULL DEFAULT 0, escalate_at {real},
+            output_schema_json {text}, output_json {text}, history_json {text} NOT NULL DEFAULT '[]',
+            requested_by {text} NOT NULL, created_at {real} NOT NULL, updated_at {real} NOT NULL,
+            row_version {bigint} NOT NULL DEFAULT 1)""",
+        "CREATE INDEX ix_htasks_due ON uao_human_tasks(partition_id, state, escalate_at)",
+    ],
+)
+
+MIGRATIONS: list[Migration] = [M1, M2]
 
 
 def register(migration: Migration) -> None:

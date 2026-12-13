@@ -275,6 +275,98 @@ def create_app(replica: Replica) -> FastAPI:
             return cp.node_admin(p, node_id, action, reason=str(body.get("reason", "")))
         raise DistError("unknown node action")
 
+    # ------------------------------------------------------------------ domain plane (ADR-0017)
+    from ..domain.humantasks import HumanTaskAPI
+    from ..domain.service import DomainAPI
+
+    dom = DomainAPI(replica.store)
+    hts = HumanTaskAPI(replica.store)
+
+    @app.get("/v1/domain/schema")
+    def domain_schema(p: Principal = Depends(principal)) -> dict:
+        return dom.schema()
+
+    @app.get("/v1/domain/entities")
+    def domain_list(type: str | None = None, parent: str | None = None, status: str = "ACTIVE", limit: int = 500,
+                    tenant_id: str | None = None, p: Principal = Depends(principal)) -> list[dict]:
+        return dom.list(p, etype=type, parent=parent, status=status, limit=limit, tenant_id=tenant_id)
+
+    @app.post("/v1/domain/entities")
+    def domain_upsert(body: dict = Body(...), mode: str = "upsert", p: Principal = Depends(principal)) -> dict:
+        if mode not in ("upsert", "create", "update"):
+            raise DistError("mode must be upsert|create|update")
+        return dom.upsert(p, body, mode=mode)
+
+    @app.get("/v1/domain/entities/{ref:path}/history")
+    def domain_history(ref: str, tenant_id: str | None = None, p: Principal = Depends(principal)) -> list[dict]:
+        return dom.history(p, ref, tenant_id=tenant_id)
+
+    @app.get("/v1/domain/entities/{ref:path}/impact")
+    def domain_impact(ref: str, depth: int = 6, tenant_id: str | None = None,
+                      p: Principal = Depends(principal)) -> dict:
+        return dom.impact(p, ref, depth=depth, tenant_id=tenant_id)
+
+    @app.get("/v1/domain/entities/{ref:path}/facts")
+    def domain_facts(ref: str, predicate: str | None = None, as_of: float | None = None, history: bool = False,
+                     tenant_id: str | None = None, p: Principal = Depends(principal)) -> list[dict]:
+        return dom.facts(p, ref, predicate=predicate, as_of=as_of, history=history, tenant_id=tenant_id)
+
+    @app.post("/v1/domain/entities/{ref:path}/transition")
+    def domain_transition(ref: str, body: dict = Body(...), p: Principal = Depends(principal)) -> dict:
+        return dom.transition(p, ref, str(body.get("state")), reason=str(body.get("reason", "")),
+                              if_version=body.get("if_version"), tenant_id=body.get("tenant_id"))
+
+    @app.post("/v1/domain/entities/{ref:path}/archive")
+    def domain_archive(ref: str, body: dict = Body(default={}), p: Principal = Depends(principal)) -> dict:
+        return dom.archive(p, ref, reason=str(body.get("reason", "")), tenant_id=body.get("tenant_id"))
+
+    @app.get("/v1/domain/entities/{ref:path}")
+    def domain_get(ref: str, tenant_id: str | None = None, p: Principal = Depends(principal)) -> dict:
+        return dom.get(p, ref, tenant_id=tenant_id)
+
+    @app.post("/v1/domain/relations")
+    def domain_link(body: dict = Body(...), p: Principal = Depends(principal)) -> dict:
+        return dom.link(p, body)
+
+    @app.post("/v1/domain/facts")
+    def domain_fact(body: dict = Body(...), p: Principal = Depends(principal)) -> dict:
+        return dom.record_fact(p, body)
+
+    @app.get("/v1/domain/export")
+    def domain_export(tenant_id: str | None = None, p: Principal = Depends(principal)) -> dict:
+        return dom.export(p, tenant_id=tenant_id)
+
+    @app.post("/v1/domain/import")
+    def domain_import(body: dict = Body(...), tenant_id: str | None = None, p: Principal = Depends(principal)) -> dict:
+        return dom.import_(p, body, tenant_id=tenant_id)
+
+    # ------------------------------------------------------------------ human work items (ADR-0018)
+    @app.get("/v1/human-tasks")
+    def human_list(state: str | None = None, workflow_id: str | None = None,
+                   p: Principal = Depends(principal)) -> list[dict]:
+        return hts.list(p, state=state, workflow_id=workflow_id)
+
+    @app.get("/v1/human-tasks/mine")
+    def human_mine(include_closed: bool = False, p: Principal = Depends(principal)) -> list[dict]:
+        return hts.mine(p, include_closed=include_closed)
+
+    @app.get("/v1/human-tasks/{htask_id}")
+    def human_get(htask_id: str, p: Principal = Depends(principal)) -> dict:
+        return hts.get(p, htask_id)
+
+    @app.post("/v1/human-tasks/{htask_id}/{action}")
+    def human_action(htask_id: str, action: str, body: dict = Body(default={}),
+                     p: Principal = Depends(principal)) -> dict:
+        if action == "accept":
+            return hts.accept(p, htask_id, if_version=body.get("if_version"))
+        if action == "refuse":
+            return hts.refuse(p, htask_id, reason=str(body.get("reason", "")))
+        if action == "complete":
+            return hts.complete(p, htask_id, body.get("output"), note=str(body.get("note", "")))
+        if action == "reassign":
+            return hts.reassign(p, htask_id, str(body.get("person", "")), reason=str(body.get("reason", "")))
+        raise DistError("unknown human-task action")
+
     # ------------------------------------------------------------------ admin UI
     @app.get("/admin")
     def admin_ui() -> FileResponse:

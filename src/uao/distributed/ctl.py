@@ -14,6 +14,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from .worker import Client
 
@@ -70,6 +71,42 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("action", choices=["list", "register", "transition"])
     c.add_argument("arg", nargs="?")
     c.add_argument("--target", default=None)
+    en = sub.add_parser("entity", help="domain entities (Type:key or ent_... references)")
+    en.add_argument("action", choices=["list", "get", "upsert", "history", "impact", "facts", "transition", "archive"])
+    en.add_argument("arg", nargs="?", help="reference, or JSON file for upsert")
+    en.add_argument("--type", default=None)
+    en.add_argument("--parent", default=None)
+    en.add_argument("--state", default=None)
+    en.add_argument("--reason", default="")
+    en.add_argument("--predicate", default=None)
+    en.add_argument("--tenant", default=None, help="tenant (needed for global admins)")
+    lk = sub.add_parser("link", help="create (or --unlink) a typed relation")
+    lk.add_argument("type")
+    lk.add_argument("src")
+    lk.add_argument("dst")
+    lk.add_argument("--unlink", action="store_true")
+    lk.add_argument("--tenant", default=None)
+    fa = sub.add_parser("fact", help="record a knowledge fact with provenance")
+    fa.add_argument("subject")
+    fa.add_argument("predicate")
+    fa.add_argument("value", help="JSON value")
+    fa.add_argument("--source", default=None)
+    fa.add_argument("--source-version", default=None)
+    fa.add_argument("--trust", default=None)
+    fa.add_argument("--scope", default=None)
+    fa.add_argument("--tenant", default=None)
+    dx = sub.add_parser("domain-export")
+    dx.add_argument("out")
+    dx.add_argument("--tenant", default=None)
+    di = sub.add_parser("domain-import")
+    di.add_argument("file")
+    di.add_argument("--tenant", default=None)
+    ht = sub.add_parser("htask", help="human work items")
+    ht.add_argument("action", choices=["list", "mine", "show", "accept", "refuse", "complete", "reassign"])
+    ht.add_argument("htask_id", nargs="?")
+    ht.add_argument("--reason", default="")
+    ht.add_argument("--output", default="{}", help="JSON output for complete")
+    ht.add_argument("--person", default="")
     sub.add_parser("migrate")
     sub.add_parser("schema")
     b = sub.add_parser("backup")
@@ -163,6 +200,58 @@ def main_ctl(argv: list[str] | None = None) -> int:
         _out(res if args.action == "verify" else {"head": res.get("head"), "records": res.get("records")})
     elif args.cmd == "dlq":
         _out(call("GET", "/v1/dlq") if args.action == "list" else call("POST", f"/v1/dlq/{args.id}/replay", {}))
+    elif args.cmd == "entity":
+        ref = quote(args.arg or "", safe=":")
+        tq = f"tenant_id={quote(args.tenant)}" if args.tenant else ""
+        if args.action == "list":
+            q = "&".join([f"{k}={quote(v)}" for k, v in (("type", args.type), ("parent", args.parent)) if v]
+                         + ([tq] if tq else []))
+            _out(call("GET", "/v1/domain/entities" + (f"?{q}" if q else "")))
+        elif args.action == "upsert":
+            spec = json.loads(Path(args.arg).read_text())
+            if args.tenant:
+                spec.setdefault("tenant_id", args.tenant)
+            _out(call("POST", "/v1/domain/entities", spec))
+        elif args.action == "get":
+            _out(call("GET", f"/v1/domain/entities/{ref}" + (f"?{tq}" if tq else "")))
+        elif args.action in ("history", "impact"):
+            _out(call("GET", f"/v1/domain/entities/{ref}/{args.action}" + (f"?{tq}" if tq else "")))
+        elif args.action == "facts":
+            q = "&".join(([f"predicate={quote(args.predicate)}"] if args.predicate else []) + ([tq] if tq else []))
+            _out(call("GET", f"/v1/domain/entities/{ref}/facts" + (f"?{q}" if q else "")))
+        elif args.action == "transition":
+            _out(call("POST", f"/v1/domain/entities/{ref}/transition", {"state": args.state, "reason": args.reason,
+                                                                          "tenant_id": args.tenant}))
+        else:
+            _out(call("POST", f"/v1/domain/entities/{ref}/archive", {"reason": args.reason,
+                                                                       "tenant_id": args.tenant}))
+    elif args.cmd == "link":
+        _out(call("POST", "/v1/domain/relations", {"type": args.type, "src": args.src, "dst": args.dst,
+                                                    "unlink": args.unlink, "tenant_id": args.tenant}))
+    elif args.cmd == "fact":
+        prov = {k: v for k, v in (("source", args.source), ("source_version", args.source_version),
+                                  ("trust", args.trust), ("scope", args.scope)) if v}
+        _out(call("POST", "/v1/domain/facts", {"subject": args.subject, "predicate": args.predicate,
+                                                "value": json.loads(args.value), "provenance": prov,
+                                                "tenant_id": args.tenant}))
+    elif args.cmd == "domain-export":
+        bundle = call("GET", "/v1/domain/export" + (f"?tenant_id={quote(args.tenant)}" if args.tenant else ""))
+        Path(args.out).write_text(json.dumps(bundle, indent=2, ensure_ascii=False))
+        _out({"written_to": args.out, "entities": len(bundle["entities"]), "relations": len(bundle["relations"]),
+              "facts": len(bundle["facts"])})
+    elif args.cmd == "domain-import":
+        _out(call("POST", "/v1/domain/import" + (f"?tenant_id={quote(args.tenant)}" if args.tenant else ""),
+                  json.loads(Path(args.file).read_text())))
+    elif args.cmd == "htask":
+        if args.action == "list":
+            _out(call("GET", "/v1/human-tasks"))
+        elif args.action == "mine":
+            _out(call("GET", "/v1/human-tasks/mine"))
+        elif args.action == "show":
+            _out(call("GET", f"/v1/human-tasks/{args.htask_id}"))
+        else:
+            body = {"reason": args.reason, "output": json.loads(args.output), "person": args.person}
+            _out(call("POST", f"/v1/human-tasks/{args.htask_id}/{args.action}", body))
     elif args.cmd == "capability":
         if args.action == "list":
             _out(call("GET", "/v1/capabilities"))

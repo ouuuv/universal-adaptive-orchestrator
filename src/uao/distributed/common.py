@@ -11,7 +11,8 @@ import zlib
 from dataclasses import dataclass, field
 from typing import Any
 
-ROLES = {"admin", "operator", "submitter", "approver", "viewer", "node", "auditor"}
+ROLES = {"admin", "operator", "submitter", "approver", "viewer", "node", "auditor", "steward", "worker",
+         "site_owner", "safety_officer"}
 
 # Terminal and active task states of the distributed runtime.
 TERMINAL_TASK = {"SUCCEEDED", "FAILED", "CANCELED", "SKIPPED", "COMPENSATED"}

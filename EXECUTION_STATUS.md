@@ -1,6 +1,6 @@
 # حالة التنفيذ — UAO
 
-آخر تحديث: 2026-12-13 — المرحلة 1 (النواة الموزعة).
+آخر تحديث: 2026-12-13 — المرحلة 2 (المؤسسة/المصنع وبوابة OT).
 
 القاعدة: لا يوضع DONE دون دليل قابل لإعادة التحقق. البوابات غير المنفذة مكتوبة صراحة **لم تُختبر بعد**.
 
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | 0 | فحص المستودع، تقرير خط الأساس، الحزمة الأصلية، تدقيق خارطة الطريق، التتبع، ADRs، ملفات الحوكمة، CI | منجز (PR #1 مدمج، CI أخضر) | `docs/BASELINE_REPORT_2026-12-13.md`، `TEST_EVIDENCE/baseline/` |
 | 1 | مخزن حالة متعدد المحركات، ملكية الأقسام بـfencing، صف الإرسال بالـleases، العمال، outbox/inbox/DLQ، سجل الآثار، الموافقات، الحصص، saga، النسخ/الاستعادة، CLI | منجز على مضيف واحد (PR #7) | `tests/distributed/`، `TEST_EVIDENCE/phase1/`، وظيفة CI `distributed-postgres` |
-| 2 | نموذج المؤسسة/المصنع، المهام البشرية، بوابة OT والمحاكي، السيناريوهات | لم يبدأ | — |
+| 2 | نموذج المؤسسة/المصنع، المهام البشرية، بوابة OT والمحاكي، السيناريوهات | منجز محلياً على محاكيات (فرع `phase2/enterprise-ot`، PR المرحلة 2) | `tests/distributed/test_domain_inproc.py`، `test_ot_gateway.py`، `test_scenarios.py`، `test_http_routes.py`، `TEST_EVIDENCE/phase2/` |
 | 3 | الأمن (ABAC، sandbox، SBOM)، الرصد، القياس، RPO/RTO، الواجهة الإدارية الحقيقية | لم يبدأ | — |
 
 ## ما أُنجز في المرحلة 1 (مع حدوده)
@@ -27,10 +27,23 @@
 | إيقاف/استئناف/إلغاء، retry مع backoff، saga تعويض عكسي، مهل، ميزانية، حصص، back-pressure (429) | `coordinator.py` | `test_core_inproc.py` | حدود لكل قدرة/عقدة جزئية |
 | موافقات بشخصين، فصل الواجبات، ربط بالنطاق (scope_hash) | `control.py` | `test_two_person_approval_with_scope_binding` | المناوبات والتصعيد في المرحلة 2 |
 | عزل المستأجرين وRBAC | `control.py` | `test_tenant_isolation_and_role_checks` | ABAC في المرحلة 3 |
-| حماية SSRF للاتصالات الصادرة، منع تتبع إعادة التوجيه | `src/uao/security/egress.py` | `tests/distributed/test_egress.py` | DNS rebinding خطر متبقٍ موثق؛ موصل HTTP القديم لم يُربط بعد |
+| حماية SSRF للاتصالات الصادرة، منع تتبع إعادة التوجيه | `src/uao/security/egress.py` | `tests/distributed/test_egress.py` | DNS rebinding خطر متبقٍ موثق؛ موصل HTTP وموصل بوابة OT مربوطان في المرحلة 2 (`UAO_EGRESS_ENFORCE=1` افتراضياً في العمال) |
 | سجل تدقيق بسلسلة بصمات منفصل عن السجلات | `audit.py` | كشف التعديل | الاقتطاع من الذيل يحتاج تثبيتاً خارجياً (المرحلة 3) |
 | نسخ احتياطي/استعادة منطقية عبر المحركين | `backup.py` | `test_backup_restore_roundtrip` | **RPO/RTO لم يُقس بعد** |
 | API + CLI (`uao server|worker|dist`) | `server.py`، `ctl.py` | `test_cli_against_live_cluster` | الواجهة الإدارية `/admin` ما زالت placeholder |
+
+## ما أُنجز في المرحلة 2 (مع حدوده)
+
+| القدرة | التنفيذ | الاختبار | الحدود |
+|---|---|---|---|
+| نموذج كيانات المؤسسة/المصنع (موقع، إدارة، موظف، مورد، مادة، خط، معدة، أمر عمل، أمر شراء، فحص جودة…) بإصدارات وآلات حالة وأرشفة وتصدير/استيراد ذري | `src/uao/domain/`، ترحيل M2 | `test_domain_inproc.py` (25 اختباراً) على SQLite وPostgreSQL | API وCLI فقط؛ **واجهة إدارة النموذج لم تُبنَ بعد** (المرحلة 3) |
+| مستوى المعرفة: حقائق بمصدر ونسخة ومالك وتاريخ ونطاق ووسم ثقة، مع إحلال الحقائق | `domain/service.py` (ADR-0017) | `test_provenance_trust_and_fact_supersession` | لا بحث دلالي |
+| مهام بشرية: إسناد بالمناوبات، قبول حصري، رفض، تصعيد بالمهلة، فصل واجبات، إلغاء | `domain/humantasks.py`، `coordinator.py` (ADR-0018) | اختبارات المهام البشرية في `test_domain_inproc.py` والسيناريوهات | **لا إشعارات** (بريد/رسائل) |
+| بوابة OT منفصلة كعملية مستقلة: قراءة فقط افتراضياً، allowlist للوسوم، حدود قيم ومعدل تغيير، رفض أي أمر تشغيل/تجاوز/E-stop، موافقة بدورين (`site_owner` + `safety_officer`)، تشغيل تجريبي على Digital Twin قبل الكتابة، سجل تدقيق بسلسلة بصمات | `src/uao/ot/gateway.py` (ADR-0019 المعدِّل لـ0011) | `test_ot_gateway.py` (28 اختباراً) | الخلفية محاكٍ فقط؛ **مشغلات OPC UA/MQTT/PLC حقيقية غير منفذة ولم تُختبر**؛ البوابة لا تستطيع التحقق من `approval_ref` مقابل UAO (تثق بالرمز المميز للخدمة) |
+| محاكي منشأة بـinterlocks مستقلة عن UAO (حرارة/ضغط، عطل مقفل حتى إعادة ضبط محلية) | `src/uao/ot/plant.py` | `test_plant_interlocks_are_independent_of_uao`، `test_overtemp_fault_latches_until_local_reset` | نموذج فيزيائي مبسط |
+| فرض pool `ot-gateway` وثقة `high` لقدرات OT، ورفض أي pool آخر | `control.py` | `test_scenarios.py` (رفض تجاوز الـpool) | — |
+| موصل HTTP بمسارات REST وIdempotency-Key وtraceparent ومنع إعادة التوجيه، ومحاكي ERP (أوامر شراء، استلام، فواتير، دفع بموافقة، مخزون، موظفون) مع حقن أعطال | `connectors/http.py`، `src/uao/sim/erp.py` (ADR-0020) | `test_http_routes.py`؛ سيناريو مشتريات حتى الدفع مع ضياع الاستجابة بعد الإيداع → مصالحة، عدد أوامر الشراء المقاس عند ERP = 1 | ERP محاكٍ؛ **لا ERP حقيقي** |
+| سيناريو مصنع: إنذار → صيانة (رفض + تصعيد) → جودة → نقطة ضبط بموافقة دورين → تسليم؛ وكتابة ترفضها interlocks المنشأة | `tests/distributed/test_scenarios.py` | على SQLite وPostgreSQL | محاكاة على مضيف واحد |
 
 ## تقسيم المهام والملكية
 
@@ -40,7 +53,7 @@
 |---|---|---|---|
 | UAO-P01-007، UAO-P00-004، UAO-P03-103، UAO-P03-102 | `spec/baseline/`، `roadmap/`، `tools/`، ملفات الحوكمة، `.github/` | بصمة ZIP مطابقة؛ نسخة نشطة بلا دورات؛ CI أخضر | `tests/test_baseline_integrity.py`، وظيفة `baseline-integrity` |
 | UAO-P03-101، UAO-P06-101..108، UAO-P11-101/102 | `src/uao/store/`، `src/uao/distributed/` | اختبارات متعددة العمليات على SQLite وPostgreSQL | `tests/distributed/` |
-| UAO-P07-101، UAO-P06-109، UAO-P04-101..104، UAO-P11-103/104 | `src/uao/domain/`، `src/uao/ot/` | سيناريوهات end-to-end | `tests/scenarios/` |
+| UAO-P07-101، UAO-P06-109، UAO-P04-101..104، UAO-P11-103/104 | `src/uao/domain/`، `src/uao/ot/`، `src/uao/sim/` | سيناريوهات end-to-end | `tests/distributed/test_domain_inproc.py`، `test_ot_gateway.py`، `test_scenarios.py`، `test_http_routes.py` |
 | UAO-P08-101..104، UAO-P10-101..103، UAO-P09-101 | `src/uao/security/`، `src/uao/telemetry/`، `benchmarks/`، `src/uao/web/` | اختبارات سلبية، قياسات بمخرجات خام | `tests/security/`، `TEST_EVIDENCE/` |
 
 ## البوابات
@@ -58,6 +71,8 @@
 | قياس الأداء p50/p95/p99 | **لم يُقس بعد** (المرحلة 3) |
 | RPO/RTO | **لم يُقس بعد** (المرحلة 3) |
 | Docker/Kubernetes | **لم تُختبر بعد** (Docker غير متاح) |
+| OT على معدات/PLC حقيقية أو OPC UA/MQTT | **لم تُختبر بعد** (محاكٍ فقط، ADR-0019) |
+| تكامل مع ERP حقيقي | **لم يُختبر بعد** (محاكٍ فقط) |
 
 ## مخاطر متبقية معروفة
 
@@ -65,4 +80,6 @@
 - نسخة مستوى تحكم متجمدة قد ترسل رسالة outbox مرة إضافية قبل اكتشاف فقد الملكية؛ المستهلك يزيل التكرار بـ`message_id`.
 - `safe_stop` يفترض انحرافاً محدوداً في معدل الساعات بين العقدة ومستوى التحكم (ليس تزامناً).
 - SQLite مدعوم للمضيف الواحد فقط.
+- بوابة OT تقبل `approval_ref` دون تحقق مستقل منه لدى UAO؛ الحماية الفعلية هي interlocks المنشأة وحدود البوابة وتشغيل الـtwin، وليست موافقة UAO.
+- المحاكيات (المنشأة وERP) لا تمثل سلوك الأنظمة الحقيقية في التوقيت والأعطال.
 - الاختبارات جرت على جهاز واحد (2 CPU، ~8GB) مشترك؛ التوقيتات ليست قياسات أداء.
