@@ -197,7 +197,8 @@ def main_ctl(argv: list[str] | None = None) -> int:
                        "scope_hash": item["scope_hash"], "resolution": args.resolution, "note": args.note}))
     elif args.cmd == "audit":
         res = call("GET", "/v1/audit/verify")
-        _out(res if args.action == "verify" else {"head": res.get("head"), "records": res.get("records")})
+        chain = res.get("chain", res)
+        _out(res if args.action == "verify" else {"head": chain.get("head"), "records": chain.get("records")})
     elif args.cmd == "dlq":
         _out(call("GET", "/v1/dlq") if args.action == "list" else call("POST", f"/v1/dlq/{args.id}/replay", {}))
     elif args.cmd == "entity":

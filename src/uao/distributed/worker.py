@@ -420,6 +420,8 @@ def main_worker(argv: list[str] | None = None) -> int:
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     # distributed workers always apply the SSRF egress guard to HTTP connectors (ADR-0020)
     os.environ.setdefault("UAO_EGRESS_ENFORCE", "1")
+    # ...and run every process connector inside the bubblewrap sandbox, fail-closed (ADR-0021)
+    os.environ.setdefault("UAO_PROCESS_SANDBOX", "1")
     servers = args.server or [s for s in os.environ.get("UAO_SERVERS", "").split(",") if s]
     token = None
     if args.enrollment_token_file:

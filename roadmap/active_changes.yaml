@@ -285,3 +285,33 @@ status_updates:
       - "tests/distributed/test_scenarios.py::test_factory_alarm_to_maintenance_quality_setpoint_delivery"
       - "tests/distributed/test_scenarios.py::test_factory_setpoint_refused_by_plant_interlock"
       - "SQLite + PostgreSQL 16; plant is a simulator"
+  - work_id: UAO-P08-101
+    change_id: ST-P3-P08-101
+    status: IN_PROGRESS
+    percent_complete: 80
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_abac.py (site scope, classification/clearance, export, site-scoped OT approvals)"
+      - "SQLite + PostgreSQL 16"
+      - "open: workload identity for nodes beyond bearer tokens (no mTLS), site filter on workflow/task listings"
+  - work_id: UAO-P08-103
+    change_id: ST-P3-P08-103
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/security/test_sandbox.py::test_no_network_even_to_host_loopback"
+      - "tests/security/test_sandbox.py::test_host_files_secrets_and_env_are_invisible"
+      - "tests/security/test_sandbox.py::test_quarantined_import_is_tested_only_in_isolation"
+      - "CI installs bubblewrap and sets UAO_REQUIRE_SANDBOX=1 (no silent skip)"
+      - "residual: no seccomp, no RLIMIT_NPROC (ADR-0021)"
+  - work_id: UAO-P08-104
+    change_id: ST-P3-P08-104
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-13"
+    evidence:
+      - "tests/distributed/test_audit_anchor.py::test_tail_truncation_is_detected_only_with_anchors"
+      - "tests/distributed/test_audit_anchor.py::test_tail_rewrite_with_recomputed_hashes_is_detected"
+      - "tests/distributed/test_audit_anchor.py::test_edits_to_the_anchor_file_are_detected"
+      - "residual: witness POST untested; window = anchor interval (ADR-0022)"

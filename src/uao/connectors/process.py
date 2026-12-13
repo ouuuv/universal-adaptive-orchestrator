@@ -62,6 +62,8 @@ class ProcessConnector(Connector):
             )
             or context.timeout_seconds,
         )
+        if self._sandbox_required():
+            return self._invoke_sandboxed(command, request, timeout, operation)
         started = time.perf_counter()
         with tempfile.TemporaryDirectory(prefix="uao-proc-") as workdir:
             env = {
@@ -112,6 +114,52 @@ class ProcessConnector(Connector):
             usage=self._usage,
             provenance={"operation": operation, "exit_code": proc.returncode},
         )
+
+    # ------------------------------------------------------------------ sandbox (ADR-0021)
+    def _sandbox_required(self) -> bool:
+        return (os.environ.get("UAO_PROCESS_SANDBOX") == "1"
+                or bool((self.manifest.permissions or {}).get("sandbox")))
+
+    def _invoke_sandboxed(self, command: list[str], request: dict[str, Any], timeout: float,
+                          operation: str) -> Envelope:
+        from ..security.sandbox import SandboxPolicy, SandboxUnavailable, run_sandboxed
+
+        perms = self.manifest.permissions or {}
+        if perms.get("network") not in (None, "deny", "none"):
+            raise ConnectorError(
+                "sandboxed process connectors have no network; declare permissions.network: deny "
+                "or use an HTTP connector with the egress guard",
+                category=ErrorCategory.SECURITY_BLOCK)
+        limits = self.manifest.resource_limits or {}
+        ro_paths = sorted({os.path.dirname(a) for a in command[1:]
+                           if isinstance(a, str) and os.path.isabs(a) and os.path.isfile(a)})
+        ro_paths += [p for p in (perms.get("filesystem") or []) if isinstance(p, str) and os.path.isabs(p)]
+        policy = SandboxPolicy(
+            cpu_seconds=int(limits.get("cpu_seconds", 10)),
+            memory_mb=max(64, int(limits.get("memory_mb", 512))),
+            wall_timeout_seconds=float(timeout),
+            ro_paths=ro_paths)
+        try:
+            res = run_sandboxed(command, stdin=json.dumps(request), policy=policy)
+        except SandboxUnavailable as exc:
+            raise ConnectorError(str(exc), category=ErrorCategory.SECURITY_BLOCK) from exc
+        self._usage = {"duration_ms": res.duration_ms, "calls": 1}
+        if res.timed_out:
+            raise TimeoutError_(f"sandboxed process timed out after {timeout}s")
+        if res.returncode != 0:
+            raise ConnectorError(
+                f"sandboxed process exited {res.returncode}"
+                + (f" (signal {res.killed_by_signal})" if res.killed_by_signal else ""),
+                category=ErrorCategory.PERMANENT_FAILURE,
+                detail={"stderr": redact(res.stderr[-2000:]), "isolation": res.isolation})
+        try:
+            data = json.loads(res.stdout or "{}")
+        except json.JSONDecodeError as exc:
+            raise ConnectorError("process returned non-JSON output", category=ErrorCategory.OUTPUT_INVALID,
+                                 detail={"stdout": redact(res.stdout[:500])}) from exc
+        output = data.get("output", data) if isinstance(data, dict) else data
+        return self._envelope(status="succeeded", output=output, usage=self._usage,
+                              provenance={"operation": operation, "exit_code": 0, "isolation": res.isolation})
 
     def health(self) -> str:
         healthcheck = self.manifest.healthcheck or {}

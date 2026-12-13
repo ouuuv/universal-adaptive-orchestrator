@@ -133,6 +133,12 @@ def create_app(settings: Settings | None = None, uao: UAO | None = None) -> Fast
             status_code=400, content={"error": "provide either manifest or path"}
         )
 
+    @app.post("/api/imports/{import_id}/test")
+    def test_import_in_isolation(import_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        return uao.importer.test_in_isolation(
+            import_id, str(body.get("operation") or ""), body.get("input") or {},
+            actor=str(body.get("actor") or "api"))
+
     @app.get("/api/capabilities/{capability_id}")
     def get_capability(capability_id: str) -> dict[str, Any]:
         record = uao.registry.get(capability_id)

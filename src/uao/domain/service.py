@@ -14,6 +14,7 @@ from typing import Any
 
 from ..distributed.audit import audit
 from ..distributed.common import Conflict, DistError, Forbidden, NotFound, Principal, new_id, now
+from ..security import abac
 from ..store import SqlStore, Tx, dumps, loads
 from .model import (
     ENTITY_TYPES,
@@ -85,15 +86,32 @@ def _site_of(tx: Tx, etype: str, entity_id: str, parent: dict | None) -> str | N
     return parent["site_id"] if parent else None
 
 
-def _abac(actor: Principal | None, site_id: str | None) -> None:
-    """Attribute-based restriction: principals with ``attrs.sites`` may only touch those sites."""
-    if actor is None or actor.is_admin:
+def _abac(actor: Principal | None, site_id: str | None, classification: str | None = None) -> None:
+    """ABAC for writes (ADR-0023): site restriction and clearance vs. data classification."""
+    if actor is None:
         return
-    sites = actor.attrs.get("sites")
-    if sites is None:
-        return
-    if site_id is None or site_id not in sites:
-        raise Forbidden("ABAC: principal is not authorised for this site", detail={"site_id": site_id})
+    d = abac.explain(actor, site_id=site_id, classification=classification)
+    if not d.allow:
+        msg = ("ABAC: principal is not authorised for this site" if d.reason == "site_not_authorised"
+               else "ABAC: clearance below the data classification")
+        raise Forbidden(msg, detail={"site_id": site_id, "reason": d.reason})
+
+
+def _cls(row: dict) -> str:
+    return abac.classification_of(loads(row["attrs_json"], {}))
+
+
+def _visible(actor: Principal | None, row: dict | None) -> bool:
+    if row is None:
+        return False
+    return actor is None or abac.allowed(actor, site_id=row["site_id"], classification=_cls(row))
+
+
+def _must_see(actor: Principal | None, row: dict) -> dict:
+    """ABAC for reads: an invisible entity is reported as not found (no existence oracle)."""
+    if not _visible(actor, row):
+        raise NotFound("entity not found")
+    return row
 
 
 def _snapshot(tx: Tx, row: dict, actor: str, change: str) -> None:
@@ -144,7 +162,12 @@ def upsert_entity(tx: Tx, tenant_id: str, actor_id: str, spec: dict, *, actor: P
     t = now()
     entity_id = existing["entity_id"] if existing else new_id("ent")
     site_id = _site_of(tx, etype, entity_id, parent)
-    _abac(actor, site_id)
+    label_problem = abac.validate_label(attrs.get("classification"))
+    if label_problem:
+        raise DistError("domain validation failed: " + label_problem, detail={"problems": [label_problem]})
+    if existing:
+        _abac(actor, existing["site_id"], _cls(existing))
+    _abac(actor, site_id, abac.classification_of(attrs))
     principal_id = spec.get("principal_id", existing["principal_id"] if existing else None)
     if principal_id is not None:
         if etype != "Person":
@@ -190,7 +213,7 @@ def _creates_cycle(tx: Tx, entity_id: str, new_parent_id: str) -> bool:
 def transition(tx: Tx, tenant_id: str, actor_id: str, ref: str, target: str, *, reason: str = "",
                actor: Principal | None = None, if_version: int | None = None) -> dict:
     row = resolve(tx, tenant_id, ref, lock=True)
-    _abac(actor, row["site_id"])
+    _abac(actor, row["site_id"], _cls(row))
     if row["status"] != "ACTIVE":
         raise Conflict("entity is archived")
     if if_version is not None and int(if_version) != int(row["version"]):
@@ -218,7 +241,7 @@ def archive(tx: Tx, tenant_id: str, actor_id: str, ref: str, *, reason: str = ""
             actor: Principal | None = None) -> dict:
     """Entities are never deleted: archiving keeps history and relations auditable."""
     row = resolve(tx, tenant_id, ref, lock=True)
-    _abac(actor, row["site_id"])
+    _abac(actor, row["site_id"], _cls(row))
     tx.execute("UPDATE uao_entities SET status='ARCHIVED', version=version+1, updated_at=?, updated_by=?"
                " WHERE entity_id=?", (now(), actor_id, row["entity_id"]))
     row = tx.query_one("SELECT * FROM uao_entities WHERE entity_id=?", (row["entity_id"],))
@@ -237,7 +260,9 @@ def link(tx: Tx, tenant_id: str, actor_id: str, rtype: str, src_ref: str, dst_re
         problems.append("self relations are not allowed")
     if problems:
         raise DistError("domain validation failed: " + "; ".join(problems)[:500], detail={"problems": problems})
-    _abac(actor, src["site_id"])
+    _abac(actor, src["site_id"], _cls(src))
+    if actor is not None and not _visible(actor, dst):
+        raise NotFound("entity not found")
     if rtype in ("depends_on", "reports_to") and active and _reachable(tx, dst["entity_id"], src["entity_id"], rtype):
         raise DistError(f"{rtype} would create a cycle")
     try:
@@ -285,7 +310,7 @@ def record_fact(tx: Tx, tenant_id: str, actor_id: str, subject_ref: str, predica
     """Append a fact; the current fact for (subject, predicate) is superseded only by a fact that is
     at least as trusted and not older (late or less-trusted observations are kept as history)."""
     subject = resolve(tx, tenant_id, subject_ref)
-    _abac(actor, subject["site_id"])
+    _abac(actor, subject["site_id"], _cls(subject))
     if not isinstance(predicate, str) or not predicate or len(predicate) > 200:
         raise DistError("predicate must be a non-empty string")
     try:
@@ -694,13 +719,28 @@ class DomainAPI:
 
     def get(self, actor: Principal, ref: str, *, tenant_id: str | None = None) -> dict:
         tenant = self._tenant(actor, tenant_id)
-        return self.store.run_tx(lambda tx: neighbors(tx, tenant, ref))
+
+        def _tx(tx: Tx) -> dict:
+            _must_see(actor, resolve(tx, tenant, ref))
+            res = neighbors(tx, tenant, ref)
+            res["children"] = [c for c in res["children"]
+                               if abac.allowed(actor, site_id=c["site_id"],
+                                               classification=abac.classification_of(c["attrs"]))]
+
+            def other_visible(rel: dict, key: str) -> bool:
+                return _visible(actor, tx.query_one("SELECT * FROM uao_entities WHERE entity_id=?", (rel[key],)))
+
+            res["outgoing"] = [r for r in res["outgoing"] if other_visible(r, "dst_id")]
+            res["incoming"] = [r for r in res["incoming"] if other_visible(r, "src_id")]
+            return res
+
+        return self.store.run_tx(_tx)
 
     def history(self, actor: Principal, ref: str, *, tenant_id: str | None = None) -> list[dict]:
         tenant = self._tenant(actor, tenant_id)
 
         def _tx(tx: Tx) -> list[dict]:
-            row = resolve(tx, tenant, ref)
+            row = _must_see(actor, resolve(tx, tenant, ref))
             rows = tx.query("SELECT * FROM uao_entity_versions WHERE entity_id=? ORDER BY version", (row["entity_id"],))
             return [{"version": int(r["version"]), "actor": r["actor"], "at": r["at"], "change": r["change"],
                      "snapshot": loads(r["snapshot_json"], {})} for r in rows]
@@ -722,25 +762,58 @@ class DomainAPI:
             if parent:
                 sql += " AND parent_id=?"
                 params.append(resolve(tx, tenant, parent)["entity_id"])
-            sites = None if actor.is_admin else actor.attrs.get("sites")
             rows = tx.query(sql + " ORDER BY type, key LIMIT ?", params + [max(1, min(int(limit), 5000))])
-            return [entity_view(r) for r in rows if sites is None or r["site_id"] in sites]
+            return [entity_view(r) for r in rows if _visible(actor, r)]
 
         return self.store.run_tx(_tx)
 
     def facts(self, actor: Principal, subject: str, *, predicate: str | None = None, as_of: float | None = None,
               history: bool = False, tenant_id: str | None = None) -> list[dict]:
         tenant = self._tenant(actor, tenant_id)
-        return self.store.run_tx(lambda tx: query_facts(tx, tenant, subject, predicate, as_of=as_of, history=history))
+
+        def _tx(tx: Tx) -> list[dict]:
+            _must_see(actor, resolve(tx, tenant, subject))
+            return query_facts(tx, tenant, subject, predicate, as_of=as_of, history=history)
+
+        return self.store.run_tx(_tx)
 
     def impact(self, actor: Principal, ref: str, *, depth: int = 6, tenant_id: str | None = None) -> dict:
         tenant = self._tenant(actor, tenant_id)
-        return self.store.run_tx(lambda tx: impact(tx, tenant, ref, depth=depth))
+
+        def _tx(tx: Tx) -> dict:
+            _must_see(actor, resolve(tx, tenant, ref))
+            res = impact(tx, tenant, ref, depth=depth)
+            hidden = 0
+            kept = []
+            for item in res["impacted"]:
+                if _visible(actor, tx.query_one("SELECT * FROM uao_entities WHERE entity_id=?", (item["entity_id"],))):
+                    kept.append(item)
+                else:
+                    hidden += 1
+            res["impacted"] = kept
+            res["hidden_by_policy"] = hidden    # the count is disclosed so impact is not silently understated
+            return res
+
+        return self.store.run_tx(_tx)
 
     def export(self, actor: Principal, *, tenant_id: str | None = None) -> dict:
         tenant = self._tenant(actor, tenant_id)
         if not actor.has("admin", "operator", "steward", "auditor"):
             raise Forbidden("export requires operator, steward or auditor")
+        if abac.sites_of(actor) is not None:
+            raise Forbidden("ABAC: site-restricted principals cannot export the tenant model")
+
+        def _max_label(tx: Tx) -> str:
+            top = abac.DEFAULT_CLASSIFICATION
+            for r in tx.query("SELECT attrs_json FROM uao_entities WHERE tenant_id=?", (tenant,)):
+                lbl = abac.classification_of(loads(r["attrs_json"], {}))
+                top = lbl if abac.RANK[lbl] > abac.RANK[top] else top
+            return top
+
+        top = self.store.run_tx(_max_label)
+        if abac.RANK[top] > abac.RANK[abac.clearance_of(actor)]:
+            raise Forbidden("ABAC: clearance below the most sensitive data in the export",
+                            detail={"required": top})
         return self.store.run_tx(lambda tx: export_bundle(tx, tenant))
 
     def import_(self, actor: Principal, bundle: dict, *, tenant_id: str | None = None) -> dict:

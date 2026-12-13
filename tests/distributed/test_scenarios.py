@@ -137,7 +137,9 @@ def _cluster(make_cluster, *ports, pool="default"):
     cluster = make_cluster(1, env=env)
     api = cluster.api()
     api.post("/v1/admin/tenants", {"tenant_id": "acme", "name": "Acme"})
-    cluster.start_worker("w1", slots=4, pool=pool, trust="high" if pool == "ot-gateway" else "standard")
+    # the OT gateway capability serves site "plant1": its worker must sit at that site (ADR-0023 routing)
+    extra = {"site": "plant1"} if pool == "ot-gateway" else {}
+    cluster.start_worker("w1", slots=4, pool=pool, trust="high" if pool == "ot-gateway" else "standard", **extra)
     return cluster, api
 
 

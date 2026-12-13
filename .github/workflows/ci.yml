@@ -59,14 +59,29 @@ jobs:
           python -m pip install -r requirements.txt
       - name: Compile
         run: python -m compileall -q src tools
+      - name: Enable the bubblewrap sandbox (ADR-0021)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor; bubblewrap needs them
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --unshare-all --ro-bind / / true
       - name: Test suite
+        env:
+          UAO_REQUIRE_SANDBOX: "1"   # sandbox tests must run, not skip
         run: python -m pytest -rA -p no:cacheprovider --junitxml=pytest-${{ matrix.python }}.xml
+      - name: SBOM (CycloneDX 1.5) of the tested environment
+        run: |
+          python tools/sbom.py --out sbom-py${{ matrix.python }}.cdx.json
+          python tools/sbom.py --check sbom-py${{ matrix.python }}.cdx.json
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pytest-${{ matrix.python }}
-          path: pytest-${{ matrix.python }}.xml
+          path: |
+            pytest-${{ matrix.python }}.xml
+            sbom-py${{ matrix.python }}.cdx.json
 
   distributed-postgres:
     name: distributed-postgres

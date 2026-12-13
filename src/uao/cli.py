@@ -159,6 +159,10 @@ def main(argv: list[str] | None = None) -> int:
         from .ot.gateway import main_gateway
 
         return main_gateway(raw[1:])
+    if raw and raw[0] == "audit-verify":
+        from .distributed.audit import main_audit_verify
+
+        return main_audit_verify(raw[1:])
     if raw and raw[0] == "erp-sim":
         from .sim.erp import main_erp
 

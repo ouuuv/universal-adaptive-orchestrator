@@ -21,7 +21,7 @@ from fastapi import Body, Depends, FastAPI, Header, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 
 from ..store import SqlStore
-from .audit import verify_chain
+from .audit import Anchorer, read_anchors, verify_chain, verify_with_anchors
 from .common import DistError, Forbidden, Principal, parse_traceparent
 from .control import ControlPlane, RuntimeConfig
 from .coordinator import Coordinator
@@ -46,6 +46,7 @@ class Replica:
         self.bootstrap_token_file = bootstrap_token_file or os.environ.get("UAO_BOOTSTRAP_TOKEN_FILE")
         self._lock = threading.Lock()
         self.started = False
+        self.anchorer = Anchorer.from_env(self.store, self.replica_id)
 
     def start(self) -> None:
         with self._lock:
@@ -64,11 +65,15 @@ class Replica:
                 log.warning("bootstrap admin created but no UAO_BOOTSTRAP_TOKEN_FILE set; token discarded")
             if self.run_coordinator:
                 self.coordinator.start()
+            if self.anchorer is not None:
+                self.anchorer.start()
             self.started = True
 
     def stop(self) -> None:
         if self.run_coordinator:
             self.coordinator.stop()
+        if self.anchorer is not None:
+            self.anchorer.stop()
         self.store.close()
         self.started = False
 
@@ -158,6 +163,8 @@ def create_app(replica: Replica) -> FastAPI:
     def audit_verify(p: Principal = Depends(principal)) -> dict:
         if not p.has("admin", "auditor"):
             raise Forbidden("forbidden")
+        if replica.anchorer is not None:
+            return verify_with_anchors(replica.store, read_anchors(replica.anchorer.path), replica.anchorer.key)
         return verify_chain(replica.store)
 
     @app.get("/v1/audit")
