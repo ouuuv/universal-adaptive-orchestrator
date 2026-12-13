@@ -1,0 +1,48 @@
+requirement_id,source,requirement,design_component,implementation,tests,evidence,work_ids,status
+FR-01,DOC-02 §7,Goal intake and interpretation,Goal Interpreter,src/uao/planner.py,tests/test_planner.py,,UAO-P06-001,BASELINE_TESTED
+FR-02,DOC-02 §7,"Plan with tasks, dependencies, outputs, criteria, risks, resources","Planner (hybrid, ADR-0012)",src/uao/planner.py,tests/test_planner.py,,UAO-P06-002;UAO-P06-110,PARTIAL
+FR-03,DOC-02 §7,Capability discovery with reasons,Capability Registry + selection log,src/uao/registry.py,tests/test_registry.py,,UAO-P05-006,PARTIAL
+FR-04,DOC-02 §7,Import and register components via quarantine,Importer + sandbox (ADR-0013),src/uao/importer.py,tests/test_importer.py,,UAO-P04-009;UAO-P08-103,PARTIAL
+FR-05,DOC-02 §7,"Coordination: dependencies, parallelism, quotas, locks, idempotency",Distributed coordinator + dispatch (ADR-0007/0008),src/uao/scheduler.py,tests/test_workflow.py,,UAO-P06-003;UAO-P06-006;UAO-P06-007;UAO-P06-108,PARTIAL
+FR-06,DOC-02 §7,"Execution: sync/async, timeouts, cancel, pause, resume, partial failure, retry",Workers + coordinator commands,src/uao/workflow.py,tests/test_workflow.py,,UAO-P06-008;UAO-P06-009;UAO-P06-107,PARTIAL
+FR-07,DOC-02 §7,Task context with trust ordering and version,Context Engine,src/uao/context.py,tests/test_policy.py,,UAO-P07-001,BASELINE_TESTED
+FR-08,DOC-02 §7,"Memory with source, owner, time, trust",Memory resolver + knowledge plane,src/uao/memory.py,tests/test_integration.py,,UAO-P07-003;UAO-P07-102,PARTIAL
+FR-09,DOC-02 §7,Validation gates on outputs,Validation Engine,src/uao/validation.py,tests/test_validation.py,,UAO-P06-010,BASELINE_TESTED
+FR-10,DOC-02 §7,Scoped permissions and explicit approvals,Policy & approvals + RBAC/ABAC (ADR-0010),src/uao/policy.py,tests/test_policy.py,,UAO-P08-004;UAO-P08-006;UAO-P08-101,PARTIAL
+FR-11,DOC-02 §7,Traceability and duplicate prevention (Work IDs),Work registry,src/uao/roadmap.py;tools/roadmap_audit.py;tools/build_active_roadmap.py,tests/test_roadmap.py;tests/test_baseline_integrity.py,,UAO-P00-004;UAO-P01-007,TESTED
+FR-12,DOC-02 §7,Admin & monitoring UI,Experience plane,src/uao/web/index.html,tests/test_api.py,,UAO-P09-002;UAO-P09-101,PARTIAL
+NFR-AVAIL,DOC-02 §8,Availability SLO per critical interface,Multi-replica control plane,,,,UAO-P10-002,NOT_STARTED
+NFR-RECOVERY,DOC-02 §8,"RPO/RTO per data class, restore drill",Backup/restore,,,,UAO-P10-103;UAO-P12-005,NOT_STARTED
+NFR-SCALE,DOC-02 §8,Horizontal workers without losing state,Worker runtime,,,,UAO-P06-103,NOT_STARTED
+NFR-PERF,DOC-02 §8,Orchestration latency p50/p95/p99 separate from model time,Benchmark harness,,,,UAO-P10-102,NOT_STARTED
+NFR-SEC,DOC-02 §8,"Least privilege, isolation, encryption, secrets, audit, supply chain",ADR-0010/0013/0014,src/uao/policy.py,tests/test_policy.py,,UAO-P08-001;UAO-P08-002;UAO-P08-003,PARTIAL
+NFR-OBS,DOC-02 §8,Correlated traces/metrics/logs,ADR-0014,src/uao/observability.py,,,UAO-P10-001;UAO-P10-101,PARTIAL
+NFR-PRIV,DOC-02 §8,"Tenant separation, retention, erasure",Tenancy (ADR-0010),,,,UAO-P07-008;UAO-P08-004,NOT_STARTED
+NFR-A11Y,DOC-02 §8,Keyboard and screen-reader accessible UI,Experience plane,,,,UAO-P11-008,NOT_STARTED
+A-3,Mandate A-3,"Original ZIP stored byte-identical, unpacked copy",spec/baseline,spec/baseline/UAO_Architecture_Package_v0.1.0.zip;spec/baseline/SHA256SUMS,tests/test_baseline_integrity.py,,UAO-P01-007,TESTED
+A-5.6,Mandate A-5,"Roadmap: unique IDs, valid deps, no cycles, corrected active copy",Active roadmap,roadmap/active_changes.yaml;roadmap/ROADMAP.active.csv;roadmap/DEPENDENCY_CORRECTIONS.md,tests/test_baseline_integrity.py,,UAO-P01-007,TESTED
+A-6a,Mandate A-6,Control plane replicas without split brain,ADR-0007 partition leases + fencing,,,,UAO-P06-101;UAO-P11-101,NOT_STARTED
+A-6b,Mandate A-6,"Execution plane: node runtime, pools, heartbeat, reclaim, drain, rolling update",ADR-0009,,,,UAO-P06-102;UAO-P06-103,NOT_STARTED
+A-6c,Mandate A-6,"Durable state, migrations, outbox/inbox, DLQ, checkpoints",ADR-0006/0008,,,,UAO-P03-101;UAO-P06-104,NOT_STARTED
+A-6d,Mandate A-6,Data & knowledge plane separation with provenance,Knowledge plane,,,,UAO-P07-102,NOT_STARTED
+A-6e,Mandate A-6,Real admin UI + API + CLI,Experience plane,,,,UAO-P09-101,NOT_STARTED
+A-7,Mandate A-7,"Enterprise/factory entity model and cross-process dependencies, human tasks",Domain model,,,,UAO-P07-101;UAO-P06-109,NOT_STARTED
+A-8,Mandate A-8,"OT gateway, read-only default, allowlist, interlocks independent",ADR-0011,,,,UAO-P04-101;UAO-P04-102,NOT_STARTED
+A-9,Mandate A-9,Unified connector SDK + manifest + import lifecycle,Connector SDK,src/uao/connectors/base.py;src/uao/importer.py,tests/test_connectors.py;tests/test_importer.py,,UAO-P04-001;UAO-P04-103;UAO-P04-104,PARTIAL
+A-10,Mandate A-10,"Real planning with explainable selection, parallelism, quotas, saga",ADR-0012,src/uao/planner.py,tests/test_planner.py,,UAO-P06-110;UAO-P06-107;UAO-P06-108,PARTIAL
+A-11,Mandate A-11,"Workload identity, RBAC/ABAC, tenants, secrets, SSRF, SBOM, OTel, protected audit, limits",ADR-0010/0013/0014,,,,UAO-P08-101;UAO-P08-102;UAO-P08-104;UAO-P10-101,NOT_STARTED
+A-12.1,Mandate A-12,Unit + contract + integration + E2E,Test pyramid,,tests/test_integration.py,,UAO-P11-001;UAO-P11-003,PARTIAL
+A-12.2,Mandate A-12,Multiple control-plane replicas / split brain,ADR-0007,,,,UAO-P11-101,NOT_STARTED
+A-12.3,Mandate A-12,Multiple independent worker nodes (processes; then hosts/VMs),ADR-0009,,,,UAO-P11-102;UAO-P12-101,NOT_STARTED
+A-12.4,Mandate A-12,"Worker loss/stop/return, lease expiry, reroute, no duplicate effect",ADR-0009,,,,UAO-P11-102,NOT_STARTED
+A-12.5,Mandate A-12,"Inter-site partition and recovery, store-and-forward / safe stop",ADR-0009,,,,UAO-P06-106,NOT_STARTED
+A-12.6,Mandate A-12,"DB/messaging/model provider/connector failure, partial DAG failure",Failure handling,,,,UAO-P10-006,NOT_STARTED
+A-12.7,Mandate A-12,"Idempotency, dedupe, outbox/inbox, DLQ, checkpoint restart",ADR-0008,,,,UAO-P06-104;UAO-P06-105,NOT_STARTED
+A-12.8,Mandate A-12,"Tenant isolation, privilege escalation, secret leak, SSRF, prompt injection",ADR-0010,,,,UAO-P11-005,NOT_STARTED
+A-12.9,Mandate A-12,Quarantine import + untrusted connector without network/host access,ADR-0013,,,,UAO-P08-103,NOT_STARTED
+A-12.10,Mandate A-12,"Graduated load, p50/p95/p99, throughput, CPU/RAM, recovery time",Benchmark harness,,,,UAO-P10-102,NOT_STARTED
+A-12.11,Mandate A-12,"Backup then actual restore, RPO/RTO",Backup/restore,,,,UAO-P10-103,NOT_STARTED
+A-12.12,Mandate A-12,Enterprise multi-department + factory simulation scenarios,Domain processes,,,,UAO-P11-103;UAO-P11-104,NOT_STARTED
+A-12.13,Mandate A-12,OT read-only permissions; no interlock bypass; allowlist only,ADR-0011,,,,UAO-P04-101,NOT_STARTED
+A-12.14,Mandate A-12,Planning quality evaluation,Evaluation suite,,,,UAO-P11-105,NOT_STARTED
+GOV-REPO,Owner instruction,"Public-repo governance files, CodeQL, Dependabot, required checks",GOVERNANCE.md,SECURITY.md;CONTRIBUTING.md;CODE_OF_CONDUCT.md;GOVERNANCE.md;.github/CODEOWNERS;.github/dependabot.yml;.github/workflows/ci.yml;.github/workflows/codeql.yml,,,UAO-P03-103;UAO-P03-102,PARTIAL

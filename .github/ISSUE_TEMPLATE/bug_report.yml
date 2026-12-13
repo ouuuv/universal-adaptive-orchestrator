@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a reproducible defect (not a security vulnerability)
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Security issues must be reported privately (Security tab → Report a vulnerability). Do not include secrets or personal data."
+  - type: input
+    id: version
+    attributes: {label: Version / commit, placeholder: "e.g. main@abc1234"}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: Steps to reproduce}
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes: {label: Expected vs actual behaviour}
+    validations: {required: true}
+  - type: textarea
+    id: env
+    attributes: {label: Environment (OS, Python, database, deployment mode)}
+  - type: input
+    id: workid
+    attributes: {label: Related Work ID (if known)}

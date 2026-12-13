@@ -1,0 +1,71 @@
+{
+  "file": "roadmap/ROADMAP.csv",
+  "sha256": "64fd616dbe5e8407bf1e237dbe547d96b52d7306dfbff97805f131c38115bc14",
+  "rows": 119,
+  "phases": {
+    "P00": 6,
+    "P01": 7,
+    "P02": 10,
+    "P03": 8,
+    "P04": 12,
+    "P05": 7,
+    "P06": 10,
+    "P07": 8,
+    "P08": 10,
+    "P09": 7,
+    "P10": 8,
+    "P11": 10,
+    "P12": 10,
+    "P13": 6
+  },
+  "phase_count": 14,
+  "statuses": {
+    "NOT_STARTED": 119
+  },
+  "duplicate_ids": [],
+  "malformed_ids": [],
+  "missing_dependencies": [],
+  "self_dependencies": [],
+  "edge_count": 176,
+  "cycles_scc": [
+    [
+      "UAO-P04-009",
+      "UAO-P08-003"
+    ],
+    [
+      "UAO-P04-002",
+      "UAO-P08-005"
+    ],
+    [
+      "UAO-P07-006",
+      "UAO-P11-009"
+    ]
+  ],
+  "edges_in_cycles": [
+    [
+      "UAO-P04-002",
+      "UAO-P08-005"
+    ],
+    [
+      "UAO-P04-009",
+      "UAO-P08-003"
+    ],
+    [
+      "UAO-P07-006",
+      "UAO-P11-009"
+    ],
+    [
+      "UAO-P08-003",
+      "UAO-P04-009"
+    ],
+    [
+      "UAO-P08-005",
+      "UAO-P04-002"
+    ],
+    [
+      "UAO-P11-009",
+      "UAO-P07-006"
+    ]
+  ],
+  "ok": false
+}

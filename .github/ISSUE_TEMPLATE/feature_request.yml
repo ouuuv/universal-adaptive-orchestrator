@@ -1,0 +1,22 @@
+name: Feature request
+description: Propose a capability or change
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes: {label: Problem / goal}
+    validations: {required: true}
+  - type: textarea
+    id: proposal
+    attributes: {label: Proposed solution and alternatives}
+  - type: input
+    id: workid
+    attributes: {label: Existing Work ID or duplicate search done, placeholder: "UAO-P..-... or 'searched: none found'"}
+    validations: {required: true}
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Constraints
+      options:
+        - label: The proposal does not require deleting existing features, data or history
+          required: true

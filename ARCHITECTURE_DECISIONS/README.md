@@ -1,0 +1,23 @@
+# Architecture Decision Records
+
+ADR-0001..0005 live in `docs/adr/` (original, kept unchanged). New ADRs live
+here. An ADR is never deleted; superseded ADRs are marked `superseded by`.
+
+| ADR | Title | Status | Work IDs |
+|---|---|---|---|
+| [0001](../docs/adr/0001-tech-stack.md) | Python + FastAPI + SQLite modular monolith | accepted, **amended by 0006** | UAO-P02-010 |
+| [0002](../docs/adr/0002-persistence.md) | SQLite with WAL | accepted for local/legacy mode, **amended by 0006** | UAO-P03-005 |
+| [0003](../docs/adr/0003-frontend.md) | Zero-build dashboard | accepted | UAO-P09-001 |
+| [0004](../docs/adr/0004-execution-isolation.md) | Local execution isolation | accepted, **extended by 0013** | UAO-P08-005 |
+| [0005](../docs/adr/0005-planner.md) | Deterministic planner | accepted, **extended by 0012** | UAO-P06-002 |
+| [0006](0006-durable-state-store.md) | Durable state store: PostgreSQL (distributed), SQLite (single node) | accepted | UAO-P03-101 |
+| [0007](0007-control-plane-coordination.md) | Partition leases + fencing tokens for control-plane authority | accepted | UAO-P06-101 |
+| [0008](0008-messaging-outbox.md) | Transactional outbox/inbox + DB-backed dispatch queue | accepted | UAO-P06-104 |
+| [0009](0009-worker-protocol.md) | Pull-based worker protocol with lease tokens and effect ledger | accepted | UAO-P06-102/103/105 |
+| [0010](0010-identity-authz-tenancy.md) | Identity, RBAC+ABAC and tenant isolation | accepted | UAO-P08-101 |
+| [0011](0011-ot-safety-boundary.md) | OT gateway safety boundary (read-only default) | accepted | UAO-P04-101 |
+| [0012](0012-hybrid-planner.md) | Hybrid planner with deterministic authorisation | accepted | UAO-P06-110 |
+| [0013](0013-sandbox.md) | Quarantine/test sandbox with bubblewrap + rlimits | accepted | UAO-P08-103 |
+| [0014](0014-observability-audit.md) | W3C trace context, OTLP export, hash-chained audit | accepted | UAO-P10-101, UAO-P08-104 |
+| [0015](0015-compatibility-no-deletion.md) | Legacy engine retention and compatibility policy | accepted | UAO-P13-004 |
+| [0016](0016-baseline-conflicts.md) | Conflicts between baseline package and mandate | accepted | UAO-P01-007 |
