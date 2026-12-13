@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UAO — Universal Adaptive Orchestrator</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">UAO</span>
+      <span class="tagline">Universal Adaptive Orchestrator</span>
+    </div>
+    <div class="status" id="status">connecting…</div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="overview">Overview</button>
+    <button class="tab" data-tab="capabilities">Capabilities</button>
+    <button class="tab" data-tab="workflows">Workflows</button>
+    <button class="tab" data-tab="approvals">Approvals</button>
+    <button class="tab" data-tab="roadmap">Roadmap</button>
+    <button class="tab" data-tab="events">Events</button>
+  </nav>
+
+  <main>
+    <section class="panel active" id="panel-overview">
+      <div class="cards" id="metric-cards"></div>
+      <div class="grid two">
+        <div class="card">
+          <h2>Run a goal</h2>
+          <p class="muted">Submit an explicit plan or a natural-language goal. Explicit steps are deterministic.</p>
+          <textarea id="goal-input" rows="12" spellcheck="false"></textarea>
+          <div class="row">
+            <button class="primary" id="run-goal">Submit &amp; run</button>
+            <button class="ghost" id="plan-only">Plan only</button>
+          </div>
+          <pre class="output" id="goal-output"></pre>
+        </div>
+        <div class="card">
+          <h2>Import a capability</h2>
+          <p class="muted">Paste a manifest (JSON or YAML) or a local path. Imports land in quarantine.</p>
+          <textarea id="manifest-input" rows="12" spellcheck="false"></textarea>
+          <div class="row">
+            <button class="primary" id="import-manifest">Import manifest</button>
+            <button class="ghost" id="import-path">Import path</button>
+          </div>
+          <pre class="output" id="import-output"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-capabilities">
+      <div class="card">
+        <div class="row between">
+          <h2>Capability registry</h2>
+          <button class="ghost" id="refresh-capabilities">Refresh</button>
+        </div>
+        <table id="capability-table">
+          <thead>
+            <tr><th>ID</th><th>Name</th><th>Kind</th><th>State</th><th>Health</th><th>Risk</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-workflows">
+      <div class="card">
+        <div class="row between">
+          <h2>Workflows</h2>
+          <button class="ghost" id="refresh-workflows">Refresh</button>
+        </div>
+        <table id="workflow-table">
+          <thead>
+            <tr><th>ID</th><th>Goal</th><th>Status</th><th>Created</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="card" id="workflow-detail" hidden>
+        <h2>Workflow detail</h2>
+        <pre class="output" id="workflow-output"></pre>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-approvals">
+      <div class="card">
+        <div class="row between">
+          <h2>Approvals</h2>
+          <button class="ghost" id="refresh-approvals">Refresh</button>
+        </div>
+        <table id="approval-table">
+          <thead>
+            <tr><th>ID</th><th>Action</th><th>Risk</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-roadmap">
+      <div class="cards" id="roadmap-cards"></div>
+      <div class="card">
+        <div class="row between">
+          <h2>Work registry</h2>
+          <button class="ghost" id="refresh-roadmap">Refresh</button>
+        </div>
+        <table id="roadmap-table">
+          <thead>
+            <tr><th>Work ID</th><th>Phase</th><th>Title</th><th>Status</th><th>%</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-events">
+      <div class="card">
+        <div class="row between">
+          <h2>Event history</h2>
+          <button class="ghost" id="refresh-events">Refresh</button>
+        </div>
+        <pre class="output tall" id="events-output"></pre>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
