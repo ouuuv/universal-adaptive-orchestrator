@@ -1,0 +1,10 @@
+# Test evidence
+
+Raw outputs of test, benchmark and drill runs. Each subfolder states the
+command, environment and commit. CI artefacts (JUnit XML) are attached to the
+GitHub Actions run of each PR. Nothing here is hand-edited except for
+replacing local absolute venv paths with `<venv>`.
+
+| Folder | Content |
+|---|---|
+| `baseline/` | Tests of the untouched repository at `17e1e18` on Python 3.12 and 3.14; roadmap audit JSON |

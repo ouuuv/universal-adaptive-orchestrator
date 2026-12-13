@@ -1,0 +1,82 @@
+........................................................................ [100%]
+=============================== warnings summary ===============================
+tests/test_api.py::test_health
+  <venv>/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_api.py::test_health
+PASSED tests/test_api.py::test_capabilities_listed
+PASSED tests/test_api.py::test_goal_run
+PASSED tests/test_api.py::test_workflow_detail
+PASSED tests/test_api.py::test_import_and_transition
+PASSED tests/test_api.py::test_roadmap_endpoints
+PASSED tests/test_api.py::test_events_and_audit
+PASSED tests/test_api.py::test_dashboard_served
+PASSED tests/test_api.py::test_unknown_capability_404
+PASSED tests/test_connectors.py::test_builtin_normalizer
+PASSED tests/test_connectors.py::test_builtin_unsupported_operation
+PASSED tests/test_connectors.py::test_process_connector
+PASSED tests/test_connectors.py::test_mcp_connector
+PASSED tests/test_connectors.py::test_http_connector
+PASSED tests/test_connectors.py::test_human_connector_requests_approval
+PASSED tests/test_importer.py::test_import_manifest_quarantines
+PASSED tests/test_importer.py::test_import_path_detects_manifest
+PASSED tests/test_importer.py::test_import_path_flags_secrets
+PASSED tests/test_importer.py::test_import_path_flags_executables
+PASSED tests/test_importer.py::test_invalid_manifest_is_a_finding
+PASSED tests/test_integration.py::test_full_lifecycle
+PASSED tests/test_integration.py::test_multi_capability_chain
+PASSED tests/test_models.py::test_manifest_requires_operations
+PASSED tests/test_models.py::test_manifest_rejects_duplicate_operations
+PASSED tests/test_models.py::test_manifest_rejects_bad_capability_id
+PASSED tests/test_models.py::test_task_transition_allows_happy_path
+PASSED tests/test_models.py::test_task_transition_rejects_illegal
+PASSED tests/test_models.py::test_lifecycle_transition_rejects_skip
+PASSED tests/test_models.py::test_lifecycle_happy_path
+PASSED tests/test_planner.py::test_explicit_plan_builds_edges
+PASSED tests/test_planner.py::test_unknown_capability_rejected
+PASSED tests/test_planner.py::test_cycle_rejected
+PASSED tests/test_planner.py::test_duplicate_step_ids_rejected
+PASSED tests/test_planner.py::test_heuristic_plan_matches_active_capabilities
+PASSED tests/test_planner.py::test_template_resolution
+PASSED tests/test_planner.py::test_template_resolution_nested
+PASSED tests/test_policy.py::test_low_risk_does_not_require_approval
+PASSED tests/test_policy.py::test_high_risk_requires_approval
+PASSED tests/test_policy.py::test_manual_autonomy_requires_approval
+PASSED tests/test_policy.py::test_operation_flag_requires_approval
+PASSED tests/test_policy.py::test_inactive_capability_denied
+PASSED tests/test_policy.py::test_inline_secret_blocked
+PASSED tests/test_policy.py::test_grant_and_revoke
+PASSED tests/test_policy.py::test_untrusted_context_cannot_set_policy
+PASSED tests/test_registry.py::test_register_and_get
+PASSED tests/test_registry.py::test_duplicate_registration_rejected
+PASSED tests/test_registry.py::test_unknown_capability_raises
+PASSED tests/test_registry.py::test_activation_requires_health
+PASSED tests/test_registry.py::test_activation_requires_owner
+PASSED tests/test_registry.py::test_full_lifecycle_and_history
+PASSED tests/test_registry.py::test_disable_active_capability
+PASSED tests/test_roadmap.py::test_load_csv
+PASSED tests/test_roadmap.py::test_validate_detects_known_cycles
+PASSED tests/test_roadmap.py::test_stats
+PASSED tests/test_roadmap.py::test_duplicate_work_id_rejected
+PASSED tests/test_roadmap.py::test_evidence_required
+PASSED tests/test_roadmap.py::test_add_evidence_and_close
+PASSED tests/test_roadmap.py::test_find_similar
+PASSED tests/test_roadmap.py::test_unknown_work_item
+PASSED tests/test_validation.py::test_valid_payload
+PASSED tests/test_validation.py::test_invalid_payload_reports_path
+PASSED tests/test_validation.py::test_missing_required_field
+PASSED tests/test_validation.py::test_empty_schema_accepts_anything
+PASSED tests/test_validation.py::test_trust_labels
+PASSED tests/test_workflow.py::test_end_to_end_success
+PASSED tests/test_workflow.py::test_retry_then_fail
+PASSED tests/test_workflow.py::test_partial_failure_cancels_dependents
+PASSED tests/test_workflow.py::test_approval_pause_and_resume
+PASSED tests/test_workflow.py::test_rejected_approval_fails_task
+PASSED tests/test_workflow.py::test_cancel_workflow
+PASSED tests/test_workflow.py::test_idempotent_invocation
+PASSED tests/test_workflow.py::test_workflow_events_recorded
+72 passed, 1 warning in 21.13s
