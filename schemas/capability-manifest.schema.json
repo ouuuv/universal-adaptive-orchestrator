@@ -40,7 +40,8 @@
           "output_schema": {"type": "object"},
           "idempotent": {"type": "boolean"},
           "timeout_seconds": {"type": "integer", "minimum": 1},
-          "requires_approval": {"type": "boolean"}
+          "requires_approval": {"type": "boolean"},
+          "reconcile_operation": {"type": ["string", "null"]}
         }
       }
     },

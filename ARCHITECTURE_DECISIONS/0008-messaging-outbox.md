@@ -27,3 +27,18 @@ No broker is available in the build environment; a broker must remain optional.
 - Back-pressure: per-pool queue depth limits and per-tenant concurrency quotas
   stop the coordinator from enqueueing more work.
 - No exactly-once claim end-to-end; external effects rely on the effect ledger (ADR-0009).
+
+## Implementation notes (Phase 1, 2026-12-13)
+- Code: `src/uao/distributed/outbox.py`, outbox rows written by the
+  coordinator in the same transaction as state changes, keyed by
+  `partition_id`; only the current partition owner publishes them.
+- Per-`ordering_key` ordering: a key whose oldest unpublished message is not
+  yet delivered blocks later messages of the same key (head-of-line per key).
+- `UAO_OUTBOX_WEBHOOKS` (comma-separated URLs, egress-checked) and
+  `UAO_OUTBOX_MAX_ATTEMPTS` (default 8); backoff `min(60, 0.2·2^n)` with jitter.
+  A dead-lettered message unblocks its key; replay re-enqueues it.
+- Back-pressure as implemented: global `UAO_MAX_QUEUE_DEPTH` plus per-tenant
+  `max_active_workflows` (HTTP 429) and `max_inflight_tasks` (coordinator stops
+  enqueueing). Per-pool depth limits are **not implemented yet**.
+- Tests: `test_outbox_ordering_retry_and_dead_letter`, `test_inbox_deduplicates`,
+  `test_outbox_webhook_retries_then_dlq_and_replay`, `test_backpressure_returns_429`.
