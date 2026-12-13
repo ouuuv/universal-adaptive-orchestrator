@@ -1,0 +1,17 @@
+name: Security vulnerability (redirect)
+description: Do NOT report vulnerabilities publicly — use private reporting
+labels: ["security-redirect"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please do not file security vulnerabilities as public issues.**
+        Use GitHub private vulnerability reporting: open the **Security** tab of this
+        repository and click **Report a vulnerability**. See SECURITY.md.
+  - type: checkboxes
+    id: ack
+    attributes:
+      label: Acknowledgement
+      options:
+        - label: I understand this issue form is only a redirect and contains no vulnerability details
+          required: true
