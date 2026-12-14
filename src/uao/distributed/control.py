@@ -21,6 +21,7 @@ from typing import Any
 
 from ..models import CapabilityManifest, LIFECYCLE_TRANSITIONS, LifecycleState
 from ..store import SqlStore, Tx, dumps, loads, migrate
+from ..security import site_scope
 from .audit import audit
 from .common import (
     ACTIVE_WORKFLOW,
@@ -110,13 +111,6 @@ def outbox(tx: Tx, topic: str, *, ordering_key: str, partition_id: int, tenant_i
 def scope_hash(action: str, resources: list[str], context: dict) -> str:
     raw = json.dumps({"action": action, "resources": resources, "context": context}, sort_keys=True, default=str)
     return hashlib.sha256(raw.encode()).hexdigest()
-
-
-# A workflow is visible to a site-restricted principal only if it has a recorded site scope and every
-# recorded site is one of the principal's labels ("*" never is). Legacy workflows (no rows) stay hidden.
-_SITE_SCOPE_SQL = ("EXISTS (SELECT 1 FROM uao_workflow_sites ws WHERE ws.workflow_id=uao_workflows.workflow_id)"
-                   " AND NOT EXISTS (SELECT 1 FROM uao_workflow_sites ws WHERE ws.workflow_id=uao_workflows.workflow_id"
-                   " AND ws.site NOT IN ({ph}))")
 
 
 def _step_site(row: dict) -> str:
@@ -619,8 +613,9 @@ class ControlPlane:
         if labels is not None and not labels:
             return []
         if labels is not None:
-            clauses.append(_SITE_SCOPE_SQL.format(ph=",".join("?" * len(labels))))
-            params.extend(sorted(labels))
+            clause, extra = site_scope.workflow_clause(labels, "uao_workflows.workflow_id")
+            clauses.append(clause)
+            params.extend(extra)
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
         sql += " ORDER BY created_at DESC LIMIT ?"
@@ -687,9 +682,9 @@ class ControlPlane:
         if labels is not None and not labels:
             return []
         if labels is not None:
-            sql += " AND " + _SITE_SCOPE_SQL.format(ph=",".join("?" * len(labels))).replace(
-                "uao_workflows.workflow_id", "uao_approvals.workflow_id")
-            params.extend(sorted(labels))
+            clause, extra = site_scope.workflow_clause(labels, "uao_approvals.workflow_id")
+            sql += " AND " + clause
+            params.extend(extra)
         rows = self.store.query(sql + " ORDER BY created_at", params)
         return [{**{k: v for k, v in r.items() if not k.endswith("_json")},
                  "resources": loads(r["resources_json"], []), "approver_roles": loads(r["approver_roles_json"], []),
@@ -703,7 +698,8 @@ class ControlPlane:
         def _tx(tx: Tx) -> dict:
             row = tx.query_one("SELECT * FROM uao_approvals WHERE approval_id=?" + self.store.for_update,
                                (approval_id,))
-            if not row or not actor.can_access_tenant(row["tenant_id"]):
+            if (not row or not actor.can_access_tenant(row["tenant_id"])
+                    or not self._site_visible(tx, actor, row["workflow_id"])):
                 raise NotFound("approval not found")
             if row["status"] != "PENDING":
                 raise Conflict(f"approval already {row['status']}")
@@ -754,31 +750,11 @@ class ControlPlane:
     # ================================================================== site scope (ADR-0025)
     @staticmethod
     def _site_labels(db: Any, actor: Principal | None) -> set[str] | None:
-        """Site labels a site-restricted principal may see, or ``None`` when unrestricted.
+        """Site labels of a site-restricted principal, ``None`` when unrestricted (see security.site_scope)."""
+        return site_scope.labels(db, actor)
 
-        ``attrs.sites`` holds Site entity ids (or labels); a routing label matches the Site entity with
-        that key. ``"*"`` (site-less) is never included: a site-restricted principal cannot see
-        tenant-wide objects (ADR-0023 rule 1).
-        """
-        from ..security import abac
-
-        sites = abac.sites_of(actor)
-        if sites is None:
-            return None
-        labels = {s for s in sites if s != "*"}
-        if sites:
-            ph = ",".join("?" * len(sites))
-            keys = db.query(f"SELECT key FROM uao_entities WHERE type='Site' AND entity_id IN ({ph})", list(sites))
-            labels.update(r["key"] for r in keys)
-        return labels
-
-    def _site_visible(self, db: Any, actor: Principal, workflow_id: str) -> bool:
-        labels = self._site_labels(db, actor)
-        if labels is None:
-            return True
-        rows = db.query("SELECT site FROM uao_workflow_sites WHERE workflow_id=?", (workflow_id,))
-        sites = {r["site"] for r in rows}
-        return bool(sites) and sites <= labels
+    def _site_visible(self, db: Any, actor: Principal, workflow_id: str | None) -> bool:
+        return site_scope.workflow_visible(db, actor, workflow_id)
 
     def visible_audit_rows(self, actor: Principal, rows: list[dict]) -> list[dict]:
         """Site scope for audit listings (ADR-0025): a site-restricted auditor sees only the audit rows of
@@ -931,7 +907,8 @@ class ControlPlane:
 
         def _tx(tx: Tx) -> dict:
             node = tx.query_one("SELECT * FROM uao_nodes WHERE node_id=?" + self.store.for_update, (node_id,))
-            if not node or not actor.can_access_tenant(node["tenant_id"]):
+            if (not node or not actor.can_access_tenant(node["tenant_id"])
+                    or not site_scope.site_visible(tx, actor, node["site"])):
                 raise NotFound("node not found")
             if action == "drain":
                 status = "DRAINING"
@@ -958,8 +935,11 @@ class ControlPlane:
     def list_nodes(self, actor: Principal) -> list[dict]:
         rows = self.store.query("SELECT * FROM uao_nodes ORDER BY registered_at")
         out = []
+        lbls = site_scope.labels(self.store, actor)
         for n in rows:
             if actor.tenant_id != "*" and n["tenant_id"] != actor.tenant_id:
+                continue
+            if lbls is not None and n["site"] not in lbls:
                 continue
             leases = self.store.scalar("SELECT COUNT(*) FROM uao_dispatch WHERE node_id=? AND state='LEASED'",
                                        (n["node_id"],))
@@ -971,8 +951,9 @@ class ControlPlane:
         return out
 
     def node_history(self, actor: Principal, node_id: str) -> list[dict]:
-        node = self.store.query_one("SELECT tenant_id FROM uao_nodes WHERE node_id=?", (node_id,))
-        if not node or not actor.can_access_tenant(node["tenant_id"]):
+        node = self.store.query_one("SELECT tenant_id, site FROM uao_nodes WHERE node_id=?", (node_id,))
+        if (not node or not actor.can_access_tenant(node["tenant_id"])
+                or not site_scope.site_visible(self.store, actor, node["site"])):
             raise NotFound("node not found")
         return self.store.query("SELECT type, actor, detail_json, at FROM uao_node_events WHERE node_id=? ORDER BY id",
                                 (node_id,))
@@ -1171,6 +1152,9 @@ class ControlPlane:
         rows = self.store.query("SELECT * FROM uao_dead_letters ORDER BY id DESC LIMIT 500")
         if actor.tenant_id != "*":
             rows = [r for r in rows if loads(r["payload_json"], {}).get("tenant_id") == actor.tenant_id]
+        if site_scope.labels(self.store, actor) is not None:     # only messages of visible workflows (ADR-0026)
+            rows = [r for r in rows
+                    if self._site_visible(self.store, actor, loads(r["payload_json"], {}).get("workflow_id"))]
         return rows
 
     def replay_dead_letter(self, actor: Principal, dl_id: int) -> dict:

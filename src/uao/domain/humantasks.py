@@ -18,6 +18,7 @@ from typing import Any
 import jsonschema
 
 from ..distributed.audit import audit
+from ..security import site_scope
 from ..distributed.common import Conflict, DistError, Forbidden, NotFound, Principal, new_id, now
 from ..store import SqlStore, Tx, dumps, loads
 from .service import entity_view, person_for_principal, resolve, resolve_people
@@ -216,7 +217,8 @@ class HumanTaskAPI:
 
     def _load(self, tx: Tx, actor: Principal, htask_id: str) -> dict:
         row = tx.query_one("SELECT * FROM uao_human_tasks WHERE htask_id=?" + tx.store.for_update, (htask_id,))
-        if not row or not actor.can_access_tenant(row["tenant_id"]):
+        if (not row or not actor.can_access_tenant(row["tenant_id"])
+                or not site_scope.workflow_visible(tx, actor, row["workflow_id"])):
             raise NotFound("human task not found")
         return row
 
@@ -249,11 +251,19 @@ class HumanTaskAPI:
         if workflow_id:
             sql += " AND workflow_id=?"
             params.append(workflow_id)
+        lbls = site_scope.labels(self.store, actor)
+        if lbls is not None:
+            if not lbls:
+                return []
+            clause, extra = site_scope.workflow_clause(lbls, "uao_human_tasks.workflow_id")
+            sql += " AND " + clause
+            params.extend(extra)
         return [view(r) for r in self.store.query(sql + " ORDER BY created_at", params)]
 
     def get(self, actor: Principal, htask_id: str) -> dict:
         row = self.store.query_one("SELECT * FROM uao_human_tasks WHERE htask_id=?", (htask_id,))
-        if not row or not actor.can_access_tenant(row["tenant_id"]):
+        if (not row or not actor.can_access_tenant(row["tenant_id"])
+                or not site_scope.workflow_visible(self.store, actor, row["workflow_id"])):
             raise NotFound("human task not found")
         return view(row)
 

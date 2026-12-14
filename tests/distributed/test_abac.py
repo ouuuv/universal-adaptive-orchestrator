@@ -151,7 +151,9 @@ def test_ot_steps_are_routed_to_the_gateway_site_and_approvals_are_site_scoped(e
     other_site_owner = principal(env, ["site_owner"], sites=[s2])
     owner = principal(env, ["site_owner"], sites=[s1])
     safety = principal(env, ["safety_officer"], sites=[s1])
-    with pytest.raises(Forbidden):
+    # Still denied; since ADR-0026 the answer is NotFound (the approval belongs to a workflow the
+    # approver cannot see -- same answer as a missing id, no existence oracle).
+    with pytest.raises(NotFound):
         env.cp.decide_approval(other_site_owner, appr["approval_id"], "approve", scope=appr["scope_hash"])
     assert env.cp.decide_approval(owner, appr["approval_id"], "approve", scope=appr["scope_hash"])["status"] == "PENDING"
     assert env.cp.decide_approval(safety, appr["approval_id"], "approve",
