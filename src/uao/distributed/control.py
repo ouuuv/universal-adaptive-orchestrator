@@ -133,6 +133,7 @@ class ControlPlane:
     def __init__(self, store: SqlStore, config: RuntimeConfig | None = None) -> None:
         self.store = store
         self.config = config or RuntimeConfig()
+        self._context_denials_seen: dict[tuple[str, str], float] = {}
 
     # ================================================================== bootstrap
     def bootstrap(self, *, seed_builtins: bool = True) -> None:
@@ -258,6 +259,11 @@ class ControlPlane:
         if "sites" in attrs and (not isinstance(attrs["sites"], list)
                                  or not all(isinstance(x, str) and x for x in attrs["sites"])):
             raise DistError("attrs.sites must be a list of site ids")
+        from ..security import access_context
+
+        problem = access_context.validate(attrs)
+        if problem:
+            raise DistError(problem)
 
         def _tx(tx: Tx) -> dict:
             if not tx.scalar("SELECT COUNT(*) FROM uao_tenants WHERE tenant_id=?", (tenant_id,)):
@@ -283,7 +289,12 @@ class ControlPlane:
 
         self.store.run_tx(_tx)
 
-    def authenticate(self, token: str | None) -> Principal:
+    def authenticate(self, token: str | None, *, client_ip: str | None = None, at: float | None = None) -> Principal:
+        """Resolve a bearer token, then apply the principal's context/time rules (ADR-0028).
+
+        ``client_ip`` is the socket peer address of the HTTP request (never a forwarding header). Callers
+        that cannot supply it pass ``None``, which denies principals restricted by ``source_networks``.
+        """
         if not token:
             raise Unauthorized("missing bearer token")
         row = self.store.query_one(
@@ -294,8 +305,37 @@ class ControlPlane:
         salt, digest = row["token_salt"].split(":", 1)
         if not constant_eq(token_verify_hash(token, salt), digest):
             raise Unauthorized("invalid token")
+        attrs = loads(row["attrs_json"], {})
+        from ..security import access_context
+
+        decision = access_context.evaluate(attrs, at=access_context.utcnow_from(now() if at is None else at),
+                                           client_ip=client_ip)
+        if not decision.allow:
+            self._audit_context_denial(row["principal_id"], row["tenant_id"], decision.reason, client_ip)
+            raise Forbidden("credential not usable in this context", detail={"reason": decision.reason})
         return Principal(row["principal_id"], row["tenant_id"], row["kind"], row["name"],
-                         set(loads(row["roles_json"], [])), loads(row["attrs_json"], {}))
+                         set(loads(row["roles_json"], [])), attrs)
+
+    _CONTEXT_DENIAL_AUDIT_INTERVAL = 60.0
+
+    def _audit_context_denial(self, principal_id: str, tenant_id: str, reason: str, client_ip: str | None) -> None:
+        """Audit a context/time denial, at most once per principal+reason per interval (no audit flooding)."""
+        seen = self._context_denials_seen
+        key = (principal_id, reason)
+        t = now()
+        if t - seen.get(key, float("-inf")) < self._CONTEXT_DENIAL_AUDIT_INTERVAL:
+            return
+        seen[key] = t
+
+        def _tx(tx: Tx) -> None:
+            audit(tx, actor=principal_id, action="auth.context_denied", resource_type="principal",
+                  resource_id=principal_id, tenant_id=tenant_id, outcome="denied",
+                  detail={"reason": reason, "client_ip": client_ip})
+
+        try:
+            self.store.run_tx(_tx)
+        except Exception:   # the denial itself must never turn into an allow or a 500
+            seen.pop(key, None)
 
     # ================================================================== capabilities
     def register_capability(self, actor: Principal, manifest: dict, *, tenant_id: str | None = None) -> dict:
