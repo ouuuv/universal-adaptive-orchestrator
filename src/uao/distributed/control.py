@@ -112,6 +112,23 @@ def scope_hash(action: str, resources: list[str], context: dict) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+# A workflow is visible to a site-restricted principal only if it has a recorded site scope and every
+# recorded site is one of the principal's labels ("*" never is). Legacy workflows (no rows) stay hidden.
+_SITE_SCOPE_SQL = ("EXISTS (SELECT 1 FROM uao_workflow_sites ws WHERE ws.workflow_id=uao_workflows.workflow_id)"
+                   " AND NOT EXISTS (SELECT 1 FROM uao_workflow_sites ws WHERE ws.workflow_id=uao_workflows.workflow_id"
+                   " AND ws.site NOT IN ({ph}))")
+
+
+def _step_site(row: dict) -> str:
+    """Site a validated task row belongs to: its routing site, or for a human step routed anywhere the
+    site of its assignee."""
+    site = loads(row.get("requirements_json"), {}).get("site", "*")
+    if site == "*" and row.get("kind") == "human":
+        assignee = (loads(row.get("assignee_json"), {}) or {}).get("assignee") or {}
+        if isinstance(assignee, dict) and isinstance(assignee.get("site"), str) and assignee["site"]:
+            site = assignee["site"]
+    return site or "*"
+
 class ControlPlane:
     def __init__(self, store: SqlStore, config: RuntimeConfig | None = None) -> None:
         self.store = store
@@ -412,6 +429,13 @@ class ControlPlane:
             if int(depth) >= self.config.max_queue_depth:
                 raise Overloaded("dispatch queue is full (back-pressure)", detail={"queue_depth": int(depth)})
             rows = self._validate_steps(tx, tenant_id, workflow_id, steps, t0, actor=actor)
+            wf_sites = sorted({_step_site(r) for r in rows})
+            labels = self._site_labels(tx, actor)
+            if labels is not None:
+                outside = [s for s in wf_sites if s not in labels]
+                if outside:
+                    raise Forbidden("ABAC: site-restricted principals can only submit steps routed to their sites",
+                                    detail={"sites": outside})
             tx.execute(
                 "INSERT INTO uao_workflows(workflow_id, tenant_id, partition_id, goal, status, owner, plan_json,"
                 " budget_json, trace_id, priority, deadline, created_at, updated_at, client_key, root_span_id,"
@@ -423,6 +447,9 @@ class ControlPlane:
             for row in rows:
                 cols = ",".join(row)
                 tx.execute(f"INSERT INTO uao_tasks({cols}) VALUES {_in(list(row))}", tuple(row.values()))
+            for site in wf_sites:
+                tx.execute("INSERT INTO uao_workflow_sites(workflow_id, tenant_id, site) VALUES (?,?,?)",
+                           (workflow_id, tenant_id, site))
             tx.execute(
                 "INSERT INTO uao_spans(span_id, trace_id, parent_span_id, name, service, start_time, attrs_json)"
                 " VALUES (?,?,?,?,?,?,?)",
@@ -550,7 +577,8 @@ class ControlPlane:
 
     def get_workflow(self, actor: Principal, workflow_id: str) -> dict:
         wf = self.store.query_one("SELECT * FROM uao_workflows WHERE workflow_id=?", (workflow_id,))
-        if not wf or not actor.can_access_tenant(wf["tenant_id"]):
+        if (not wf or not actor.can_access_tenant(wf["tenant_id"])
+                or not self._site_visible(self.store, actor, workflow_id)):
             raise NotFound("workflow not found")
         tasks = self.store.query(
             "SELECT task_id, step_id, kind, capability_id, operation, status, attempt, max_attempts, output_json,"
@@ -587,6 +615,12 @@ class ControlPlane:
         if status:
             clauses.append("status=?")
             params.append(status)
+        labels = self._site_labels(self.store, actor)
+        if labels is not None and not labels:
+            return []
+        if labels is not None:
+            clauses.append(_SITE_SCOPE_SQL.format(ph=",".join("?" * len(labels))))
+            params.extend(sorted(labels))
         if clauses:
             sql += " WHERE " + " AND ".join(clauses)
         sql += " ORDER BY created_at DESC LIMIT ?"
@@ -602,7 +636,8 @@ class ControlPlane:
         def _tx(tx: Tx) -> dict:
             wf = tx.query_one("SELECT tenant_id, partition_id, owner, status FROM uao_workflows WHERE workflow_id=?",
                               (workflow_id,))
-            if not wf or not actor.can_access_tenant(wf["tenant_id"]):
+            if (not wf or not actor.can_access_tenant(wf["tenant_id"])
+                    or not self._site_visible(tx, actor, workflow_id)):
                 raise NotFound("workflow not found")
             if "submitter" in actor.roles and not actor.has("admin", "operator") and wf["owner"] != actor.principal_id:
                 raise Forbidden("submitters can only control their own workflows")
@@ -621,7 +656,8 @@ class ControlPlane:
 
     def events(self, actor: Principal, workflow_id: str, after: int = 0) -> list[dict]:
         wf = self.store.query_one("SELECT tenant_id FROM uao_workflows WHERE workflow_id=?", (workflow_id,))
-        if not wf or not actor.can_access_tenant(wf["tenant_id"]):
+        if (not wf or not actor.can_access_tenant(wf["tenant_id"])
+                or not self._site_visible(self.store, actor, workflow_id)):
             raise NotFound("workflow not found")
         rows = self.store.query(
             "SELECT seq, event_id, type, task_id, node_id, actor, data_json, time FROM uao_events"
@@ -632,7 +668,8 @@ class ControlPlane:
 
     def trace(self, actor: Principal, workflow_id: str) -> dict:
         wf = self.store.query_one("SELECT tenant_id, trace_id FROM uao_workflows WHERE workflow_id=?", (workflow_id,))
-        if not wf or not actor.can_access_tenant(wf["tenant_id"]):
+        if (not wf or not actor.can_access_tenant(wf["tenant_id"])
+                or not self._site_visible(self.store, actor, workflow_id)):
             raise NotFound("workflow not found")
         spans = self.store.query("SELECT * FROM uao_spans WHERE trace_id=? ORDER BY start_time", (wf["trace_id"],))
         return {"trace_id": wf["trace_id"],
@@ -646,6 +683,13 @@ class ControlPlane:
         if actor.tenant_id != "*":
             sql += " AND tenant_id=?"
             params.append(actor.tenant_id)
+        labels = self._site_labels(self.store, actor)
+        if labels is not None and not labels:
+            return []
+        if labels is not None:
+            sql += " AND " + _SITE_SCOPE_SQL.format(ph=",".join("?" * len(labels))).replace(
+                "uao_workflows.workflow_id", "uao_approvals.workflow_id")
+            params.extend(sorted(labels))
         rows = self.store.query(sql + " ORDER BY created_at", params)
         return [{**{k: v for k, v in r.items() if not k.endswith("_json")},
                  "resources": loads(r["resources_json"], []), "approver_roles": loads(r["approver_roles_json"], []),
@@ -706,6 +750,53 @@ class ControlPlane:
             return {"approval_id": approval_id, "status": status, "decisions": len(decisions)}
 
         return self.store.run_tx(_tx)
+
+    # ================================================================== site scope (ADR-0025)
+    @staticmethod
+    def _site_labels(db: Any, actor: Principal | None) -> set[str] | None:
+        """Site labels a site-restricted principal may see, or ``None`` when unrestricted.
+
+        ``attrs.sites`` holds Site entity ids (or labels); a routing label matches the Site entity with
+        that key. ``"*"`` (site-less) is never included: a site-restricted principal cannot see
+        tenant-wide objects (ADR-0023 rule 1).
+        """
+        from ..security import abac
+
+        sites = abac.sites_of(actor)
+        if sites is None:
+            return None
+        labels = {s for s in sites if s != "*"}
+        if sites:
+            ph = ",".join("?" * len(sites))
+            keys = db.query(f"SELECT key FROM uao_entities WHERE type='Site' AND entity_id IN ({ph})", list(sites))
+            labels.update(r["key"] for r in keys)
+        return labels
+
+    def _site_visible(self, db: Any, actor: Principal, workflow_id: str) -> bool:
+        labels = self._site_labels(db, actor)
+        if labels is None:
+            return True
+        rows = db.query("SELECT site FROM uao_workflow_sites WHERE workflow_id=?", (workflow_id,))
+        sites = {r["site"] for r in rows}
+        return bool(sites) and sites <= labels
+
+    def visible_audit_rows(self, actor: Principal, rows: list[dict]) -> list[dict]:
+        """Site scope for audit listings (ADR-0025): a site-restricted auditor sees only the audit rows of
+        workflows in its scope; every other row (tenant/principal/capability/node administration) is
+        tenant-wide and hidden, as for any site-less object. Unrestricted principals see all rows."""
+        if self._site_labels(self.store, actor) is None:
+            return rows
+        visible: dict[str, bool] = {}
+        out = []
+        for r in rows:
+            if r.get("resource_type") != "workflow" or not r.get("resource_id"):
+                continue
+            wid = r["resource_id"]
+            if wid not in visible:
+                visible[wid] = self._site_visible(self.store, actor, wid)
+            if visible[wid]:
+                out.append(r)
+        return out
 
     # ================================================================== nodes
     @staticmethod

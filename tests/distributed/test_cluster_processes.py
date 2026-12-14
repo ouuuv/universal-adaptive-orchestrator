@@ -344,6 +344,6 @@ def test_cli_against_live_cluster(make_cluster, tmp_path):
     cluster.start_worker("w1")
     cluster.api().wait_workflow(wf_id)
     assert '"ok": true' in uao("audit", "verify")
-    assert json.loads(uao("schema"))["schema_version"] == 2
+    assert json.loads(uao("schema"))["schema_version"] == 3  # migration 3: workflow site scope (ADR-0025)
     uao("backup", str(tmp_path / "b.jsonl.gz"))
     assert (tmp_path / "b.jsonl.gz").stat().st_size > 0

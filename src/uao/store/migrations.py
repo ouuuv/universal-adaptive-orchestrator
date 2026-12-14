@@ -243,7 +243,22 @@ M2 = Migration(
     ],
 )
 
-MIGRATIONS: list[Migration] = [M1, M2]
+M3 = Migration(
+    version=3,
+    name="workflow_site_scope",
+    tables=["uao_workflow_sites"],
+    up=[
+        # ABAC site scope of a workflow (ADR-0025): one row per distinct site its steps are routed to
+        # ("*" = site-less). Workflows submitted before this migration have no rows and are therefore
+        # invisible to site-restricted principals (fail closed).
+        """CREATE TABLE uao_workflow_sites (
+            workflow_id {text} NOT NULL, tenant_id {text} NOT NULL, site {text} NOT NULL,
+            PRIMARY KEY (workflow_id, site))""",
+        "CREATE INDEX uao_workflow_sites_site ON uao_workflow_sites(tenant_id, site)",
+    ],
+)
+
+MIGRATIONS: list[Migration] = [M1, M2, M3]
 
 
 def register(migration: Migration) -> None:

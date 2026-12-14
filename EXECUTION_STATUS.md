@@ -55,7 +55,7 @@
 | اختبار المستورد في العزل (INSPECTED → TESTED) مع تدقيق | `importer.py`، `POST /api/imports/{id}/test` | `test_quarantined_import_is_tested_only_in_isolation` | process-json-stdio فقط |
 | SBOM بصيغة CycloneDX 1.5 (purl، ترخيص، SHA-256) | `tools/sbom.py` | `tests/security/test_sbom.py`؛ يُولَّد ويُرفع في CI | فحص الثغرات مقابل OSV ليس بوابة بعد |
 | تثبيت خارجي لسلسلة التدقيق بـHMAC يكشف الاقتطاع وإعادة الكتابة الكاملة | `distributed/audit.py`، `uao audit-verify` (ADR-0022) | `tests/distributed/test_audit_anchor.py` على المحركين | نافذة التعرض = فترة التثبيت؛ مسار الشاهد غير مُختبر؛ WORM غير مُختبر |
-| ABAC: المواقع والتصنيف/التصريح على كل قراءة وكتابة (404 للمخفي)، منع التصدير، توجيه OT حسب الموقع، موافقات حسب الموقع | `security/abac.py`، `domain/service.py`، `control.py` (ADR-0023) | `tests/distributed/test_abac.py` على المحركين | قوائم سير العمل/المهام/التدقيق غير مرشحة حسب الموقع؛ لا قواعد زمنية/سياقية |
+| ABAC: المواقع والتصنيف/التصريح على كل قراءة وكتابة (404 للمخفي)، منع التصدير، توجيه OT حسب الموقع، موافقات حسب الموقع | `security/abac.py`، `domain/service.py`، `control.py` (ADR-0023) | `tests/distributed/test_abac.py` على المحركين | قوائم سير العمل/المهام/التدقيق غير مرشحة حسب الموقع (عولج في المرحلة 3ب، ADR-0025)؛ لا قواعد زمنية/سياقية |
 
 ## إصلاح CI: حبس قفل الكتابة في SQLite (ADR-0024)
 
@@ -71,6 +71,18 @@
 - الاختبار: `test_replica_frozen_inside_write_tx_does_not_starve_survivors` (sqlite/postgresql) أحمر قبل الإصلاح
   وأخضر بعده، و`tests/distributed/test_sqlite_fence.py` (11). الأدلة: `TEST_EVIDENCE/phase3/sqlite-fence/README.md`.
 - الحدود: مضيف واحد فقط (2 CPU)؛ متغير PostgreSQL يعمل في CI فقط؛ التعافي متعدد المضيفين UNTESTED_GATE.
+
+## المرحلة 3ب: نطاق الموقع لسير العمل والمهام والموافقات والتدقيق (ADR-0025)
+
+| القدرة | التنفيذ | الاختبار | الحدود |
+|---|---|---|---|
+| تسجيل مواقع سير العمل عند الإرسال (بعد حل التوجيه: وسم البوابة، موقع المكلَّف للخطوة البشرية) | الترحيل 3 `uao_workflow_sites`، `control.py` | `test_workflow_site_scope_is_recorded_from_resolved_routing` | — |
+| المبدأ المقيد بموقع يرى سير العمل (المهام، الأحداث، التتبع، الأوامر، القائمة) فقط إذا كانت كل مواقعه مصرحاً بها؛ وإلا 404 | `get_workflow`/`events`/`trace`/`command`/`list_workflows` | `test_workflow_reads_and_listings_are_site_scoped`، `test_http_site_scope.py` (HTTP حقيقي) على المحركين | سير عمل يخلط خطوات بلا موقع مع خطوات `plant1` مخفي عن مبدأ `plant1` |
+| الإرسال مقيد بمواقع المبدأ (403 دون كتابة) | `submit_workflow` | `test_site_restricted_principals_submit_only_to_their_sites` | — |
+| قائمة الموافقات وقائمة التدقيق مرشحتان حسب الموقع | `list_approvals`، `visible_audit_rows` | `test_approval_listing_is_site_scoped`، `test_audit_listing_is_site_scoped_for_restricted_auditors` | صفوف تدقيق الكيانات مخفية عن المدقق المقيد بدلاً من ترشيحها فردياً |
+| الإغلاق عند الشك: سير العمل القديم (قبل الترحيل 3) مخفي عن المقيدين | — | `test_legacy_workflows_without_site_scope_fail_closed` | يحتاج إعادة إرسال من مسؤول لرؤيته |
+
+الحالة: في الشيفرة + مغطى باختبارات + نجح محلياً (مضيف واحد، SQLite؛ PostgreSQL في CI فقط). الأدلة: `TEST_EVIDENCE/phase3/abac-site-scope/README.md`.
 
 ## تقسيم المهام والملكية
 

@@ -156,3 +156,102 @@ def test_ot_steps_are_routed_to_the_gateway_site_and_approvals_are_site_scoped(e
     assert env.cp.decide_approval(owner, appr["approval_id"], "approve", scope=appr["scope_hash"])["status"] == "PENDING"
     assert env.cp.decide_approval(safety, appr["approval_id"], "approve",
                                   scope=appr["scope_hash"])["status"] == "APPROVED"
+
+
+# ------------------------------------------------------------------ workflow / task / approval site scope (ADR-0025)
+def _wf(env, actor, site, step_id="s"):
+    return env.cp.submit_workflow(actor, {"goal": f"g-{site}", "tenant_id": "acme",
+                                          "steps": [{"id": step_id, "capability": "uao.builtin.text-normalizer", "operation": "normalize",
+                                                     "input": {"text": "x"}, "requirements": {"site": site}}]})
+
+
+def test_workflow_reads_and_listings_are_site_scoped(env):
+    s1, s2 = two_sites(env)
+    submitter = principal(env, ["submitter"])
+    wf1 = _wf(env, submitter, "plant1")["workflow_id"]
+    wf2 = _wf(env, submitter, "plant2")["workflow_id"]
+    wf_any = _wf(env, submitter, "*")["workflow_id"]
+    op1 = principal(env, ["operator"], sites=[s1])
+    by_label = principal(env, ["operator"], sites=["plant2"])       # a routing label is accepted as well
+    unrestricted = principal(env, ["operator"])
+
+    assert {w["workflow_id"] for w in env.cp.list_workflows(op1)} == {wf1}
+    assert {w["workflow_id"] for w in env.cp.list_workflows(by_label)} == {wf2}
+    assert {w["workflow_id"] for w in env.cp.list_workflows(unrestricted)} >= {wf1, wf2, wf_any}
+    assert {w["workflow_id"] for w in env.cp.list_workflows(env.admin)} >= {wf1, wf2, wf_any}
+
+    assert env.cp.get_workflow(op1, wf1)["tasks"][0]["step_id"] == "s"
+    assert env.cp.events(op1, wf1)
+    assert env.cp.trace(op1, wf1)["trace_id"]
+    for hidden in (wf2, wf_any):                                # other site, and site-less (tenant-wide)
+        for read in (env.cp.get_workflow, env.cp.events, env.cp.trace):
+            with pytest.raises(NotFound):                       # same answer as a missing id: no existence oracle
+                read(op1, hidden)
+        with pytest.raises(NotFound):
+            env.cp.command(op1, hidden, "pause")
+    assert env.cp.command(op1, wf1, "pause")["accepted"]
+
+
+def test_site_restricted_principals_submit_only_to_their_sites(env):
+    s1, _ = two_sites(env)
+    sub1 = principal(env, ["submitter"], sites=[s1])
+    ok = _wf(env, sub1, "plant1")["workflow_id"]
+    assert [w["workflow_id"] for w in env.cp.list_workflows(sub1)] == [ok]
+    for site in ("plant2", "*"):
+        with pytest.raises(Forbidden) as exc:
+            _wf(env, sub1, site)
+        assert exc.value.detail == {"sites": [site]}
+    assert env.store.scalar("SELECT COUNT(*) FROM uao_workflows") == 1     # nothing was written
+
+
+def test_workflow_site_scope_is_recorded_from_resolved_routing(env):
+    s1, _ = two_sites(env)
+    _ot_capability(env)
+    submitter = principal(env, ["submitter"])
+    wf = env.cp.submit_workflow(submitter, {"goal": "set oven", "tenant_id": "acme", "steps": SETPOINT})
+    rows = env.store.query("SELECT site FROM uao_workflow_sites WHERE workflow_id=?", (wf["workflow_id"],))
+    assert [r["site"] for r in rows] == ["plant1"]                # gateway tag, not the "*" default
+    human = env.cp.submit_workflow(submitter, {"goal": "repair", "tenant_id": "acme", "steps": [
+        {"id": "h", "kind": "human", "title": "Repair", "assignee": {"role": "maint-tech", "site": "plant1"}}]})
+    rows = env.store.query("SELECT site FROM uao_workflow_sites WHERE workflow_id=?", (human["workflow_id"],))
+    assert [r["site"] for r in rows] == ["plant1"]                # human step: the assignee's site
+    op1 = principal(env, ["operator"], sites=[s1])
+    assert {w["workflow_id"] for w in env.cp.list_workflows(op1)} == {wf["workflow_id"], human["workflow_id"]}
+
+
+def test_legacy_workflows_without_site_scope_fail_closed(env):
+    s1, _ = two_sites(env)
+    wf = _wf(env, principal(env, ["submitter"]), "plant1")["workflow_id"]
+    env.store.execute("DELETE FROM uao_workflow_sites WHERE workflow_id=?", (wf,))   # as before migration 3
+    op1 = principal(env, ["operator"], sites=[s1])
+    assert env.cp.list_workflows(op1) == []
+    with pytest.raises(NotFound):
+        env.cp.get_workflow(op1, wf)
+    assert env.cp.get_workflow(principal(env, ["operator"]), wf)["workflow_id"] == wf
+
+
+def test_approval_listing_is_site_scoped(env):
+    s1, s2 = two_sites(env)
+    _ot_capability(env)
+    wf = env.cp.submit_workflow(principal(env, ["submitter"]),
+                                {"goal": "set oven", "tenant_id": "acme", "steps": SETPOINT})
+    env.tick(3)
+    owner1 = principal(env, ["site_owner"], sites=[s1])
+    owner2 = principal(env, ["site_owner"], sites=[s2])
+    assert [a["workflow_id"] for a in env.cp.list_approvals(owner1)] == [wf["workflow_id"]]
+    assert env.cp.list_approvals(owner2) == []
+    assert [a["workflow_id"] for a in env.cp.list_approvals(env.admin)] == [wf["workflow_id"]]
+
+
+def test_audit_listing_is_site_scoped_for_restricted_auditors(env):
+    s1, _ = two_sites(env)
+    submitter = principal(env, ["submitter"])
+    wf1 = _wf(env, submitter, "plant1")["workflow_id"]
+    wf2 = _wf(env, submitter, "plant2")["workflow_id"]
+    rows = env.store.query("SELECT * FROM uao_audit_chain ORDER BY seq")
+    assert {r["resource_type"] for r in rows} > {"workflow"}            # principal/entity rows exist too
+    auditor1 = principal(env, ["auditor"], sites=[s1])
+    seen = env.cp.visible_audit_rows(auditor1, rows)
+    assert seen and {(r["resource_type"], r["resource_id"]) for r in seen} == {("workflow", wf1)}
+    assert len(env.cp.visible_audit_rows(principal(env, ["auditor"]), rows)) == len(rows)
+    assert wf2 not in {r["resource_id"] for r in seen}
