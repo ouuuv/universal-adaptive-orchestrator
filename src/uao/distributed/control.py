@@ -62,6 +62,10 @@ class RuntimeConfig:
     retry_base: float = 0.5
     retry_cap: float = 30.0
     enrollment_ttl: float = 3600.0
+    # ADR-0027: Ed25519 key used to sign approval grants for approved dispatches (None = no grants issued;
+    # executors that require grants, such as an advisory-write OT gateway, then refuse the effect).
+    approval_signing_key_file: str | None = None
+    approval_grant_ttl: float = 900.0
 
     @classmethod
     def from_env(cls) -> "RuntimeConfig":
@@ -80,6 +84,8 @@ class RuntimeConfig:
             max_queue_depth=int(f("UAO_MAX_QUEUE_DEPTH", 10000)),
             retry_base=f("UAO_RETRY_BASE", 0.5),
             retry_cap=f("UAO_RETRY_CAP", 30.0),
+            approval_signing_key_file=os.environ.get("UAO_APPROVAL_SIGNING_KEY_FILE") or None,
+            approval_grant_ttl=f("UAO_APPROVAL_GRANT_TTL", 900.0),
         )
 
 

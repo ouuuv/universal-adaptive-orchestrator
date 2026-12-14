@@ -28,6 +28,25 @@ backend: {type: simulator, lines: {L1: [M1, M2]}}
 للكتابة الاستشارية: `mode: advisory-write` و`write_allowlist: [{tag: L1.M1.speed_setpoint, min: 100, max: 1200, max_step: 300}]`،
 `min_write_interval_seconds` ≥ 1، `twin_horizon_seconds` ≥ 30.
 
+### منح الموافقة الموقَّعة (ADR-0027)
+البوابة في وضع `advisory-write` لا تقبل مرجع موافقة نصياً: تحتاج منحة موقَّعة من مستوى التحكم (Ed25519) مربوطة بالوسم
+والقيمة ومعرّف الطلب والموقع ومدة الصلاحية. البوابة تحمل **المفتاح العام فقط**.
+```bash
+uao approval-keygen --out /etc/uao/approval-signing.key      # 0600، لا يكتب فوق ملف موجود؛ يطبع {kid, public_key}
+export UAO_APPROVAL_SIGNING_KEY_FILE=/etc/uao/approval-signing.key   # على كل نسخ مستوى التحكم
+export UAO_APPROVAL_GRANT_TTL=900                                   # اختياري
+```
+في `gw.yaml`:
+```yaml
+approval_public_keys: {"<kid>": "<public_key base64>"}   # إلزامي مع advisory-write؛ عدة مفاتيح للتدوير
+approval_max_ttl_seconds: 3600                           # اختياري (≤ 86400)
+approval_clock_skew_seconds: 30                          # اختياري (0..300)
+```
+رموز الرفض الجديدة: `APPROVAL_REQUIRED` (لا منحة)، `APPROVAL_INVALID` (توقيع/مفتاح/صيغة)، `APPROVAL_EXPIRED`،
+`APPROVAL_MISMATCH` (الوسم/القيمة/الطلب/الموقع مختلف)، `APPROVAL_REUSED` (الموافقة استُخدمت لطلب آخر).
+تدوير المفتاح: أضف المفتاح العام الجديد إلى البوابة، ثم بدّل ملف المفتاح على مستوى التحكم، ثم احذف المفتاح العام القديم بعد انقضاء TTL.
+عند إعادة تشغيل البوابة تُستعاد الطلبات المطبقة من سجل التدقيق، فلا يُطبَّق طلب مكرر مرتين.
+
 ## تسجيل عقدة البوابة في UAO
 ```bash
 uao dist ... enroll --pool ot-gateway --site plant1 --trust high --out ot-enroll.tok

@@ -202,7 +202,8 @@ def _ot_write(payload: dict[str, Any], connector: "BuiltinConnector", context: I
     approval = payload.get("approval_ref") or context.metadata.get("approval_id")
     return _ot_call(connector, context, "POST", "/ot/v1/write",
                     {"tag": payload.get("tag"), "value": payload.get("value"), "reason": payload.get("reason", ""),
-                     "request_id": context.idempotency_key, "approval_ref": approval})
+                     "request_id": context.idempotency_key, "approval_ref": approval,
+                     "approval_grant": context.metadata.get("approval_grant")})
 
 
 def _ot_write_status(payload: dict[str, Any], connector: "BuiltinConnector",

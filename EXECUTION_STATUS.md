@@ -100,6 +100,20 @@
 
 الحالة: في الشيفرة + مغطى باختبارات (4 منها حمراء قبل الإصلاح) + نجح محلياً على SQLite (مضيف واحد)؛ PostgreSQL في CI فقط. الأدلة: `TEST_EVIDENCE/phase3/abac-site-scope-consistency/README.md`.
 
+## المرحلة 3ب-3: منح الموافقة الموقَّعة والتحقق المستقل في بوابة OT (ADR-0027)
+
+| القدرة | قبل | بعد | الاختبار |
+|---|---|---|---|
+| التحقق من الموافقة في البوابة | أي نص غير فارغ في `approval_ref` يكفي | منحة Ed25519 موقَّعة من مستوى التحكم، والبوابة تحمل المفتاح العام فقط | `test_gateway_refuses_unsigned_or_forged_approval_references` (أحمر قبل الإصلاح) |
+| ربط الموافقة بالطلب | لا ربط | الوسم، القيمة، معرّف الطلب، الموقع، العملية، مدة الصلاحية | `test_gateway_refuses_grants_bound_to_something_else`، `..._expired_...` |
+| استخدام واحد للموافقة | لا | موافقة واحدة = طلب واحد، حتى بعد إعادة تشغيل البوابة (من سجل التدقيق) | `test_one_approval_authorises_one_request_even_across_restarts` |
+| إصدار المنحة | — | فقط لموافقة `APPROVED` لنفس المهمة والمستأجر، يُعاد فحصها عند الإرسال | `test_control_plane_signs_a_grant_...`، `test_no_grant_without_...` (المحركان) |
+| المفتاح | — | `uao approval-keygen` (0600، لا كتابة فوق ملف)؛ `UAO_APPROVAL_SIGNING_KEY_FILE` | `test_signing_key_file_...`، `test_keygen_cli_...` |
+
+تغيير كاسر مقصود: إعداد بوابة `advisory-write` يتطلب `approval_public_keys`. اعتماد جديد: `cryptography`.
+الحدود: المحاكي فقط (لا PLC حقيقي)؛ المنحة تربط المدخل المحلول وليس القالب المعروض على المعتمِد؛ لا KMS/HSM حقيقي (عائق خارجي)؛ لا تدوير آلي للمفاتيح.
+الحالة: في الشيفرة + مغطى باختبارات + نجح محلياً (مضيف واحد). الأدلة: `TEST_EVIDENCE/phase3/approval-grants/README.md`.
+
 ## العوائق الخارجية (سجل)
 
 | المعرف | الاعتماد الخارجي | الدليل/التاريخ | المحاولات | البدائل المدروسة | الإجراء الخارجي المطلوب |

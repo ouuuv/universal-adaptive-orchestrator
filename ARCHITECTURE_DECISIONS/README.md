@@ -31,3 +31,4 @@ here. An ADR is never deleted; superseded ADRs are marked `superseded by`.
 | [0024](0024-sqlite-stalled-writer-fencing.md) | Fencing of frozen SQLite writers (SQLite counterpart of PG session timeouts) | accepted | UAO-P06-101, UAO-P11-101 |
 | [0025](0025-abac-workflow-site-scope.md) | ABAC site scope for workflows, tasks, approvals and audit listings | accepted | UAO-P08-101, UAO-P11-005 |
 | [0026](0026-site-scope-consistency.md) | Consistent site scope: approval decisions, human tasks, DLQ, nodes | accepted | UAO-P08-101, UAO-P11-005 |
+| [0027](0027-signed-approval-grants.md) | Signed approval grants verified independently by the OT gateway | accepted | UAO-P04-101, UAO-P08-101 |
