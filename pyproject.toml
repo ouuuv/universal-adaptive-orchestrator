@@ -22,7 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=9.2.0", "httpx>=0.29.0"]
-postgres = ["psycopg[binary]>=3.2"]
+postgres = ["psycopg[binary]>=3.3.10"]
 
 [project.scripts]
 uao = "uao.cli:main"
