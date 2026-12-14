@@ -12,7 +12,7 @@ staging, not real OT.
 | `test_approval_grants.py::test_verifier_accepts_a_valid_grant_and_rejects_tampering` | payload/signature/prefix tampering, unknown key, non-canonical payload → `APPROVAL_INVALID`; missing → `APPROVAL_REQUIRED` |
 | `::test_verifier_enforces_the_validity_window` | expired, future, too-long TTL; skew tolerance |
 | `::test_binding_compares_every_field_exactly` | request id, site, tag, value, operation, missing keys |
-| `::test_signing_key_file_is_private_and_never_overwritten` | 0600, no overwrite, refuses 0644 |
+| `::test_signing_key_file_is_private_and_never_overwritten` | 0600, no overwrite, refuses a group-readable (0640) key |
 | `::test_gateway_refuses_unsigned_or_forged_approval_references` | **regression**: invented `approval_ref` (accepted before), garbage grant, foreign key; plant unchanged |
 | `::test_gateway_refuses_grants_bound_to_something_else` (5 cases) | value, tag, request, site, operation mismatch → `APPROVAL_MISMATCH` |
 | `::test_gateway_refuses_expired_grants_and_mismatching_refs` | `APPROVAL_EXPIRED`; `approval_ref` ≠ grant |

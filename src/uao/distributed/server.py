@@ -101,11 +101,15 @@ def create_app(replica: Replica) -> FastAPI:
         return JSONResponse(status_code=exc.status, headers=headers,
                             content={"error": {"code": exc.code, "message": exc.message, "detail": exc.detail}})
 
-    def principal(authorization: str | None = Header(default=None)) -> Principal:
+    def _peer(request: Request) -> str | None:
+        # socket peer only; X-Forwarded-For and similar headers are deliberately ignored (ADR-0028)
+        return request.client.host if request.client else None
+
+    def principal(request: Request, authorization: str | None = Header(default=None)) -> Principal:
         token = None
         if authorization and authorization.lower().startswith("bearer "):
             token = authorization[7:].strip()
-        return cp.authenticate(token)
+        return cp.authenticate(token, client_ip=_peer(request))
 
     # ------------------------------------------------------------------ health
     @app.get("/v1/health")
@@ -257,10 +261,10 @@ def create_app(replica: Replica) -> FastAPI:
 
     # ------------------------------------------------------------------ nodes
     @app.post("/v1/nodes/register")
-    def register(body: dict = Body(...), authorization: str | None = Header(default=None)) -> dict:
+    def register(request: Request, body: dict = Body(...), authorization: str | None = Header(default=None)) -> dict:
         credential = None
         if authorization and authorization.lower().startswith("bearer "):
-            credential = cp.authenticate(authorization[7:].strip())
+            credential = cp.authenticate(authorization[7:].strip(), client_ip=_peer(request))
         return cp.register_node(enrollment_token=body.get("enrollment_token"), credential=credential,
                                 info=body.get("info") or {})
 
