@@ -84,8 +84,73 @@ def test_multi_replica_crash_and_pause_failover_without_duplicates(make_cluster,
         assert any(int(r["epoch"]) > 1 for r in epochs)
     finally:
         store.close()
-    wait_until(lambda: "lost partition" in r1.output(), 15, msg="r1 noticed it lost its partitions")
+    if r1.alive:
+        wait_until(lambda: "lost partition" in r1.output(), 15, msg="r1 noticed it lost its partitions")
+    else:
+        # r1 was frozen while holding the SQLite write lock: a survivor fenced it (ADR-0024), which is the
+        # only way the cluster could make progress; PostgreSQL never needs this (server-side timeouts)
+        assert store_url.startswith("sqlite") and r1.proc.returncode == -9, r1.proc.returncode
+        assert "fenced stalled SQLite writer" in cluster.replica("r2").output()
     assert requests.get(cluster.urls[0] + "/v1/audit/verify", timeout=5,
+                        headers={"Authorization": f"Bearer {api.token}"}).json()["ok"]
+
+
+def _live_owners(store_url: str) -> dict[int, str]:
+    s = SqlStore(store_url)
+    try:
+        rows = s.query("SELECT partition_id, owner_id FROM uao_partitions WHERE lease_until > ?", (time.time(),))
+    finally:
+        s.close()
+    return {int(r["partition_id"]): r["owner_id"] for r in rows}
+
+
+def test_replica_frozen_inside_write_tx_does_not_starve_survivors(make_cluster, store_url, store_kind, tmp_path):
+    """Regression for CI run 49102202060 (tests (py3.14), sqlite).
+
+    A replica that is frozen (SIGSTOP / VM freeze) *while it holds the store write
+    lock* must not stop the surviving replicas from taking over. On SQLite the WAL
+    write lock of a stopped process is never released by SQLite itself, so before
+    the fix every other replica starved until the frozen one was resumed. The
+    fault is injected deterministically inside the fenced partition transaction.
+    """
+    trigger = tmp_path / "freeze-r1.now"
+    cluster = make_cluster(1)
+    _setup_tenant(cluster)
+    cluster.start_replica("r1", UAO_ENABLE_FAULT_INJECTION="1", UAO_FAULT="stop_in_tx",
+                          UAO_FAULT_TRIGGER_FILE=str(trigger))
+    wait_until(lambda: set(_live_owners(store_url).values()) == {"r0", "r1"} and len(_live_owners(store_url)) == 8,
+               30, msg="partitions spread over r0 and r1")
+    cluster.start_worker("w1", slots=4)
+    api = cluster.api()
+    wfs = [_submit(api, [_stepper(steps=10, step_seconds=0.05)]) for _ in range(6)]
+    r1 = cluster.replica("r1")
+    trigger.write_text("now")
+    wait_until(lambda: "fault injection: SIGSTOP at stop_in_tx" in r1.output(), 15, msg="r1 frozen inside a write tx")
+    frozen_at = time.monotonic()
+    r0_url = next(u for p, u in cluster.replicas if p.args[-1] == "r0")
+    wait_until(lambda: len(_owned(r0_url)) == 8, 20, msg="r0 takes over all partitions while r1 is frozen")
+    took_over_after = time.monotonic() - frozen_at
+    api = cluster.api()
+    for wf_id in wfs:
+        api.wait_workflow(wf_id, timeout=60)
+    store = SqlStore(store_url)
+    try:
+        rows = store.query("SELECT task_id, COUNT(*) AS n FROM uao_events WHERE type='task.succeeded' GROUP BY task_id")
+        assert len(rows) == len(wfs) and all(int(r["n"]) == 1 for r in rows), rows
+    finally:
+        store.close()
+    r0 = cluster.replica("r0")
+    if store_kind == "sqlite":
+        # the stalled lock holder is fenced (SIGKILL); SQLite rolls back its uncommitted transaction
+        wait_until(lambda: not r1.alive, 10, msg="frozen SQLite writer fenced")
+        assert r1.proc.returncode == -9, r1.proc.returncode
+        assert "fenced stalled SQLite writer" in r0.output() and "replica_id=r1" in r0.output()
+    else:
+        # PostgreSQL terminates the idle-in-transaction session server-side; the replica survives
+        r1.resume()
+        wait_until(lambda: "lost partition" in r1.output(), 20, msg="r1 noticed it lost its partitions")
+    print(f"takeover after freeze: {took_over_after:.2f}s ({store_kind})")
+    assert requests.get(r0_url + "/v1/audit/verify", timeout=5,
                         headers={"Authorization": f"Bearer {api.token}"}).json()["ok"]
 
 
