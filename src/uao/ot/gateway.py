@@ -14,7 +14,11 @@ Design rules (UAO-DOC-04 OT section, mandate A-8):
 * **no real-time control, E-stop, start/stop, reset or bypass** commands exist; ``/ot/v1/command/*`` always returns
   ``403 NOT_SUPPORTED_BY_DESIGN``;
 * the gateway holds **no OT secrets** in its config: client tokens are stored as SHA-256 hashes only;
-* every request (allowed or denied) is appended to a hash-chained JSONL audit log.
+* every request (allowed or denied) is appended to a hash-chained JSONL audit log;
+* **approvals are verified independently** (ADR-0027): an advisory write needs a signed approval grant from
+  the control plane (Ed25519, verified with the configured *public* keys only), bound to this exact tag, value,
+  request id, site and validity window; a grant authorises one request only, also across gateway restarts
+  (applied requests are rebuilt from the audit log).
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from ..security.approval_grant import GrantError, GrantVerifier, check_binding
 from .plant import SAFETY_SUFFIXES, Plant, PlantConsole, PlantRunner
 
 log = logging.getLogger("uao.ot.gateway")
@@ -109,6 +114,19 @@ def load_config(raw: dict) -> dict:
         problems.append("twin_horizon_seconds must be >= 30 (digital-twin dry run is mandatory)")
     if not raw.get("read_allowlist"):
         problems.append("read_allowlist is required (deny by default)")
+    keys = raw.get("approval_public_keys") or {}
+    if mode == "advisory-write" and not keys:
+        problems.append("advisory-write needs approval_public_keys (kid -> Ed25519 public key) to verify approvals")
+    if keys:
+        try:
+            GrantVerifier(dict(keys), max_ttl=float(raw.get("approval_max_ttl_seconds", 3600)),
+                          clock_skew=float(raw.get("approval_clock_skew_seconds", 30)))
+        except (ValueError, TypeError) as exc:
+            problems.append(f"approval_public_keys: {exc}")
+    if float(raw.get("approval_max_ttl_seconds", 3600)) > 86400:
+        problems.append("approval_max_ttl_seconds must be <= 86400")
+    if not 0 <= float(raw.get("approval_clock_skew_seconds", 30)) <= 300:
+        problems.append("approval_clock_skew_seconds must be within [0, 300]")
     if problems:
         raise ConfigError("; ".join(problems))
     cfg = dict(raw)
@@ -177,7 +195,25 @@ class Gateway:
         self._last_write: dict[str, float] = {}
         self._reads: dict[str, list[float]] = {}
         self._writes: dict[str, dict] = {}
+        self._approvals_used: dict[str, str] = {}          # approval_id -> request_id (one request per approval)
         self._lock = threading.Lock()
+        self._verifier = None
+        if self.cfg.get("approval_public_keys"):
+            self._verifier = GrantVerifier(dict(self.cfg["approval_public_keys"]),
+                                           max_ttl=float(self.cfg.get("approval_max_ttl_seconds", 3600)),
+                                           clock_skew=float(self.cfg.get("approval_clock_skew_seconds", 30)))
+        # Durable idempotency: writes applied before a restart are known from the audit log, so a replayed
+        # request (or grant) never reaches the plant twice.
+        for rec in self.audit.records:
+            if rec.get("action") == "POST /ot/v1/write" and rec.get("outcome") == "allowed":
+                d = rec.get("detail") or {}
+                rid = str(d.get("request_id") or "")
+                if rid:
+                    self._writes.setdefault(rid, {"accepted": True, "tag": d.get("tag"), "requested": d.get("value"),
+                                                  "request_id": rid, "approval_ref": d.get("approval_ref"),
+                                                  "at": rec.get("at"), "restored_from_audit": True})
+                    if d.get("approval_ref"):
+                        self._approvals_used.setdefault(str(d["approval_ref"]), rid)
 
     # ------------------------------------------------------------------ auth & policy
     def authenticate(self, header: str | None) -> dict:
@@ -255,11 +291,12 @@ class Gateway:
         max_step = rule.get("max_step")
         if max_step is not None and abs(float(value) - float(current)) > float(max_step):
             raise Denied(422, "STEP_TOO_LARGE", f"change larger than max_step {max_step}")
-        approval = str(body.get("approval_ref") or "")
-        if not approval:
-            raise Denied(403, "APPROVAL_REQUIRED", "advisory writes need an approval reference")
+        approval = self._verify_approval(body, tag, value, request_id)
         now = time.time()
         with self._lock:
+            used = self._approvals_used.get(approval)
+            if used is not None and used != request_id:
+                raise Denied(403, "APPROVAL_REUSED", "this approval already authorised another request")
             last = self._last_write.get(tag, 0.0)
             if now - last < self.cfg["min_write_interval_seconds"]:
                 raise Denied(429, "RATE_LIMITED", "per-tag write interval not elapsed")
@@ -277,7 +314,29 @@ class Gateway:
                   "request_id": request_id, "approval_ref": approval, "at": now}
         with self._lock:
             self._writes[request_id] = result
+            self._approvals_used[approval] = request_id
         return result
+
+    def _verify_approval(self, body: dict, tag: str, value: Any, request_id: str) -> str:
+        """Return the verified approval id or raise :class:`Denied` (ADR-0027)."""
+        grant = body.get("approval_grant")
+        if not grant and not body.get("approval_ref"):
+            raise Denied(403, "APPROVAL_REQUIRED", "advisory writes need a signed approval grant")
+        if self._verifier is None:      # cannot happen for a validated advisory-write config; fail closed anyway
+            raise Denied(403, "APPROVAL_UNVERIFIABLE", "no approval public keys configured")
+        try:
+            claims = self._verifier.verify(grant)
+            expected: dict[str, Any] = {"operation": "write_setpoint", "request_id": request_id,
+                                        "input": {"tag": tag, "value": value}}
+            if self.cfg.get("site"):
+                expected["site"] = self.cfg["site"]
+            check_binding(claims, expected)
+        except GrantError as exc:
+            raise Denied(403, exc.code, exc.message) from exc
+        ref = body.get("approval_ref")
+        if ref and str(ref) != claims["approval_id"]:
+            raise Denied(403, "APPROVAL_MISMATCH", "approval_ref differs from the signed grant")
+        return str(claims["approval_id"])
 
     def write_status(self, client: dict, request_id: str) -> dict:
         self._need(client, "read")
@@ -339,7 +398,10 @@ class _Handler(BaseHTTPRequestHandler):
             elif method == "POST" and path == "/ot/v1/write":
                 body = self._body()
                 detail = {k: body.get(k) for k in ("tag", "value", "request_id", "approval_ref", "reason")}
+                if body.get("approval_grant"):
+                    detail["approval_grant_sha256"] = hashlib.sha256(str(body["approval_grant"]).encode()).hexdigest()
                 result = gw.write(client, body)
+                detail["approval_ref"] = result.get("approval_ref")
             elif method == "GET" and path.startswith("/ot/v1/writes/"):
                 result = gw.write_status(client, unquote(path.rsplit("/", 1)[-1]))
             elif method == "GET" and path == "/ot/v1/audit":

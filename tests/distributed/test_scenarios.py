@@ -23,6 +23,7 @@ from harness import wait_until
 from uao.distributed.builtin_manifests import ot_gateway_manifest
 from uao.ot.gateway import Gateway, serve, sha256_hex
 from uao.ot.plant import Plant, PlantConsole, PlantRunner
+from uao.security.approval_grant import generate_key_file
 from uao.sim.erp import erp_manifest, serve_erp
 
 ERP_TOKEN, ERP_ADMIN = "erp-test-token", "erp-test-admin"
@@ -119,21 +120,27 @@ def ot(tmp_path):
     plant = Plant({"L1": ["M1"]})
     runner = PlantRunner(plant, speedup=1.0)
     runner.start()
+    # ADR-0027: the control plane signs approval grants; the gateway holds only the public key
+    key = generate_key_file(tmp_path / "approval-signing.key")
     gw = Gateway({"gateway_id": "gw-plant1", "site": "plant1", "mode": "advisory-write",
+                  "approval_public_keys": {key["kid"]: key["public_key"]},
                   "clients": [{"name": "uao", "token_sha256": sha256_hex(OT_TOKEN), "scopes": ["read", "write"]},
                               {"name": "auditor", "token_sha256": sha256_hex(OT_AUDIT), "scopes": ["audit"]}],
                   "read_allowlist": ["L1.M1.*"],
                   "write_allowlist": [{"tag": "L1.M1.speed_setpoint", "min": 100, "max": 1200, "max_step": 300}],
                   "min_write_interval_seconds": 1, "audit_path": str(tmp_path / "ot-audit.jsonl")}, plant)
+    gw.test_signing_key_file = key["key_file"]
     server = serve(gw)
     yield f"http://127.0.0.1:{server.server_address[1]}", gw, plant, PlantConsole(plant)
     server.shutdown()
     runner.stop()
 
 
-def _cluster(make_cluster, *ports, pool="default"):
+def _cluster(make_cluster, *ports, pool="default", signing_key_file=None):
     env = {"UAO_EGRESS_ALLOWLIST": ",".join(f"127.0.0.1:{p}" for p in ports), "UAO_ERP_TOKEN": ERP_TOKEN,
            "UAO_OT_GATEWAY_TOKEN": OT_TOKEN}
+    if signing_key_file:
+        env["UAO_APPROVAL_SIGNING_KEY_FILE"] = signing_key_file
     cluster = make_cluster(1, env=env)
     api = cluster.api()
     api.post("/v1/admin/tenants", {"tenant_id": "acme", "name": "Acme"})
@@ -263,7 +270,8 @@ def test_enterprise_budget_exceeded_stops_before_any_erp_call(make_cluster, erp)
 # ------------------------------------------------------------------------------------------- factory
 def test_factory_alarm_to_maintenance_quality_setpoint_delivery(make_cluster, ot):
     gw_url, gw, plant, console = ot
-    cluster, api = _cluster(make_cluster, int(gw_url.rsplit(":", 1)[1]), pool="ot-gateway")
+    cluster, api = _cluster(make_cluster, int(gw_url.rsplit(":", 1)[1]), pool="ot-gateway",
+                            signing_key_file=gw.test_signing_key_file)
     w = World(api)
     t = time.time()
     w.ent("Org", "acme-co")
@@ -368,7 +376,8 @@ def test_factory_alarm_to_maintenance_quality_setpoint_delivery(make_cluster, ot
 
 def test_factory_setpoint_refused_by_plant_interlock(make_cluster, ot):
     gw_url, gw, plant, console = ot
-    cluster, api = _cluster(make_cluster, int(gw_url.rsplit(":", 1)[1]), pool="ot-gateway")
+    cluster, api = _cluster(make_cluster, int(gw_url.rsplit(":", 1)[1]), pool="ot-gateway",
+                            signing_key_file=gw.test_signing_key_file)
     w = World(api)
     for name, roles in (("owner1", ["site_owner"]), ("owner2", ["site_owner"]), ("safety", ["safety_officer"])):
         w.tokens[name] = api.post("/v1/admin/principals", {"tenant_id": "acme", "name": name, "roles": roles})["token"]

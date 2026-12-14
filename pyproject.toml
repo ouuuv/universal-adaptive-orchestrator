@@ -18,6 +18,7 @@ dependencies = [
   "jsonschema>=4.26.0",
   "PyYAML>=6.0.4",
   "requests>=2.34.2",
+  "cryptography>=46.0.0",
 ]
 
 [project.optional-dependencies]

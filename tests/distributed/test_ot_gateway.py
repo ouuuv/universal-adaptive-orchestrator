@@ -12,11 +12,23 @@ from pathlib import Path
 import pytest
 import requests
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from uao.ot.gateway import ConfigError, Gateway, load_config, serve, sha256_hex
 from uao.ot.plant import Plant, PlantConsole
+from uao.security.approval_grant import GrantSigner
 
 READER, WRITER, AUDITOR = "reader-token-test-only", "writer-token-test-only", "auditor-token-test-only"
 ROOT = Path(__file__).resolve().parents[2]
+# Test-only signing key: stands in for the control plane's approval-grant key (ADR-0027).
+SIGNER = GrantSigner(Ed25519PrivateKey.generate())
+
+
+def grant(tag, value, rid, approval="apv_1", *, site="plant-1", operation="write_setpoint", ttl=300.0, now=None,
+          signer=SIGNER):
+    return signer.issue({"approval_id": approval, "tenant_id": "acme", "workflow_id": "wf_t", "task_id": "tsk_t",
+                         "capability_id": "acme.ot.test", "operation": operation, "site": site, "request_id": rid,
+                         "input": {"tag": tag, "value": value, "reason": "test"}}, ttl=ttl, now=now)
 
 
 def base_config(**over):
@@ -31,6 +43,7 @@ def base_config(**over):
                            "L1.*.interlock_ok", "L1.*.interlock_reason"],
         "write_allowlist": [{"tag": "L1.M1.speed_setpoint", "min": 100, "max": 1200, "max_step": 300}],
         "min_write_interval_seconds": 1,
+        "approval_public_keys": {SIGNER.kid: SIGNER.public_key},
     }
     cfg.update(over)
     return cfg
@@ -52,9 +65,11 @@ def call(url, method, path, token=WRITER, body=None):
     return r.status_code, r.json()
 
 
-def write(url, value, rid, approval="apv_1", tag="L1.M1.speed_setpoint", token=WRITER):
-    return call(url, "POST", "/ot/v1/write", token,
-                {"tag": tag, "value": value, "request_id": rid, "approval_ref": approval, "reason": "test"})
+def write(url, value, rid, approval="apv_1", tag="L1.M1.speed_setpoint", token=WRITER, signed=None):
+    body = {"tag": tag, "value": value, "request_id": rid, "approval_ref": approval, "reason": "test"}
+    if approval:
+        body["approval_grant"] = signed if signed is not None else grant(tag, value, rid, approval)
+    return call(url, "POST", "/ot/v1/write", token, body)
 
 
 # ---------------------------------------------------------------------------- configuration
@@ -71,6 +86,11 @@ def write(url, value, rid, approval="apv_1", tag="L1.M1.speed_setpoint", token=W
     ({"read_allowlist": []}, "deny by default"),
     ({"mode": "control"}, "mode must be"),
     ({"twin_horizon_seconds": 5}, "digital-twin"),
+    ({"approval_public_keys": {}}, "approval_public_keys"),                       # ADR-0027
+    ({"approval_public_keys": {"k": "not-base64!"}}, "invalid Ed25519"),
+    ({"approval_public_keys": {"0" * 16: SIGNER.public_key}}, "does not match"),
+    ({"approval_max_ttl_seconds": 7 * 86400}, "approval_max_ttl_seconds"),
+    ({"approval_clock_skew_seconds": 3600}, "approval_clock_skew_seconds"),
 ])
 def test_config_rejects_unsafe_settings(mutation, needle):
     with pytest.raises(ConfigError) as exc:
@@ -140,7 +160,8 @@ def test_write_policy_chain(gw):
     st, res2 = write(url, 800, "r-ok")
     assert st == 200 and res2["replayed"] is True
     # a new request inside the per-tag interval is rate limited
-    assert write(url, 850, "r-fast")[1]["error"]["code"] == "RATE_LIMITED"
+    # (own approval: since ADR-0027 one approval authorises one request only)
+    assert write(url, 850, "r-fast", approval="apv_2")[1]["error"]["code"] == "RATE_LIMITED"
     assert call(url, "GET", "/ot/v1/writes/r-ok")[1]["applied"] is True
     assert call(url, "GET", "/ot/v1/writes/r-never")[1]["applied"] is False
 

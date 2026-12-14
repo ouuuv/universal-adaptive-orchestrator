@@ -74,6 +74,11 @@ class Coordinator:
         self.config = config
         self.replica_id = replica_id
         self.publisher = publisher
+        self._grant_signer = None
+        if config.approval_signing_key_file:
+            from ..security.approval_grant import GrantSigner
+
+            self._grant_signer = GrantSigner.from_file(config.approval_signing_key_file)   # fail fast on a bad key
         self.owned: dict[int, int] = {}
         self.local_deadline: dict[int, float] = {}
         self.started_at = now()
@@ -641,6 +646,9 @@ class Coordinator:
             "traceparent": traceparent(wf["trace_id"], span_id),
             "approval_id": meta.get("approval_id"),
         }
+        grant = self._approval_grant(tx, task, payload, req, t) if kind == "execute" else None
+        if grant:
+            payload["approval_grant"] = grant
         grace = float(meta.get("offline_grace_seconds", 0)) if task["offline_policy"] == "store_and_forward" else 0.0
         tx.execute(
             "INSERT INTO uao_dispatch(dispatch_id, task_id, tenant_id, partition_id, attempt_no, pool, site,"
@@ -785,6 +793,21 @@ class Coordinator:
         sets = ", ".join(f"{k}=?" for k in fields)
         tx.execute(f"UPDATE uao_workflows SET {sets}, updated_at=? WHERE workflow_id=?",
                    (*fields.values(), t, workflow_id))
+
+    def _approval_grant(self, tx: Tx, task: dict, payload: dict, req: dict, t: float) -> str | None:
+        """Signed grant binding the approval to exactly this dispatch (ADR-0027); only for APPROVED approvals
+        of this task, re-checked here rather than trusting the task metadata alone."""
+        approval_id = payload.get("approval_id")
+        if not approval_id or self._grant_signer is None:
+            return None
+        row = tx.query_one("SELECT status, task_id, tenant_id FROM uao_approvals WHERE approval_id=?", (approval_id,))
+        if not row or row["status"] != "APPROVED" or row["task_id"] != task["task_id"] \
+                or row["tenant_id"] != task["tenant_id"]:
+            return None
+        claims = {"approval_id": approval_id, "tenant_id": task["tenant_id"], "workflow_id": task["workflow_id"],
+                  "task_id": task["task_id"], "capability_id": task["capability_id"], "operation": payload["operation"],
+                  "site": req.get("site", "*"), "request_id": payload["idempotency_key"], "input": payload["input"]}
+        return self._grant_signer.issue(claims, ttl=self.config.approval_grant_ttl, now=t)
 
     def _create_approval(self, tx: Tx, wf: dict, task: dict, *, kind: str, action: str, roles: list[str],
                          required: int, context: dict, t: float) -> str:

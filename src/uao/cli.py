@@ -159,6 +159,20 @@ def main(argv: list[str] | None = None) -> int:
         from .ot.gateway import main_gateway
 
         return main_gateway(raw[1:])
+    if raw and raw[0] == "approval-keygen":
+        import argparse
+        import json
+
+        from .security.approval_grant import generate_key_file
+
+        p = argparse.ArgumentParser(prog="uao approval-keygen",
+                                    description="create the Ed25519 approval-grant signing key (ADR-0027)")
+        p.add_argument("--out", required=True, help="private key file to create (mode 0600, never overwritten)")
+        a = p.parse_args(raw[1:])
+        info = generate_key_file(a.out)
+        # the public part goes into the OT gateway config as approval_public_keys: {kid: public_key}
+        print(json.dumps(info))
+        return 0
     if raw and raw[0] == "audit-verify":
         from .distributed.audit import main_audit_verify
 
