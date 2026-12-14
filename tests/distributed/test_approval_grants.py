@@ -112,7 +112,8 @@ def test_signing_key_file_is_private_and_never_overwritten(tmp_path):
     assert signer.kid == info["kid"] and signer.public_key == info["public_key"]
     with pytest.raises(FileExistsError):
         generate_key_file(tmp_path / "k")
-    # Any group access is refused (0o640 is enough to prove it; no world-readable file is created).
+    # Negative test: deliberately make the temporary key group-readable (never world-readable) to prove
+    # GrantSigner refuses it. CodeQL py/overly-permissive-file alert on this line is dismissed as "used in tests".
     os.chmod(tmp_path / "k", 0o640)
     with pytest.raises(ValueError):
         GrantSigner.from_file(tmp_path / "k")
