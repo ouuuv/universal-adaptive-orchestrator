@@ -408,6 +408,35 @@ def test_quotas_backpressure_deadline_and_budget(env):
     assert state["status"] == "FAILED" and task(env, poor, "b")["error"]["code"] == "BUDGET_EXCEEDED"
 
 
+def test_capability_inflight_quota_limits_only_that_capability(env):
+    """P06-108: a per-capability in-flight limit holds back only that capability."""
+    env.coordinator("A")
+    nid, node = env.node()
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_capability": 1})
+    steps = [
+        {"id": "u1", "capability": "uao.builtin.uppercase", "operation": "transform", "input": {"text": "a"}},
+        {"id": "u2", "capability": "uao.builtin.uppercase", "operation": "transform", "input": {"text": "b"}},
+        {"id": "n1", "capability": "uao.builtin.text-normalizer", "operation": "normalize",
+         "input": {"text": "  x  "}},
+    ]
+
+    def inflight(capability: str) -> int:
+        return env.store.scalar(
+            "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks t ON t.task_id=d.task_id"
+            " WHERE d.tenant_id='acme' AND d.state IN ('QUEUED','LEASED') AND t.capability_id=?",
+            (capability,))
+
+    wf_id = submit(env, steps)
+    env.tick(2)
+    assert inflight("uao.builtin.uppercase") == 1          # second uppercase is held back
+    assert inflight("uao.builtin.text-normalizer") == 1    # other capabilities are not blocked
+    assert env.store.scalar(
+        "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks t ON t.task_id=d.task_id"
+        " WHERE t.workflow_id=? AND t.step_id='u2'", (wf_id,)) == 0
+    assert drive(env, nid, node, wf_id)["status"] == "SUCCEEDED"
+    env.cp.set_quotas(env.admin, "acme", {})
+
+
 def test_tenant_isolation_and_role_checks(env):
     env.cp.create_tenant(env.admin, "beta", "Beta")
     wf_id = submit(env, TWO_STEPS)

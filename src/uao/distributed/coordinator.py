@@ -515,10 +515,12 @@ class Coordinator:
         for task in all_tasks:
             by_wf.setdefault(task["workflow_id"], []).append(task)
         inflight_cache: dict[str, int] = {}
+        quota_cache: dict[str, dict] = {}
         for wf in wfs:
-            self._advance_one(tx, wf, by_wf.get(wf["workflow_id"], []), t, inflight_cache)
+            self._advance_one(tx, wf, by_wf.get(wf["workflow_id"], []), t, inflight_cache, quota_cache)
 
-    def _advance_one(self, tx: Tx, wf: dict, tasks: list[dict], t: float, inflight_cache: dict[str, int]) -> None:
+    def _advance_one(self, tx: Tx, wf: dict, tasks: list[dict], t: float, inflight_cache: dict[str, int],
+                     quota_cache: dict[str, dict]) -> None:
         if wf["deadline"] and t > wf["deadline"]:
             self._fail_workflow(tx, wf, t, {"code": "DEADLINE_EXCEEDED", "retryable": False})
             return
@@ -544,10 +546,10 @@ class Coordinator:
                     changed = True
                     continue
                 if all(dep["status"] in ("SUCCEEDED", "COMPENSATED") for dep in deps):
-                    self._start_task(tx, wf, task, tasks, t, inflight_cache)
+                    self._start_task(tx, wf, task, tasks, t, inflight_cache, quota_cache)
                     changed = True
             elif status == "RETRY_SCHEDULED" and task["next_run_at"] <= t:
-                self._start_task(tx, wf, task, tasks, t, inflight_cache, retry=True)
+                self._start_task(tx, wf, task, tasks, t, inflight_cache, quota_cache, retry=True)
                 changed = True
         if changed:
             tasks = tx.query("SELECT * FROM uao_tasks WHERE workflow_id=?", (wf["workflow_id"],))
@@ -555,7 +557,8 @@ class Coordinator:
             self._finalize(tx, wf, tasks, t)
 
     def _start_task(self, tx: Tx, wf: dict, task: dict, tasks: list[dict], t: float,
-                    inflight_cache: dict[str, int], *, retry: bool = False) -> None:
+                    inflight_cache: dict[str, int], quota_cache: dict[str, dict], *,
+                    retry: bool = False) -> None:
         meta = loads(task["assignee_json"], {})
         if task["kind"] == "domain":
             self._run_domain_step(tx, wf, task, tasks, t)
@@ -590,13 +593,25 @@ class Coordinator:
             return
         # quotas / back-pressure: tenant in-flight limit
         tenant_id = task["tenant_id"]
+        if tenant_id not in quota_cache:
+            quota_cache[tenant_id] = loads(
+                tx.scalar("SELECT quotas_json FROM uao_tenants WHERE tenant_id=?", (tenant_id,)), {})
+        quotas = quota_cache[tenant_id]
         if tenant_id not in inflight_cache:
-            quotas = loads(tx.scalar("SELECT quotas_json FROM uao_tenants WHERE tenant_id=?", (tenant_id,)), {})
             limit = quotas.get("max_inflight_tasks")
             inflight_cache[tenant_id] = -1 if limit is None else int(limit) - int(tx.scalar(
                 "SELECT COUNT(*) FROM uao_dispatch WHERE tenant_id=? AND state IN ('QUEUED','LEASED')", (tenant_id,)))
         if inflight_cache[tenant_id] == 0:
             return  # back-pressure: stays PENDING/RETRY_SCHEDULED until capacity frees up
+        # per-capability in-flight limit: a noisy capability cannot occupy the tenant's whole capacity
+        cap_limit = quotas.get("max_inflight_tasks_per_capability")
+        if cap_limit is not None:
+            cap_inflight = int(tx.scalar(
+                "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks x ON x.task_id=d.task_id"
+                " WHERE d.tenant_id=? AND d.state IN ('QUEUED','LEASED') AND x.capability_id=?",
+                (tenant_id, task["capability_id"])))
+            if cap_inflight >= int(cap_limit):
+                return  # back-pressure: other capabilities of the tenant keep progressing
         # circuit breaker
         stats = tx.query_one("SELECT circuit_open_until FROM uao_capability_stats WHERE capability_id=?",
                              (task["capability_id"],))

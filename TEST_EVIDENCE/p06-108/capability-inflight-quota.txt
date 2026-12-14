@@ -1,0 +1,13 @@
+# P06-108 capability in-flight quota — local evidence
+# Env: Python 3.14.8, SQLite, single host. PostgreSQL variant skipped (no DSN configured).
+
+$ python -m pytest tests/distributed/test_core_inproc.py::test_capability_inflight_quota_limits_only_that_capability -v
+tests/distributed/test_core_inproc.py .s                                 [100%]
+1 passed, 1 skipped in 0.09s
+
+# What the test asserts:
+# - with max_inflight_tasks_per_capability=1, only one uao.builtin.uppercase task
+#   is QUEUED/LEASED while a different capability (text-normalizer) still dispatches;
+# - the second uppercase task has no dispatch row (back-pressure, not failure);
+# - the workflow still reaches SUCCEEDED once capacity frees up.
+# Scope: capability dimension only. Node CPU/RAM enforcement is NOT implemented here.
