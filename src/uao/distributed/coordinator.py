@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import random
 import re
+import signal
 import threading
 import time
 from typing import Any
@@ -79,6 +81,9 @@ class Coordinator:
         self._cursor: dict[int, float] = {}
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        # Test-only fault injection (never enabled unless UAO_ENABLE_FAULT_INJECTION=1).
+        self._fault = os.environ.get("UAO_FAULT", "") if os.environ.get("UAO_ENABLE_FAULT_INJECTION") == "1" else ""
+        self._fault_trigger = os.environ.get("UAO_FAULT_TRIGGER_FILE", "")
 
     # ================================================================== loop
     def start(self) -> None:
@@ -226,8 +231,30 @@ class Coordinator:
         epoch = self.owned.get(pid, -1)
         self.store.run_tx(lambda tx: self._process_partition(tx, pid, epoch))
 
+    def _maybe_fault(self, point: str) -> None:
+        """Fault injection: freeze this whole process (SIGSTOP) at point.
+
+        stop_in_tx freezes *inside* a fenced write transaction, i.e. while the
+        process holds the SQLite write lock / the PostgreSQL partition row lock. It
+        fires once, when the trigger file exists (the file is consumed first).
+        """
+        if self._fault != point:
+            return
+        if self._fault_trigger:
+            try:
+                os.remove(self._fault_trigger)
+            except FileNotFoundError:
+                return
+        log.error("fault injection: SIGSTOP at %s (replica %s holds the store write lock)", point, self.replica_id)
+        for h in logging.getLogger().handlers:
+            h.flush()
+        # Thread-directed, so the *calling* thread takes the stop before returning: a process-directed
+        # os.kill(getpid(), SIGSTOP) is delivered via the main thread and this thread could commit first.
+        signal.pthread_kill(threading.get_ident(), signal.SIGSTOP)
+
     def _process_partition(self, tx: Tx, pid: int, epoch: int) -> None:
         self.fence(tx, pid, epoch)
+        self._maybe_fault("stop_in_tx")
         t = now()
         self._apply_commands(tx, pid, t)
         self._apply_reports(tx, pid, t)
