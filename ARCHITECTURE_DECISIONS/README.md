@@ -29,3 +29,4 @@ here. An ADR is never deleted; superseded ADRs are marked `superseded by`.
 | [0022](0022-audit-anchoring.md) | External HMAC anchoring of the audit hash chain | accepted | UAO-P08-104, UAO-P08-008 |
 | [0023](0023-abac-extension.md) | ABAC: classification/clearance, read paths, site-scoped approvals | accepted | UAO-P08-101, UAO-P08-004 |
 | [0024](0024-sqlite-stalled-writer-fencing.md) | Fencing of frozen SQLite writers (SQLite counterpart of PG session timeouts) | accepted | UAO-P06-101, UAO-P11-101 |
+| [0025](0025-abac-workflow-site-scope.md) | ABAC site scope for workflows, tasks, approvals and audit listings | accepted | UAO-P08-101, UAO-P11-005 |

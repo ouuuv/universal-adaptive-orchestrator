@@ -22,3 +22,4 @@
 - Tested on SQLite and PostgreSQL in `tests/distributed/test_abac.py`.
 - Attribute-based rules beyond site/classification (time of day, device posture, purpose) are not implemented.
   Workflow/task/audit listings are tenant-scoped (ADR-0010) but not site-filtered.
+  (Addressed by ADR-0025, 2026-12-14.)

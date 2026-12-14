@@ -179,7 +179,7 @@ def create_app(replica: Replica) -> FastAPI:
         if not p.has("admin", "auditor"):
             raise Forbidden("forbidden")
         rows = replica.store.query("SELECT * FROM uao_audit_chain WHERE seq>? ORDER BY seq LIMIT 500", (after,))
-        return [r for r in rows if p.tenant_id == "*" or r["tenant_id"] == p.tenant_id]
+        return cp.visible_audit_rows(p, [r for r in rows if p.tenant_id == "*" or r["tenant_id"] == p.tenant_id])
 
     @app.get("/v1/dlq")
     def dlq(p: Principal = Depends(principal)) -> list[dict]:
