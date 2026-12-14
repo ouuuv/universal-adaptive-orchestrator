@@ -28,3 +28,4 @@ here. An ADR is never deleted; superseded ADRs are marked `superseded by`.
 | [0021](0021-sandbox-sbom.md) | bubblewrap sandbox for process connectors/importer; CycloneDX SBOM (amends 0013) | accepted | UAO-P08-005, UAO-P08-103, UAO-P08-003 |
 | [0022](0022-audit-anchoring.md) | External HMAC anchoring of the audit hash chain | accepted | UAO-P08-104, UAO-P08-008 |
 | [0023](0023-abac-extension.md) | ABAC: classification/clearance, read paths, site-scoped approvals | accepted | UAO-P08-101, UAO-P08-004 |
+| [0024](0024-sqlite-stalled-writer-fencing.md) | Fencing of frozen SQLite writers (SQLite counterpart of PG session timeouts) | accepted | UAO-P06-101, UAO-P11-101 |

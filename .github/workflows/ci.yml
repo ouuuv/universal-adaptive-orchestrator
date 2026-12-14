@@ -61,7 +61,13 @@ jobs:
         run: python -m compileall -q src tools
       - name: Enable the bubblewrap sandbox (ADR-0021)
         run: |
-          sudo apt-get update -qq
+          # A third-party list on the runner image (e.g. packages.microsoft.com) can fail
+          # `apt-get update` (exit 100) even though the Ubuntu archive is fine: PR #11 hit a 403 there.
+          # Tolerate that, but bubblewrap must still install and work (checked below), so the
+          # sandbox tests can never silently skip.
+          if ! sudo apt-get update -qq; then
+            echo "::warning::apt-get update reported an error (third-party list?); installing bubblewrap from the remaining indexes"
+          fi
           sudo apt-get install -y -qq bubblewrap
           # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor; bubblewrap needs them
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true

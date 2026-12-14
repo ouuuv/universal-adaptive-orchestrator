@@ -21,6 +21,7 @@ from fastapi import Body, Depends, FastAPI, Header, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 
 from ..store import SqlStore
+from ..store.sqlite_fence import fence_from_env
 from .audit import Anchorer, read_anchors, verify_chain, verify_with_anchors
 from .common import DistError, Forbidden, Principal, parse_traceparent
 from .control import ControlPlane, RuntimeConfig
@@ -47,11 +48,14 @@ class Replica:
         self._lock = threading.Lock()
         self.started = False
         self.anchorer = Anchorer.from_env(self.store, self.replica_id)
+        self.fence = None  # SQLite only: terminates a frozen peer that holds the write lock (ADR-0024)
 
     def start(self) -> None:
         with self._lock:
             if self.started:
                 return
+            self.fence = fence_from_env(self.store, partition_ttl=self.config.partition_ttl,
+                                        label={"replica_id": self.replica_id})
             self.control.bootstrap()
             created = self.control.bootstrap_admin()
             if created and self.bootstrap_token_file:
@@ -74,6 +78,9 @@ class Replica:
             self.coordinator.stop()
         if self.anchorer is not None:
             self.anchorer.stop()
+        if self.fence is not None:
+            self.fence.stop()
+            self.fence = None
         self.store.close()
         self.started = False
 
