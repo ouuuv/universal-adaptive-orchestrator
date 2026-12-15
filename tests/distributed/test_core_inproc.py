@@ -483,14 +483,27 @@ def test_quota_values_reject_negative_or_non_integer_values(env):
 
 
 def _race_two_coordinators_on_capability_quota(env, monkeypatch, admits) -> tuple[int, list[bool]]:
+    return _race_two_coordinators(env, monkeypatch, {"max_inflight_tasks_per_capability": 1},
+                                  "_capability_admits", admits,
+                                  lambda args, result: (args[1] == "uao.builtin.uppercase", result))
+
+
+def _race_two_coordinators_on_tenant_quota(env, monkeypatch, remaining) -> tuple[int, list[bool]]:
+    return _race_two_coordinators(env, monkeypatch, {"max_inflight_tasks": 1},
+                                  "_tenant_remaining", remaining,
+                                  lambda args, result: (args[0] == "acme", result > 0))
+
+
+def _race_two_coordinators(env, monkeypatch, quotas: dict, seam: str, impl, classify) -> tuple[int, list[bool]]:
     """Run two real coordinators, each owning one partition, into the same admission.
 
-    ``admits`` is the admission implementation under test. A barrier placed *before*
-    it (and therefore before the PostgreSQL advisory lock) proves both coordinators
-    actually reached capability admission concurrently; the test fails loudly if
-    either never arrives instead of passing vacuously.
+    ``seam`` names the Coordinator admission method and ``impl`` is the implementation
+    under test. A barrier placed *before* it (and therefore before the PostgreSQL
+    advisory lock) proves both coordinators actually reached admission concurrently;
+    the test fails loudly if either never arrives instead of passing vacuously.
+    ``classify(args, result)`` returns ``(is_contended_call, admitted)``.
     """
-    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_capability": 1})
+    env.cp.set_quotas(env.admin, "acme", quotas)
 
     # Pin two workflow IDs to two different partitions. Without this, both workflows
     # can hash to the same partition and only one coordinator would be involved.
@@ -537,16 +550,17 @@ def _race_two_coordinators_on_capability_quota(env, monkeypatch, admits) -> tupl
     decisions: list[bool] = []
     lock = threading.Lock()
 
-    def gated_admits(self, tx, tenant_id, capability_id, limit):
-        if capability_id == "uao.builtin.uppercase":
+    def gated(self, tx, *args):
+        contended, _ = classify(args, 1)
+        if contended:
             arrived.wait()  # BrokenBarrierError -> the other coordinator never attempted admission
-        ok = admits(self, tx, tenant_id, capability_id, limit)
-        if capability_id == "uao.builtin.uppercase":
+        result = impl(self, tx, *args)
+        if contended:
             with lock:
-                decisions.append(ok)
-        return ok
+                decisions.append(classify(args, result)[1])
+        return result
 
-    monkeypatch.setattr(Coordinator, "_capability_admits", gated_admits)
+    monkeypatch.setattr(Coordinator, seam, gated)
     start = threading.Barrier(2)
     errors: list[BaseException] = []
 
@@ -568,7 +582,7 @@ def _race_two_coordinators_on_capability_quota(env, monkeypatch, admits) -> tupl
     inflight = env.store.scalar(
         "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks t ON t.task_id=d.task_id"
         " WHERE d.tenant_id='acme' AND d.state IN ('QUEUED','LEASED')"
-        " AND t.capability_id='uao.builtin.uppercase' AND t.workflow_id IN (?,?)",
+        " AND t.workflow_id IN (?,?)",
         tuple(wf_ids),
     )
     return inflight, decisions
@@ -602,6 +616,97 @@ def test_capability_race_harness_detects_unserialised_admission(env, monkeypatch
     inflight, decisions = _race_two_coordinators_on_capability_quota(env, monkeypatch, unlocked_admits)
     assert decisions == [True, True]
     assert inflight == 2
+
+
+def test_tenant_inflight_quota_is_atomic_across_postgres_coordinators(env, monkeypatch):
+    """P06-108: tenant-wide max_inflight_tasks holds when two coordinators admit concurrently."""
+    if env.store.dialect != "postgresql":
+        pytest.skip("multi-coordinator quota race needs PostgreSQL row locking semantics")
+    inflight, decisions = _race_two_coordinators_on_tenant_quota(env, monkeypatch, Coordinator._tenant_remaining)
+    assert len(decisions) == 2              # both coordinators really attempted admission
+    assert sorted(decisions) == [False, True]
+    assert inflight == 1
+
+
+def test_tenant_race_harness_detects_unserialised_admission(env, monkeypatch):
+    """Control: the pre-fix algorithm (count without the tenant lock) admits twice in the same harness."""
+    if env.store.dialect != "postgresql":
+        pytest.skip("multi-coordinator quota race needs PostgreSQL row locking semantics")
+
+    def unlocked_remaining(self, tx, tenant_id, limit):
+        return limit - int(tx.scalar(
+            "SELECT COUNT(*) FROM uao_dispatch WHERE tenant_id=? AND state IN ('QUEUED','LEASED')", (tenant_id,)))
+
+    inflight, decisions = _race_two_coordinators_on_tenant_quota(env, monkeypatch, unlocked_remaining)
+    assert decisions == [True, True]
+    assert inflight == 2
+
+
+def test_no_tenant_lock_is_taken_without_a_tenant_quota(env, monkeypatch):
+    """P06-108: tenants without max_inflight_tasks are not serialised by the tenant lock."""
+    env.coordinator("A")
+    calls: list[str] = []
+    original = Coordinator._tenant_remaining
+
+    def spy(self, tx, tenant_id, limit):
+        calls.append(tenant_id)
+        return original(self, tx, tenant_id, limit)
+
+    monkeypatch.setattr(Coordinator, "_tenant_remaining", spy)
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_workflow": 5})
+    wf_id = submit(env, [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform"}])
+    env.tick(2)
+    assert _dispatched(env, wf_id) == 1
+    assert calls == []                       # no tenant-wide admission path, so no tenant lock
+    if env.store.dialect == "postgresql":
+        assert env.store.scalar("SELECT COUNT(*) FROM pg_locks WHERE locktype='advisory'") == 0
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks": 5})
+    submit(env, [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform"}])
+    env.tick(2)
+    assert calls and set(calls) == {"acme"}
+    env.cp.set_quotas(env.admin, "acme", {})
+
+
+def test_lowered_tenant_quota_below_inflight_blocks_new_admissions(env):
+    """P06-108: lowering max_inflight_tasks below the current in-flight count is back-pressure, not unlimited."""
+    env.coordinator("A")
+    nid, node = env.node()
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks": 3})
+    one = [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform", "input": {"text": "x"}}]
+    first = [submit(env, one) for _ in range(3)]
+    env.tick(2)
+    assert sum(_dispatched(env, w) for w in first) == 3
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks": 1})   # now 3 in flight > limit 1
+    late = submit(env, one)
+    env.tick(3)
+    assert _dispatched(env, late) == 0
+    for w in first:
+        assert drive(env, nid, node, w)["status"] == "SUCCEEDED"
+    assert drive(env, nid, node, late)["status"] == "SUCCEEDED"   # admitted once capacity really frees up
+    env.cp.set_quotas(env.admin, "acme", {})
+
+
+def test_tenant_workflow_and_capability_quotas_compose(env):
+    """P06-108: all three in-flight limits apply together; the tightest one wins."""
+    env.coordinator("A")
+    nid, node = env.node(slots=8)
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks": 3, "max_inflight_tasks_per_workflow": 2,
+                                          "max_inflight_tasks_per_capability": 2})
+    wide = [{"id": f"u{i}", "capability": "uao.builtin.uppercase", "operation": "transform",
+             "input": {"text": str(i)}} for i in range(3)]
+    mixed = [{"id": f"n{i}", "capability": "uao.builtin.text-normalizer", "operation": "normalize",
+              "input": {"text": f" {i} "}} for i in range(3)]
+    a, b = submit(env, wide), submit(env, mixed)
+    env.tick(3)
+    total = env.store.scalar("SELECT COUNT(*) FROM uao_dispatch WHERE tenant_id='acme'"
+                             " AND state IN ('QUEUED','LEASED')")
+    assert total == 3                                           # tenant limit
+    assert _inflight_for(env, "uao.builtin.uppercase") <= 2     # capability limit
+    assert _inflight_for(env, "uao.builtin.text-normalizer") <= 2
+    assert _dispatched(env, a) <= 2 and _dispatched(env, b) <= 2  # workflow limit
+    assert drive(env, nid, node, a)["status"] == "SUCCEEDED"
+    assert drive(env, nid, node, b)["status"] == "SUCCEEDED"
+    env.cp.set_quotas(env.admin, "acme", {})
 
 
 def _inflight_for(env, capability: str) -> int:

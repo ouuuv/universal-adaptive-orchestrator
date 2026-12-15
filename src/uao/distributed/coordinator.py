@@ -599,8 +599,7 @@ class Coordinator:
         quotas = quota_cache[tenant_id]
         if tenant_id not in inflight_cache:
             limit = quotas.get("max_inflight_tasks")
-            inflight_cache[tenant_id] = -1 if limit is None else int(limit) - int(tx.scalar(
-                "SELECT COUNT(*) FROM uao_dispatch WHERE tenant_id=? AND state IN ('QUEUED','LEASED')", (tenant_id,)))
+            inflight_cache[tenant_id] = -1 if limit is None else self._tenant_remaining(tx, tenant_id, int(limit))
         if inflight_cache[tenant_id] == 0:
             return  # back-pressure: stays PENDING/RETRY_SCHEDULED until capacity frees up
         # per-workflow in-flight limit: one large DAG cannot occupy all tenant capacity.
@@ -637,6 +636,29 @@ class Coordinator:
         if inflight_cache[tenant_id] > 0:
             inflight_cache[tenant_id] -= 1
         self._enqueue(tx, wf, task, t, kind="execute", tasks=tasks)
+
+    def _tenant_remaining(self, tx: Tx, tenant_id: str, limit: int) -> int:
+        """Remaining tenant-wide in-flight capacity (``max_inflight_tasks``, UAO-P06-108).
+
+        Called at most once per tenant per partition transaction; the caller then
+        decrements ``inflight_cache`` locally for the dispatches this transaction adds.
+        That cache is not a cross-coordinator mechanism: coordinators owning different
+        partitions run concurrent transactions, and under PostgreSQL READ COMMITTED
+        both could count the same committed rows and admit past the limit. A
+        transaction-scoped advisory lock per tenant serialises those admissions; the
+        COUNT is a later statement, so it sees every dispatch committed by the previous
+        holder. The single-bigint key form lives in a different lock space from the
+        two-int tenant+capability lock, so the two never alias. The lock is only taken
+        when the tenant has a ``max_inflight_tasks`` limit. Lock order is tenant, then
+        tenant+capability; two partition transactions touching several tenants in
+        different orders can still deadlock, which PostgreSQL detects and
+        ``SqlStore.run_tx`` retries as a transient error.
+        """
+        if self.store.dialect == "postgresql":
+            tx.execute("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", ("uao.tenant_inflight:" + tenant_id,))
+        inflight = int(tx.scalar(
+            "SELECT COUNT(*) FROM uao_dispatch WHERE tenant_id=? AND state IN ('QUEUED','LEASED')", (tenant_id,)))
+        return max(0, limit - inflight)
 
     def _capability_admits(self, tx: Tx, tenant_id: str, capability_id: str | None, limit: int) -> bool:
         """Per-capability in-flight admission (UAO-P06-108).

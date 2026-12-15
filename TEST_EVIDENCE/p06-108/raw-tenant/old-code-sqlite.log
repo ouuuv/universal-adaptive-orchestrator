@@ -1,0 +1,2 @@
+FAILED tests/distributed/test_core_inproc.py::test_lowered_tenant_quota_below_inflight_blocks_new_admissions[sqlite]
+1 failed, 1 passed, 2 skipped, 68 deselected in 0.19s

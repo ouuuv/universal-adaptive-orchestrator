@@ -1,0 +1,3 @@
+SKIPPED [1] tests/distributed/test_site_scope_consistency.py:143: UAO_TEST_STORE=postgresql
+SKIPPED [1] tests/distributed/test_site_scope_consistency.py:163: UAO_TEST_STORE=postgresql
+206 passed, 95 skipped, 1 warning in 203.50s (0:03:23)
