@@ -8,6 +8,7 @@ Multi-process tests with real kills/partitions live in test_cluster_processes.py
 from __future__ import annotations
 
 import threading
+import uuid
 import time
 
 import pytest
@@ -481,17 +482,21 @@ def test_quota_values_reject_negative_or_non_integer_values(env):
             env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_workflow": bad})
 
 
-def test_capability_inflight_quota_is_atomic_across_postgres_coordinators(env, monkeypatch):
-    """P06-108: two coordinators must not both pass a check-then-enqueue race."""
-    if env.store.dialect != "postgresql":
-        pytest.skip("multi-coordinator quota race needs PostgreSQL row locking semantics")
+def _race_two_coordinators_on_capability_quota(env, monkeypatch, admits) -> tuple[int, list[bool]]:
+    """Run two real coordinators, each owning one partition, into the same admission.
+
+    ``admits`` is the admission implementation under test. A barrier placed *before*
+    it (and therefore before the PostgreSQL advisory lock) proves both coordinators
+    actually reached capability admission concurrently; the test fails loudly if
+    either never arrives instead of passing vacuously.
+    """
     env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_capability": 1})
 
     # Pin two workflow IDs to two different partitions. Without this, both workflows
     # can hash to the same partition and only one coordinator would be involved.
     def wf_id_on_partition(pid: int) -> str:
         for i in range(10_000):
-            candidate = f"wf_race_{pid}_{i}"
+            candidate = f"wf_race_{pid}_{uuid.uuid4().hex[:6]}_{i}"
             if partition_for(candidate, env.config.partitions) == pid:
                 return candidate
         raise AssertionError(f"no workflow id maps to partition {pid}")
@@ -528,18 +533,20 @@ def test_capability_inflight_quota_is_atomic_across_postgres_coordinators(env, m
         coord.owned[pid] = 1
         coord.local_deadline[pid] = time.monotonic() + 60
 
-    entered = threading.Barrier(2, timeout=0.5)
-    original_enqueue = Coordinator._enqueue
+    arrived = threading.Barrier(2, timeout=10)
+    decisions: list[bool] = []
+    lock = threading.Lock()
 
-    def gated_enqueue(self, tx, wf, task, t, *, kind, tasks=None):
-        if kind == "execute" and task["capability_id"] == "uao.builtin.uppercase":
-            try:
-                entered.wait()
-            except threading.BrokenBarrierError:
-                pass
-        return original_enqueue(self, tx, wf, task, t, kind=kind, tasks=tasks)
+    def gated_admits(self, tx, tenant_id, capability_id, limit):
+        if capability_id == "uao.builtin.uppercase":
+            arrived.wait()  # BrokenBarrierError -> the other coordinator never attempted admission
+        ok = admits(self, tx, tenant_id, capability_id, limit)
+        if capability_id == "uao.builtin.uppercase":
+            with lock:
+                decisions.append(ok)
+        return ok
 
-    monkeypatch.setattr(Coordinator, "_enqueue", gated_enqueue)
+    monkeypatch.setattr(Coordinator, "_capability_admits", gated_admits)
     start = threading.Barrier(2)
     errors: list[BaseException] = []
 
@@ -554,8 +561,8 @@ def test_capability_inflight_quota_is_atomic_across_postgres_coordinators(env, m
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(timeout=10)
-    assert not errors
+        thread.join(timeout=20)
+    assert not errors, errors
     assert all(not thread.is_alive() for thread in threads)
 
     inflight = env.store.scalar(
@@ -564,7 +571,124 @@ def test_capability_inflight_quota_is_atomic_across_postgres_coordinators(env, m
         " AND t.capability_id='uao.builtin.uppercase' AND t.workflow_id IN (?,?)",
         tuple(wf_ids),
     )
+    return inflight, decisions
+
+
+def test_capability_inflight_quota_is_atomic_across_postgres_coordinators(env, monkeypatch):
+    """P06-108: two coordinators must not both pass a check-then-enqueue race."""
+    if env.store.dialect != "postgresql":
+        pytest.skip("multi-coordinator quota race needs PostgreSQL row locking semantics")
+    inflight, decisions = _race_two_coordinators_on_capability_quota(
+        env, monkeypatch, Coordinator._capability_admits)
+    assert len(decisions) == 2              # both coordinators really attempted admission
+    assert sorted(decisions) == [False, True]
     assert inflight == 1
+
+
+def test_capability_race_harness_detects_unserialised_admission(env, monkeypatch):
+    """Control for the race test: without the advisory lock the same harness admits twice.
+
+    This proves the race test above is sensitive to the defect it guards against.
+    """
+    if env.store.dialect != "postgresql":
+        pytest.skip("multi-coordinator quota race needs PostgreSQL row locking semantics")
+
+    def unlocked_admits(self, tx, tenant_id, capability_id, limit):
+        return int(tx.scalar(
+            "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks x ON x.task_id=d.task_id"
+            " WHERE d.tenant_id=? AND d.state IN ('QUEUED','LEASED') AND x.capability_id=?",
+            (tenant_id, capability_id))) < limit
+
+    inflight, decisions = _race_two_coordinators_on_capability_quota(env, monkeypatch, unlocked_admits)
+    assert decisions == [True, True]
+    assert inflight == 2
+
+
+def _inflight_for(env, capability: str) -> int:
+    return env.store.scalar(
+        "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks t ON t.task_id=d.task_id"
+        " WHERE d.tenant_id='acme' AND d.state IN ('QUEUED','LEASED') AND t.capability_id=?", (capability,))
+
+
+def _dispatched(env, wf_id: str) -> int:
+    return env.store.scalar("SELECT COUNT(*) FROM uao_dispatch WHERE task_id IN"
+                            " (SELECT task_id FROM uao_tasks WHERE workflow_id=?)", (wf_id,))
+
+
+def test_workflow_quota_does_not_block_other_workflows(env):
+    """P06-108: a workflow at its own in-flight limit does not stall another workflow."""
+    env.coordinator("A")
+    nid, node = env.node()
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_workflow": 1})
+    wide = [{"id": f"u{i}", "capability": "uao.builtin.uppercase", "operation": "transform",
+             "input": {"text": str(i)}} for i in range(3)]
+    big = submit(env, wide)
+    env.tick(2)
+    small = submit(env, [{"id": "s", "capability": "uao.builtin.uppercase", "operation": "transform",
+                          "input": {"text": "s"}}])
+    env.tick(2)
+    inflight_big = env.store.scalar(
+        "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks x ON x.task_id=d.task_id"
+        " WHERE x.workflow_id=? AND d.state IN ('QUEUED','LEASED')", (big,))
+    assert inflight_big == 1                 # the big DAG is held at its limit
+    assert _dispatched(env, small) == 1      # ...while the other workflow is admitted
+    assert drive(env, nid, node, small)["status"] == "SUCCEEDED"
+    assert drive(env, nid, node, big)["status"] == "SUCCEEDED"
+    env.cp.set_quotas(env.admin, "acme", {})
+
+
+def test_capability_quota_releases_after_lease_expiry_and_reclaim(env):
+    """P06-108: a lost lease frees the slot; the reclaimed retry is re-admitted under the same limit."""
+    env.coordinator("A")
+    n1, p1 = env.node()
+    n2, p2 = env.node()
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_capability": 1})
+    one = [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform", "input": {"text": "x"}}]
+    wf1, wf2 = submit(env, one), submit(env, one)
+    env.tick(2)
+    assert _inflight_for(env, "uao.builtin.uppercase") == 1
+    [item] = env.cp.claim(p1, n1, 1)
+    # node 1 dies: its lease expires and the coordinator reclaims the dispatch
+    env.store.execute("UPDATE uao_dispatch SET lease_until=0 WHERE dispatch_id=?", (item["dispatch_id"],))
+    env.tick(1)
+    assert env.store.scalar("SELECT state FROM uao_dispatch WHERE dispatch_id=?",
+                            (item["dispatch_id"],)) == "EXPIRED"
+    for _ in range(4):                       # the limit holds across reclaim/retry ticks
+        env.tick(1)
+        assert _inflight_for(env, "uao.builtin.uppercase") <= 1
+    assert _inflight_for(env, "uao.builtin.uppercase") == 1   # capacity was re-used, not leaked
+    for wf_id in (wf1, wf2):
+        assert drive(env, n2, p2, wf_id)["status"] == "SUCCEEDED"
+    assert _inflight_for(env, "uao.builtin.uppercase") == 0
+    env.cp.set_quotas(env.admin, "acme", {})
+
+
+def test_capability_quota_holds_across_retries(env):
+    """P06-108: retries re-enter admission and never exceed the capability limit."""
+    env.coordinator("A")
+    nid, node = env.node()
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_capability": 1})
+    failing = [{"id": "f", "capability": "uao.builtin.failing-tool", "operation": "fail", "max_attempts": 2}]
+    # 2 attempts x 2 workflows = 4 consecutive failures, below the circuit-breaker
+    # threshold (5), so only the quota governs admission here.
+    wfs = [submit(env, failing), submit(env, failing)]
+    peak = 0
+    for _ in range(400):
+        env.tick()
+        peak = max(peak, _inflight_for(env, "uao.builtin.failing-tool"))
+        if all(wf(env, w)["status"] in ("FAILED", "SUCCEEDED") for w in wfs):
+            break
+        run_inline(env, nid, node)
+        peak = max(peak, _inflight_for(env, "uao.builtin.failing-tool"))
+        time.sleep(0.005)
+    assert peak == 1
+    states = [wf(env, w) for w in wfs]
+    assert [s["status"] for s in states] == ["FAILED", "FAILED"]
+    attempts = env.store.scalar(
+        "SELECT COUNT(*) FROM uao_attempts a JOIN uao_tasks t ON t.task_id=a.task_id WHERE t.workflow_id IN (?,?)",
+        tuple(wfs))
+    assert attempts == 4                     # 2 attempts each, all admitted one at a time
+    env.cp.set_quotas(env.admin, "acme", {})
 
 
 def test_capability_quota_releases_after_cancel(env):

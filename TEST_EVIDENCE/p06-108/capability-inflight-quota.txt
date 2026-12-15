@@ -11,3 +11,8 @@ tests/distributed/test_core_inproc.py .s                                 [100%]
 # - the second uppercase task has no dispatch row (back-pressure, not failure);
 # - the workflow still reaches SUCCEEDED once capacity frees up.
 # Scope: capability dimension only. Node CPU/RAM enforcement is NOT implemented here.
+
+# CORRECTION (2026-12-16): this file is the original local note for head 6f60c99 and is
+# kept unchanged above. It covers the capability dimension only and its PostgreSQL
+# variant was skipped locally. Superseding evidence for capability + workflow quotas,
+# including a local PostgreSQL 16 run, is in inflight-quota-capability-workflow.md.
