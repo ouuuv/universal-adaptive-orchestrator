@@ -603,6 +603,17 @@ class Coordinator:
                 "SELECT COUNT(*) FROM uao_dispatch WHERE tenant_id=? AND state IN ('QUEUED','LEASED')", (tenant_id,)))
         if inflight_cache[tenant_id] == 0:
             return  # back-pressure: stays PENDING/RETRY_SCHEDULED until capacity frees up
+        # per-workflow in-flight limit: one large DAG cannot occupy all tenant capacity.
+        # A workflow belongs to one partition, and the fenced transaction guarantees a
+        # single coordinator owner, so this count needs no cross-partition lock.
+        wf_limit = quotas.get("max_inflight_tasks_per_workflow")
+        if wf_limit is not None:
+            wf_inflight = int(tx.scalar(
+                "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks x ON x.task_id=d.task_id"
+                " WHERE x.workflow_id=? AND d.state IN ('QUEUED','LEASED')",
+                (task["workflow_id"],)))
+            if wf_inflight >= int(wf_limit):
+                return  # back-pressure: other workflows keep progressing
         # per-capability in-flight limit: a noisy capability cannot occupy the tenant's whole capacity
         cap_limit = quotas.get("max_inflight_tasks_per_capability")
         if cap_limit is not None:

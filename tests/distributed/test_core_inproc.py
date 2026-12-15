@@ -439,6 +439,48 @@ def test_capability_inflight_quota_limits_only_that_capability(env):
     env.cp.set_quotas(env.admin, "acme", {})
 
 
+def test_workflow_inflight_quota_limits_parallel_tasks(env):
+    """P06-108: a workflow-level cap bounds one DAG's parallel tasks."""
+    env.coordinator("A")
+    nid, node = env.node()
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_workflow": 1})
+    steps = [{"id": f"u{i}", "capability": "uao.builtin.uppercase", "operation": "transform",
+              "input": {"text": str(i)}} for i in range(3)]
+    wf_id = submit(env, steps)
+    env.tick(2)
+    assert env.store.scalar(
+        "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks x ON x.task_id=d.task_id"
+        " WHERE x.workflow_id=? AND d.state IN ('QUEUED','LEASED')",
+        (wf_id,)) == 1
+    assert drive(env, nid, node, wf_id)["status"] == "SUCCEEDED"
+    env.cp.set_quotas(env.admin, "acme", {})
+
+
+def test_zero_workflow_quota_blocks_then_releases(env):
+    """P06-108: zero is a valid hard stop, not the same as a missing quota."""
+    env.coordinator("A")
+    nid, node = env.node()
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_workflow": 0})
+    wf_id = submit(env, [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform"}])
+    env.tick(3)
+    assert env.store.scalar(
+        "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks x ON x.task_id=d.task_id WHERE x.workflow_id=?",
+        (wf_id,)) == 0
+    env.cp.set_quotas(env.admin, "acme", {})
+    env.tick(2)
+    assert env.store.scalar(
+        "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks x ON x.task_id=d.task_id WHERE x.workflow_id=?",
+        (wf_id,)) == 1
+    assert drive(env, nid, node, wf_id)["status"] == "SUCCEEDED"
+
+
+def test_quota_values_reject_negative_or_non_integer_values(env):
+    """P06-108: malformed limits are rejected instead of becoming permissive quotas."""
+    for bad in (-1, True, "3", 1.5):
+        with pytest.raises(DistError):
+            env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_workflow": bad})
+
+
 def test_capability_inflight_quota_is_atomic_across_postgres_coordinators(env, monkeypatch):
     """P06-108: two coordinators must not both pass a check-then-enqueue race."""
     if env.store.dialect != "postgresql":

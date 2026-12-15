@@ -49,6 +49,30 @@ TRUST_ORDER = {"low": 0, "standard": 1, "high": 2}
 STEP_KINDS = {"capability", "human", "approval", "domain"}
 OT_WRITE_APPROVERS = ("site_owner", "safety_officer")
 OFFLINE_POLICIES = {"safe_stop", "store_and_forward"}
+INTEGER_QUOTA_KEYS = frozenset({
+    "max_active_workflows",
+    "max_inflight_tasks",
+    "max_inflight_tasks_per_capability",
+    "max_inflight_tasks_per_workflow",
+})
+
+
+def validate_quotas(quotas: dict) -> dict:
+    """Reject ambiguous quota values at the write boundary.
+
+    Zero is intentionally valid: it is the strongest back-pressure setting.
+    Booleans are rejected even though ``bool`` is an ``int`` subclass; values
+    such as ``true`` or ``"1"`` must not silently become limits.
+    """
+    if not isinstance(quotas, dict):
+        raise DistError("quotas must be an object")
+    for key in INTEGER_QUOTA_KEYS:
+        if key not in quotas:
+            continue
+        value = quotas[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise DistError(f"quota {key} must be a non-negative integer")
+    return quotas
 
 
 @dataclass
@@ -185,24 +209,26 @@ class ControlPlane:
             raise Forbidden("only platform admins can create tenants")
         if not tenant_id or tenant_id == "*" or len(tenant_id) > 64:
             raise DistError("invalid tenant id")
+        quotas = validate_quotas(quotas or {})
 
         def _tx(tx: Tx) -> dict:
             n = tx.execute(
                 "INSERT INTO uao_tenants(tenant_id, name, quotas_json, created_at) VALUES (?,?,?,?)"
                 " ON CONFLICT (tenant_id) DO NOTHING",
-                (tenant_id, name, dumps(quotas or {}), now()),
+                (tenant_id, name, dumps(quotas), now()),
             )
             if not n:
                 raise Conflict(f"tenant {tenant_id} exists")
             audit(tx, actor=actor.principal_id, action="tenant.create", resource_type="tenant",
-                  resource_id=tenant_id, tenant_id=tenant_id, detail={"quotas": quotas or {}})
-            return {"tenant_id": tenant_id, "name": name, "quotas": quotas or {}}
+                  resource_id=tenant_id, tenant_id=tenant_id, detail={"quotas": quotas})
+            return {"tenant_id": tenant_id, "name": name, "quotas": quotas}
 
         return self.store.run_tx(_tx)
 
     def set_quotas(self, actor: Principal, tenant_id: str, quotas: dict) -> dict:
         if not (actor.is_admin and actor.can_access_tenant(tenant_id)):
             raise Forbidden("admin required")
+        quotas = validate_quotas(quotas)
 
         def _tx(tx: Tx) -> dict:
             n = tx.execute("UPDATE uao_tenants SET quotas_json=? WHERE tenant_id=?", (dumps(quotas), tenant_id))
