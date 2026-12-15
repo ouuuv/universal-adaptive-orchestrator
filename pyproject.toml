@@ -12,13 +12,13 @@ license = { text = "Apache-2.0" }
 authors = [{ name = "UAO Project" }]
 keywords = ["orchestration", "capabilities", "workflow", "agents", "mcp", "a2a"]
 dependencies = [
-  "fastapi>=0.166.0",
+  "fastapi>=0.168.0",
   "uvicorn[standard]>=0.56.0",
   "pydantic>=2.14.4",
   "jsonschema>=4.26.0",
   "PyYAML>=6.0.4",
   "requests>=2.34.2",
-  "cryptography>=46.0.0",
+  "cryptography>=51.0.1",
 ]
 
 [project.optional-dependencies]
