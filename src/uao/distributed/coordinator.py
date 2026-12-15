@@ -606,6 +606,14 @@ class Coordinator:
         # per-capability in-flight limit: a noisy capability cannot occupy the tenant's whole capacity
         cap_limit = quotas.get("max_inflight_tasks_per_capability")
         if cap_limit is not None:
+            # Admission is check-then-insert. SQLite's BEGIN IMMEDIATE serialises the
+            # whole write transaction, but PostgreSQL READ COMMITTED does not: two
+            # coordinators can both see capacity and enqueue into different partitions.
+            # Serialise only admissions for the same tenant+capability; unrelated
+            # capabilities remain concurrent.
+            if self.store.dialect == "postgresql":
+                tx.execute("SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))",
+                           (tenant_id, task["capability_id"] or ""))
             cap_inflight = int(tx.scalar(
                 "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks x ON x.task_id=d.task_id"
                 " WHERE d.tenant_id=? AND d.state IN ('QUEUED','LEASED') AND x.capability_id=?",

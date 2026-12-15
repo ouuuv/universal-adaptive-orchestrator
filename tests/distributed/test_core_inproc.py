@@ -15,10 +15,12 @@ import pytest
 from inproc import Env
 from uao.config import Settings
 from uao.connectors import ConnectorRegistry, InvocationContext
+from uao.distributed import control as control_module
 from uao.distributed.audit import verify_chain
 from uao.distributed.backup import backup, restore
 from uao.distributed.builtin_manifests import effect_manifest
-from uao.distributed.common import Conflict, DistError, Fenced, Forbidden, NotFound, Overloaded
+from uao.distributed.common import Conflict, DistError, Fenced, Forbidden, NotFound, Overloaded, partition_for
+from uao.distributed.coordinator import Coordinator
 from uao.distributed.outbox import OutboxPublisher
 from uao.errors import UAOError
 from uao.models import CapabilityManifest
@@ -435,6 +437,135 @@ def test_capability_inflight_quota_limits_only_that_capability(env):
         " WHERE t.workflow_id=? AND t.step_id='u2'", (wf_id,)) == 0
     assert drive(env, nid, node, wf_id)["status"] == "SUCCEEDED"
     env.cp.set_quotas(env.admin, "acme", {})
+
+
+def test_capability_inflight_quota_is_atomic_across_postgres_coordinators(env, monkeypatch):
+    """P06-108: two coordinators must not both pass a check-then-enqueue race."""
+    if env.store.dialect != "postgresql":
+        pytest.skip("multi-coordinator quota race needs PostgreSQL row locking semantics")
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_capability": 1})
+
+    # Pin two workflow IDs to two different partitions. Without this, both workflows
+    # can hash to the same partition and only one coordinator would be involved.
+    def wf_id_on_partition(pid: int) -> str:
+        for i in range(10_000):
+            candidate = f"wf_race_{pid}_{i}"
+            if partition_for(candidate, env.config.partitions) == pid:
+                return candidate
+        raise AssertionError(f"no workflow id maps to partition {pid}")
+
+    parts = sorted({partition_for(f"wf_race_x_{i}", env.config.partitions) for i in range(20)})[:2]
+    assert len(parts) == 2
+    wf_ids = [wf_id_on_partition(pid) for pid in parts]
+    chosen = iter(wf_ids)
+    original_new_id = control_module.new_id
+
+    def pinned_new_id(prefix: str) -> str:
+        return next(chosen) if prefix == "wf" else original_new_id(prefix)
+
+    monkeypatch.setattr(control_module, "new_id", pinned_new_id)
+    try:
+        submitted = [
+            submit(env, [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform",
+                          "input": {"text": "race"}}])
+            for _ in range(2)
+        ]
+    finally:
+        monkeypatch.setattr(control_module, "new_id", original_new_id)
+    assert submitted == wf_ids
+
+    # Give each coordinator one partition without running rebalance. process_partition_once
+    # then exercises the real fenced transaction and admission path directly.
+    coords = [env.coordinator("A"), env.coordinator("B")]
+    lease_until = time.time() + 60
+    for coord, pid in zip(coords, parts):
+        env.store.execute(
+            "UPDATE uao_partitions SET owner_id=?, epoch=1, lease_until=? WHERE partition_id=?",
+            (coord.replica_id, lease_until, pid),
+        )
+        coord.owned[pid] = 1
+        coord.local_deadline[pid] = time.monotonic() + 60
+
+    entered = threading.Barrier(2, timeout=0.5)
+    original_enqueue = Coordinator._enqueue
+
+    def gated_enqueue(self, tx, wf, task, t, *, kind, tasks=None):
+        if kind == "execute" and task["capability_id"] == "uao.builtin.uppercase":
+            try:
+                entered.wait()
+            except threading.BrokenBarrierError:
+                pass
+        return original_enqueue(self, tx, wf, task, t, kind=kind, tasks=tasks)
+
+    monkeypatch.setattr(Coordinator, "_enqueue", gated_enqueue)
+    start = threading.Barrier(2)
+    errors: list[BaseException] = []
+
+    def run(coord, pid: int) -> None:
+        try:
+            start.wait(timeout=5)
+            coord.process_partition_once(pid)
+        except BaseException as exc:  # pragma: no cover - surfaced below
+            errors.append(exc)
+
+    threads = [threading.Thread(target=run, args=(coord, pid)) for coord, pid in zip(coords, parts)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+    assert not errors
+    assert all(not thread.is_alive() for thread in threads)
+
+    inflight = env.store.scalar(
+        "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks t ON t.task_id=d.task_id"
+        " WHERE d.tenant_id='acme' AND d.state IN ('QUEUED','LEASED')"
+        " AND t.capability_id='uao.builtin.uppercase' AND t.workflow_id IN (?,?)",
+        tuple(wf_ids),
+    )
+    assert inflight == 1
+
+
+def test_capability_quota_releases_after_cancel(env):
+    """P06-108: cancellation releases in-flight capacity for the next workflow."""
+    env.coordinator("A")
+    nid, node = env.node()
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_capability": 1})
+    one = [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform", "input": {"text": "x"}}]
+    wf1, wf2 = submit(env, one), submit(env, one)
+    env.tick(2)
+
+    def dispatched(wf_id: str) -> int:
+        return env.store.scalar("SELECT COUNT(*) FROM uao_dispatch WHERE task_id IN"
+                                " (SELECT task_id FROM uao_tasks WHERE workflow_id=?)", (wf_id,))
+
+    active, waiting = (wf1, wf2) if dispatched(wf1) else (wf2, wf1)
+    assert dispatched(active) == 1 and dispatched(waiting) == 0
+    env.cp.command(env.admin, active, "cancel")
+    env.tick(2)
+    assert dispatched(waiting) == 1
+    assert drive(env, nid, node, waiting)["status"] == "SUCCEEDED"
+
+
+def test_capability_quota_releases_after_terminal_failure(env):
+    """P06-108: a failed attempt that reaches terminal state frees the capability slot."""
+    env.coordinator("A")
+    nid, node = env.node()
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_capability": 1})
+    failing = [{"id": "f", "capability": "uao.builtin.failing-tool", "operation": "fail", "max_attempts": 1}]
+    wf1, wf2 = submit(env, failing), submit(env, failing)
+    env.tick(2)
+
+    def dispatched(wf_id: str) -> int:
+        return env.store.scalar("SELECT COUNT(*) FROM uao_dispatch WHERE task_id IN"
+                                " (SELECT task_id FROM uao_tasks WHERE workflow_id=?)", (wf_id,))
+
+    first = wf1 if dispatched(wf1) else wf2
+    second = wf2 if first == wf1 else wf1
+    assert dispatched(first) == 1 and dispatched(second) == 0
+    assert drive(env, nid, node, first)["status"] == "FAILED"
+    env.tick(2)
+    assert dispatched(second) == 1
+    assert drive(env, nid, node, second)["status"] == "FAILED"
 
 
 def test_tenant_isolation_and_role_checks(env):
