@@ -22,7 +22,7 @@ Each regression was introduced on purpose, then reverted.
 | `list_tenants` returns all tenants, and `tenant_usage` drops its tenant check | `test_tenant_list_and_usage_respect_tenant_boundaries` fails |
 
 ## Local runs
-- Base commit: `8ae4066`. The tree is that commit plus the changes of this item; `src/` and `tests/` are identical to the commit that adds this file.
+- Base commit: `f42f941` plus the CodeQL fixes below; `src/` and `tests/` are identical to the commit that adds this file. (The first run at base `8ae4066` gave the same counts.)
 - Environment: Linux 6.1.155, Python 3.12.15 / 3.14.8, PostgreSQL 16.16, Chromium headless shell (Playwright 1.66.0 build 1259).
 - Script: `raw/run.sh`.
 
@@ -44,3 +44,8 @@ Raw JUnit and logs are in `raw/`, with screenshots from the browser run in `raw/
 - The console is English-only.
 - Baseline UI rows UAO-P09-001..007 are still NOT_STARTED. This includes UAO-P09-005, which is a listed dependency of UAO-P09-101.
 - `admin-ui-smoke` is not in branch protection's required checks. Adding it needs separate approval.
+
+## CodeQL fixes (after the first push)
+CodeQL flagged two alerts on PR #27; both are fixed in the commit that refreshes this file:
+- `py/path-injection` (`server.py`, `/admin/{asset}`): the route no longer builds a path from the request. A fixed map `name -> (path, media type)` is looked up, and unknown names return 404.
+- `py/bad-tag-filter` (`test_admin_console.py`): the regex check for inline handlers and scripts is replaced by a stdlib `html.parser` scan. A mutation check (adding `onload=` to `admin.html`) makes the test fail.

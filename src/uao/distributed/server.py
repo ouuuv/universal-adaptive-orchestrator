@@ -412,7 +412,9 @@ def create_app(replica: Replica) -> FastAPI:
         "Cache-Control": "no-store",
         "Cross-Origin-Opener-Policy": "same-origin",
     }
-    admin_assets = {"admin.js": "text/javascript; charset=utf-8", "admin.css": "text/css; charset=utf-8"}
+    # name -> (fixed path, media type); the request value is only a lookup key, never part of a path
+    admin_assets = {"admin.js": (WEB / "admin.js", "text/javascript; charset=utf-8"),
+                    "admin.css": (WEB / "admin.css", "text/css; charset=utf-8")}
 
     @app.get("/admin")
     def admin_ui() -> FileResponse:
@@ -420,9 +422,10 @@ def create_app(replica: Replica) -> FastAPI:
 
     @app.get("/admin/{asset}")
     def admin_asset(asset: str) -> FileResponse:
-        if asset not in admin_assets:   # fixed allow-list: no path is ever built from the request
+        entry = admin_assets.get(asset)
+        if entry is None:
             raise NotFound("not found")
-        return FileResponse(WEB / asset, media_type=admin_assets[asset], headers=admin_headers)
+        return FileResponse(entry[0], media_type=entry[1], headers=admin_headers)
 
     return app
 

@@ -11,4 +11,4 @@ sssssssssssssssssss...................s..sssss.....s.s.s.sssss......s.s. [ 75%]
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-297 passed, 178 skipped, 1 warning in 266.54s (0:04:26)
+297 passed, 178 skipped, 1 warning in 267.40s (0:04:27)

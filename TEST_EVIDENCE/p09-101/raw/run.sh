@@ -1,6 +1,6 @@
 #!/bin/bash
 cd {work}/uao-a
-E={work}/ev6
+E={work}/ev7
 git rev-parse HEAD > $E/base-head.txt; git status --short > $E/tree-status.txt; git diff HEAD | sha256sum > $E/diff.sha256
 for v in 3.12 3.14; do
   UAO_REQUIRE_SANDBOX=1 /opt/uao/v$v/bin/python -m pytest -p no:cacheprovider -rfE --junitxml=$E/full-py$v.xml > $E/full-py$v.log 2>&1; echo "py$v exit $?" >> $E/exits.txt

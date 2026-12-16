@@ -63,8 +63,28 @@ def test_console_is_served_with_strict_headers_and_no_inline_code(api):
         assert client.get(path).status_code == 404, path
 
     html = (WEB / "admin.html").read_text()
-    assert re.findall(r"<script\b[^>]*>", html) == ['<script type="module" src="/admin/admin.js">']
-    assert not re.search(r"\son[a-z]+\s*=", html) and "style=" not in html
+    # parse our own page with the stdlib HTML parser: one external module script, no inline code or handlers
+    from html.parser import HTMLParser
+
+    class _Scan(HTMLParser):
+        scripts: list = []
+        inline: list = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "script":
+                self.scripts.append(attrs)
+            self.inline.extend(k for k in attrs if k.startswith("on") or k == "style")
+
+        def handle_data(self, data):
+            if self.lasttag == "script" and data.strip():
+                self.inline.append("script body")
+
+    scan = _Scan()
+    scan.scripts, scan.inline = [], []
+    scan.feed((WEB / "admin.html").read_text())
+    assert scan.scripts == [{"type": "module", "src": "/admin/admin.js"}]
+    assert scan.inline == []
     js = (WEB / "admin.js").read_text()
     for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function",
                  "localStorage", "setAttribute(\"style\"", "style: "):
