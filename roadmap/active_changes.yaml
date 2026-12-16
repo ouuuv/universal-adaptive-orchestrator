@@ -222,6 +222,17 @@ status_updates:
       - "measured RPO (lost acknowledged workflows + window bounds) and RTO (restore, ready, first new workflow); integrity: checksum + counts, audit verify, all restored workflows SUCCEEDED, effect receipts match the external system, corrupt and non-empty targets refused"
       - "OPERATIONS_RUNBOOKS/backup-restore.md; TEST_EVIDENCE/p10-103/dr-drill.md"
       - "not covered: PITR / WAL archiving, multi-GB stores, restore on a separate host; effects applied after the snapshot are re-sent with the same idempotency key (receiver must deduplicate)"
+  - work_id: UAO-P10-102
+    change_id: ST-P1-P10-102
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-16"
+    evidence:
+      - "tools/perf_bench.py (reuses tests/distributed/harness.py): real processes, graduated closed-loop load 1/4/8/16/32 clients, 10 s warm-up discarded + 20 s window, 3 repeats on fresh databases, SQLite + PostgreSQL"
+      - "measured p50/p95/p99 (submit, poll, workflow end to end, orchestration = end to end minus worker side, per-stage waits), workflows/tasks/requests per second, CPU-seconds and % per role, RSS/PSS mean and max, recovery after SIGKILL of the replica and of a worker (health, ready, service, in-flight)"
+      - "TEST_EVIDENCE/p10-102/benchmark.md (environment: 2 vCPU VM, 7958 MB, Ubuntu 26.04.1, Python 3.14.8, SQLite 3.53.1, PostgreSQL 18.7, commit bb2438e + tool sha256); raw/result.json; raw/report.md; raw-prev-679ac8f (earlier full run); SHA256SUMS"
+      - "tests/test_perf_bench.py; tests/distributed/test_perf_bench_smoke.py (SQLite + PostgreSQL 16 in CI)"
+      - "single host only, no multi-host claim, no performance target asserted; not measured: multi-host, separate load host, multi-replica, open-loop load, supervisor restart and failure-detection time; finding: a restarted worker does not release the leases of its killed predecessor, in-flight tasks can wait up to UAO_LEASE_TTL (observed 10.5 s in 1 of 12 worker recoveries over two full runs)"
   - work_id: UAO-P11-101
     change_id: ST-P1-P11-101
     status: DONE

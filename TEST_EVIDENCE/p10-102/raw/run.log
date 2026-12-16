@@ -1,0 +1,50 @@
+[sqlite] repeat 1/3
+  c=1: 1.25 wf/s, submit p95 13.0 ms, e2e p95 789 ms, errors 0
+  c=4: 5.00 wf/s, submit p95 20.2 ms, e2e p95 789 ms, errors 0
+  c=8: 10.00 wf/s, submit p95 39.5 ms, e2e p95 787 ms, errors 0
+  c=16: 13.40 wf/s, submit p95 64.6 ms, e2e p95 1385 ms, errors 0
+  c=32: 10.55 wf/s, submit p95 147.5 ms, e2e p95 3363 ms, errors 0
+  recovery replica: {"kill_to_process_reaped_s": 0.0076, "kill_to_restart_issued_s": 0.0084, "kill_to_health_s": 0.547, "kill_to_ready_all_partitions_s": 5.1251, "kill_to_new_workflow_succeeded_s": 5.5241, "kill_to_inflight_terminal_s": 5.5307}
+  recovery worker: {"kill_to_restart_issued_s": 0.0079, "kill_to_node_reregistered_s": 0.4356, "kill_to_restarted_node_completed_task_s": 1.5356, "kill_to_new_workflow_succeeded_s": 0.7435, "kill_to_inflight_terminal_s": 1.6251}
+[sqlite] repeat 2/3
+  c=1: 1.25 wf/s, submit p95 14.2 ms, e2e p95 789 ms, errors 0
+  c=4: 5.00 wf/s, submit p95 21.6 ms, e2e p95 788 ms, errors 0
+  c=8: 10.00 wf/s, submit p95 34.8 ms, e2e p95 785 ms, errors 0
+  c=16: 13.15 wf/s, submit p95 65.8 ms, e2e p95 1431 ms, errors 0
+  c=32: 10.65 wf/s, submit p95 133.5 ms, e2e p95 3393 ms, errors 0
+  recovery replica: {"kill_to_process_reaped_s": 0.0078, "kill_to_restart_issued_s": 0.0085, "kill_to_health_s": 0.5548, "kill_to_ready_all_partitions_s": 4.9504, "kill_to_new_workflow_succeeded_s": 5.3498, "kill_to_inflight_terminal_s": 5.356}
+  recovery worker: {"kill_to_restart_issued_s": 0.0039, "kill_to_node_reregistered_s": 0.356, "kill_to_restarted_node_completed_task_s": 0.7309, "kill_to_new_workflow_succeeded_s": 0.7396, "kill_to_inflight_terminal_s": 0.7594}
+[sqlite] repeat 3/3
+  c=1: 1.25 wf/s, submit p95 12.6 ms, e2e p95 788 ms, errors 0
+  c=4: 5.00 wf/s, submit p95 15.9 ms, e2e p95 788 ms, errors 0
+  c=8: 10.00 wf/s, submit p95 40.3 ms, e2e p95 786 ms, errors 0
+  c=16: 13.25 wf/s, submit p95 68.9 ms, e2e p95 1392 ms, errors 0
+  c=32: 10.75 wf/s, submit p95 144.4 ms, e2e p95 3467 ms, errors 0
+  recovery replica: {"kill_to_process_reaped_s": 0.0077, "kill_to_restart_issued_s": 0.0085, "kill_to_health_s": 0.5504, "kill_to_ready_all_partitions_s": 5.1405, "kill_to_new_workflow_succeeded_s": 5.5394, "kill_to_inflight_terminal_s": 5.545}
+  recovery worker: {"kill_to_restart_issued_s": 0.0036, "kill_to_node_reregistered_s": 0.3507, "kill_to_restarted_node_completed_task_s": 0.7275, "kill_to_new_workflow_succeeded_s": 0.7368, "kill_to_inflight_terminal_s": 0.7542}
+[postgresql] repeat 1/3
+  c=1: 1.25 wf/s, submit p95 13.7 ms, e2e p95 780 ms, errors 0
+  c=4: 5.00 wf/s, submit p95 27.0 ms, e2e p95 808 ms, errors 0
+  c=8: 10.05 wf/s, submit p95 59.6 ms, e2e p95 804 ms, errors 0
+  c=16: 10.75 wf/s, submit p95 97.0 ms, e2e p95 1691 ms, errors 0
+  c=32: 7.00 wf/s, submit p95 166.4 ms, e2e p95 5087 ms, errors 0
+  recovery replica: {"kill_to_process_reaped_s": 0.0695, "kill_to_restart_issued_s": 0.0702, "kill_to_health_s": 0.6491, "kill_to_ready_all_partitions_s": 5.0334, "kill_to_new_workflow_succeeded_s": 5.305, "kill_to_inflight_terminal_s": 5.3117}
+  recovery worker: {"kill_to_restart_issued_s": 0.0036, "kill_to_node_reregistered_s": 0.3668, "kill_to_restarted_node_completed_task_s": 0.6952, "kill_to_new_workflow_succeeded_s": 0.7166, "kill_to_inflight_terminal_s": 0.7657}
+[postgresql] repeat 2/3
+  c=1: 1.25 wf/s, submit p95 12.7 ms, e2e p95 796 ms, errors 0
+  c=4: 5.05 wf/s, submit p95 30.4 ms, e2e p95 802 ms, errors 0
+  c=8: 10.05 wf/s, submit p95 55.1 ms, e2e p95 890 ms, errors 0
+  c=16: 10.60 wf/s, submit p95 108.7 ms, e2e p95 1740 ms, errors 0
+  c=32: 7.75 wf/s, submit p95 179.6 ms, e2e p95 4496 ms, errors 0
+  recovery replica: {"kill_to_process_reaped_s": 0.0683, "kill_to_restart_issued_s": 0.069, "kill_to_health_s": 0.6936, "kill_to_ready_all_partitions_s": 5.0857, "kill_to_new_workflow_succeeded_s": 5.3237, "kill_to_inflight_terminal_s": 5.3302}
+  recovery worker: {"kill_to_restart_issued_s": 0.004, "kill_to_node_reregistered_s": 0.4076, "kill_to_restarted_node_completed_task_s": 0.7429, "kill_to_new_workflow_succeeded_s": 0.7692, "kill_to_inflight_terminal_s": 0.8016}
+[postgresql] repeat 3/3
+  c=1: 1.25 wf/s, submit p95 21.4 ms, e2e p95 788 ms, errors 0
+  c=4: 5.05 wf/s, submit p95 31.7 ms, e2e p95 782 ms, errors 0
+  c=8: 10.15 wf/s, submit p95 58.1 ms, e2e p95 834 ms, errors 0
+  c=16: 10.50 wf/s, submit p95 107.4 ms, e2e p95 1820 ms, errors 0
+  c=32: 6.45 wf/s, submit p95 175.3 ms, e2e p95 4807 ms, errors 0
+  recovery replica: {"kill_to_process_reaped_s": 0.0624, "kill_to_restart_issued_s": 0.0632, "kill_to_health_s": 0.671, "kill_to_ready_all_partitions_s": 5.0608, "kill_to_new_workflow_succeeded_s": 5.2901, "kill_to_inflight_terminal_s": 5.2962}
+  recovery worker: {"kill_to_restart_issued_s": 0.0038, "kill_to_node_reregistered_s": 0.4205, "kill_to_restarted_node_completed_task_s": 0.5533, "kill_to_new_workflow_succeeded_s": 0.8327, "kill_to_inflight_terminal_s": 0.8748}
+wrote TEST_EVIDENCE/p10-102/raw/result.json and TEST_EVIDENCE/p10-102/raw/report.md
+EXIT 0

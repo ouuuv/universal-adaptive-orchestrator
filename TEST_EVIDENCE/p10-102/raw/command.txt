@@ -1,0 +1,8 @@
+# exact command of the recorded run (host and versions: result.json -> environment)
+. /tmp/v/bin/activate        # Python 3.14.8 venv with the project's dependencies + psycopg 3.3.10
+export UAO_TEST_PG_URL="postgresql://uao@127.0.0.1:55432/postgres"   # local PostgreSQL 18.7, trust auth
+export UAO_BENCH_PG_PIDFILE=/tmp/pgdata/postmaster.pid                # lets the tool sample postgres CPU/RAM
+python tools/perf_bench.py --stores sqlite,postgresql --out TEST_EVIDENCE/p10-102/raw
+# defaults used: --levels 1,4,8,16,32 --warmup 10 --duration 20 --repeats 3 --recovery-repeats 3
+#                --workers 2 --slots 4 --steps 3 --poll 0.05 --sample-interval 0.25
+# exit code 0 (result.json "incomplete": [])
