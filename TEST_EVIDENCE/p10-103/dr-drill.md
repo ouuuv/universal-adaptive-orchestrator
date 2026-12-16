@@ -65,7 +65,7 @@ Reading the numbers:
 - **RPO.** In every run, the only data lost is what was acknowledged after the snapshot. The window is at most the backup interval plus the backup duration; here, 3 s after the last backup plus 0.36–0.85 s. Nothing acknowledged before a backup started was lost.
 - **RTO.**
   - Restore: 0.36–0.41 s on SQLite and 0.87–0.95 s on PostgreSQL, for about 4,000 rows.
-  - Ready with all partitions: about 1.0 s on SQLite. On PostgreSQL it was 1.6–1.9 s in the repeat runs and 5.7 s once, in the long PG16 suite run (an outlier; the cause was not investigated).
+  - Ready with all partitions: about 1.0 s on SQLite. On PostgreSQL it was 1.6–1.9 s in the repeat runs and 5.7 s in the long PG16 suite run (reproduced in the re-run below; cause not investigated).
   - First new workflow succeeded: 7.3–13.1 s. This includes draining the 72–83 workflows that were open at the snapshot, with one 4-slot worker.
 - **Effects.** 36–43 effects per run had been applied after the snapshot and were re-sent after the restore with the same `Idempotency-Key`. The external sink answered with the original receipt, so nothing was applied twice there. A receiver that does not deduplicate by key would apply these twice. This is documented as a risk in the runbook. No effect at the external system was left without a UAO record (`0` in every run). This is **measured but not asserted**, and it is not a guarantee. It is 0 here because, with this load, the lost workflows had not started executing before the disaster. With faster workers it can be above zero. The runbook now gives a reconciliation procedure (review note on #28).
 
@@ -80,3 +80,30 @@ Disabling the PostgreSQL sequence reset in `restore()` (the `setval` block) make
 - External audit anchors after a restore: the restored chain is shorter than the last anchor, which is expected and must be recorded in the incident.
 
 Raw JUnit, logs and reports are in `raw/`. Local paths are replaced with `{work}`, and hashes are in `raw/SHA256SUMS`.
+
+## Re-run after merging the review fixes (head `8d66c55`)
+- **Tree:** `befd90f` → `8d66c55`. This merges main with #25, the #26 certificate-binding fix and the #27 `tenant_usage` fix, plus the runbook note above.
+- **Environment and script:** same as above. Raw files are in `raw/rerun-8d66c55/`, with their own `SHA256SUMS`.
+- **The tree was clean during the run:** `tree-status.txt` is empty.
+
+| Run | Tests | Passed | Failed | Skipped |
+|---|---|---|---|---|
+| full py3.12 | 569 | 383 | 0 | 186 |
+| full py3.14 | 569 | 383 | 0 | 186 |
+| PG16 `tests/distributed` | 478 | 299 | 0 | 179 |
+| drill repeat 1 / 2 / 3 (both stores) | 2 each | 2 each | 0 | 0 |
+
+**Measured ranges across these 9 drills:**
+
+| Metric | SQLite | PostgreSQL |
+|---|---|---|
+| Lost acknowledged workflows | 50–52 | 50–52 |
+| RPO window upper bound | 3.40–3.56 s | 3.75–3.90 s |
+| Restore | 0.35–0.42 s | 0.88–1.01 s |
+| Ready | 1.01–1.08 s | 1.74–1.94 s; 5.54 s inside the full PG16 suite |
+| First new workflow | 7.7–8.4 s | 8.3–11.9 s |
+| Effects re-sent with the same key | 34–40 | 35–40 |
+| Effects without a record | 0 | 0 |
+| `audit verify` | ok every run | ok every run |
+
+**PostgreSQL readiness inside the full suite:** it was about 5.5 s in both full-suite runs (5.66 s and 5.54 s), against 1.6–1.9 s in every isolated run. This is now a reproduced pattern, not a single outlier. Its cause has not been investigated. A likely candidate is load left on the shared PostgreSQL server by the preceding tests.
