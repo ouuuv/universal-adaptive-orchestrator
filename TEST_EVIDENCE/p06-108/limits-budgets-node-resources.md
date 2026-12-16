@@ -75,4 +75,4 @@ These are also listed in ADR-0029:
 
 ## Raw files
 - Location: `raw-limits/`. Hashes are in `raw-limits/SHA256SUMS`.
-- Local paths in the logs are replaced with `<work>`.
+- Local paths in the logs and JUnit files are replaced with `{work}`.
