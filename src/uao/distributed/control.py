@@ -98,6 +98,25 @@ def _committed_cost(budget: Any) -> float:
     return float(MAX_COST)
 
 
+def _charged_cost(usage_json: Any) -> float | None:
+    """``usage.cost`` of a stored workflow, or None when the stored value is malformed.
+
+    Missing usage or cost is 0. A value that is not a finite, non-negative number (including booleans,
+    strings, corrupt JSON and non-object usage) is malformed.
+    """
+    if usage_json in (None, ""):
+        return 0.0
+    usage = loads(usage_json, None)
+    if not isinstance(usage, dict):
+        return None
+    value = usage.get("cost", 0)
+    if value is None:
+        return 0.0
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+        return None
+    return float(value)
+
+
 def _valid_number_quota(value: Any) -> bool:
     return (not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
             and 0 <= value <= MAX_COST)
@@ -326,6 +345,68 @@ class ControlPlane:
             return {"tenant_id": tenant_id, "quotas": quotas}
 
         return self.store.run_tx(_tx)
+
+    _TENANT_READERS = ("admin", "operator", "viewer", "auditor")
+
+    def list_tenants(self, actor: Principal) -> list[dict]:
+        """Tenants visible to ``actor`` with their quotas (admin console, UAO-P09-101).
+
+        Platform principals see every tenant, tenant principals only their own.
+        """
+        if not actor.has(*self._TENANT_READERS):
+            raise Forbidden("forbidden")
+        if actor.tenant_id == "*":
+            rows = self.store.query("SELECT tenant_id, name, quotas_json, created_at FROM uao_tenants"
+                                    " ORDER BY tenant_id")
+        else:
+            rows = self.store.query("SELECT tenant_id, name, quotas_json, created_at FROM uao_tenants"
+                                    " WHERE tenant_id=?", (actor.tenant_id,))
+        return [{"tenant_id": r["tenant_id"], "name": r["name"], "quotas": loads(r["quotas_json"], {}),
+                 "created_at": r["created_at"]} for r in rows]
+
+    def tenant_usage(self, actor: Principal, tenant_id: str) -> dict:
+        """Cost and admission view of one tenant against its quotas (UAO-P06-108 / UAO-P09-101).
+
+        ``committed_cost`` is what active workflows hold against ``max_active_cost``
+        (their ``budget.max_cost``, the same rule as admission); ``consumed_cost``
+        is the cost actually charged to workflows (``usage.cost``).
+        """
+        # same visibility as list_workflows: platform principals read every tenant, others their own
+        if not (actor.has(*self._TENANT_READERS) and actor.tenant_id in ("*", tenant_id)):
+            raise Forbidden("forbidden")
+        row = self.store.query_one("SELECT tenant_id, quotas_json FROM uao_tenants WHERE tenant_id=?", (tenant_id,))
+        if not row:
+            raise NotFound("tenant not found")
+        # site scope (ADR-0025/0026, UAO-P08-004): a site-restricted reader aggregates only the workflows it may
+        # read one by one; other sites, site-less and legacy (no uao_workflow_sites rows) workflows fail closed
+        labels = self._site_labels(self.store, actor)
+        sql, params = "SELECT status, budget_json, usage_json FROM uao_workflows WHERE tenant_id=?", [tenant_id]
+        if labels is not None:
+            if labels:
+                clause, extra = site_scope.workflow_clause(labels, "uao_workflows.workflow_id")
+                sql += " AND " + clause
+                params.extend(extra)
+            else:
+                sql += " AND 1=0"
+        by_status: dict[str, int] = {}
+        committed = consumed = active_consumed = 0.0
+        active = malformed = 0
+        for wf in self.store.query(sql, params):
+            by_status[wf["status"]] = by_status.get(wf["status"], 0) + 1
+            cost = _charged_cost(wf["usage_json"])
+            if cost is None:   # malformed stored value: reported, never a 500 and never summed as a number
+                malformed += 1
+                cost = 0.0
+            consumed += cost
+            if wf["status"] in ("RUNNING", "COMPENSATING"):
+                active += 1
+                active_consumed += cost
+                committed += _committed_cost(loads(wf["budget_json"], {}))
+        return {"tenant_id": tenant_id, "quotas": loads(row["quotas_json"], {}),
+                "scope": {"site_restricted": labels is not None},
+                "workflows": {"active": active, "by_status": by_status},
+                "cost": {"committed_active": committed, "consumed_active": active_consumed,
+                         "consumed_total": consumed, "malformed_usage_records": malformed}}
 
     def _insert_principal(self, tx: Tx, *, tenant_id: str, kind: str, name: str, roles: list[str],
                           attrs: dict | None = None, principal_id: str | None = None) -> tuple[str, str]:

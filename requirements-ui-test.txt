@@ -1,0 +1,4 @@
+# Browser smoke test of the admin console only (tests/distributed/test_admin_console_browser.py, CI job
+# admin-ui-smoke). Not a runtime dependency; the control plane never imports it.
+playwright==1.66.0
+greenlet==3.5.6

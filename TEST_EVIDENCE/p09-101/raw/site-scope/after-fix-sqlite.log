@@ -1,0 +1,6 @@
+.s                                                                       [100%]
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/distributed/test_abac.py::test_tenant_usage_aggregates_are_site_scoped[sqlite]
+SKIPPED [1] tests/distributed/test_abac.py:262: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+1 passed, 1 skipped in 0.15s
