@@ -12,7 +12,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 ROLES = {"admin", "operator", "submitter", "approver", "viewer", "node", "auditor", "steward", "worker",
-         "site_owner", "safety_officer"}
+         "site_owner", "safety_officer", "monitor"}
+# "monitor": read-only observability (/v1/metrics, /v1/cluster) and nothing else; installation-wide only on a
+# platform principal (tenant "*") without site restriction (UAO-P08-004, ADR-0032)
 
 # Terminal and active task states of the distributed runtime.
 TERMINAL_TASK = {"SUCCEEDED", "FAILED", "CANCELED", "SKIPPED", "COMPENSATED"}

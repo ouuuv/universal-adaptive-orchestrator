@@ -18,8 +18,15 @@ TLS: إما `--ssl-certfile/--ssl-keyfile` أو بروكسي عكسي؛ لم ي�
 ```bash
 curl -s http://cp-a:8080/v1/ready            # owned_partitions لهذه النسخة
 uao dist --server http://cp-a:8080 --token-file admin.tok cluster   # كل الأقسام: owner/epoch/lease
-curl -s -H "Authorization: Bearer $(cat admin.tok)" http://cp-a:8080/v1/metrics
+curl -s -H "Authorization: Bearer $(cat mon.tok)" http://cp-a:8080/v1/metrics   # هوية مراقبة (ADR-0032)
 ```
+هوية المراقبة (ADR-0032): لا يُعطى جامع القياسات (Prometheus) token المدير. تُنشأ هوية خدمة على `*` بدور `monitor` فقط:
+```bash
+uao dist --server http://cp-a:8080 --token-file admin.tok principal --tenant '*' --name prometheus --role monitor --out mon.tok
+```
+- `monitor` وحده لا يصل إلا إلى `/v1/metrics` و`/v1/cluster` و`/v1/whoami`؛ كل مسار آخر يعيد 403.
+- هوية مستأجر (حتى admin المستأجر) تحصل على قياسات مستأجرها ومواقعها فقط (`uao_metrics_scope{scope="tenant"}`)، و`/v1/cluster` يعيد لها 403.
+- النطاق الشامل (`scope="platform"`) فقط لهوية `*` بلا تقييد مواقع.
 توقع: كل قسم له مالك واحد؛ التوزيع ≈ `ceil(P / عدد النسخ الحية)`.
 
 ## الواجهة الإدارية (ADR-0031)

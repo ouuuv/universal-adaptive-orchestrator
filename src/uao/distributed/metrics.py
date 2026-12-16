@@ -12,9 +12,47 @@ def _line(name: str, value: float, labels: dict[str, str] | None = None) -> str:
     return f"{name} {value}"
 
 
-def render_metrics(replica: Any) -> str:
+def _tenant_metrics(store: Any, tenant_id: str, labels: set[str] | None) -> list[str]:
+    """Counts of one tenant, limited to the workflows a site-restricted reader may read (ADR-0032).
+
+    Site-less and legacy workflows fail closed, as in listings. Infrastructure series (nodes, outbox,
+    dead letters, partitions, coordinator counters) are installation-wide and therefore omitted.
+    """
+    from ..security import site_scope
+
+    out = ["# TYPE uao_metrics_scope gauge", _line("uao_metrics_scope", 1, {"scope": "tenant", "tenant": tenant_id})]
+    series = (
+        ("uao_dispatch_items", ("state", "pool"),
+         "SELECT d.state AS state, d.pool AS pool, COUNT(*) AS n FROM uao_dispatch d"
+         " JOIN uao_tasks t ON t.task_id=d.task_id WHERE d.tenant_id=?{scope} GROUP BY d.state, d.pool",
+         "t.workflow_id"),
+        ("uao_workflows", ("status",),
+         "SELECT w.status AS status, COUNT(*) AS n FROM uao_workflows w WHERE w.tenant_id=?{scope} GROUP BY w.status",
+         "w.workflow_id"),
+        ("uao_tasks", ("status",),
+         "SELECT t.status AS status, COUNT(*) AS n FROM uao_tasks t WHERE t.tenant_id=?{scope} GROUP BY t.status",
+         "t.workflow_id"),
+    )
+    for name, keys, sql, wf_col in series:
+        out.append(f"# TYPE {name} gauge")
+        if labels is not None and not labels:
+            continue                                   # restricted to no site: nothing is visible
+        params: list[Any] = [tenant_id]
+        clause = ""
+        if labels:
+            extra_sql, extra = site_scope.workflow_clause(labels, wf_col)
+            clause, params = " AND " + extra_sql, params + extra
+        for r in store.query(sql.format(scope=clause), params):
+            out.append(_line(name, int(r["n"]), {"tenant": tenant_id, **{k: r[k] for k in keys}}))
+    return out
+
+
+def render_metrics(replica: Any, scope: tuple[str, set[str] | None] | None = None) -> str:
+    """Prometheus text. ``scope=None`` is the installation-wide view; callers must authorise it first."""
     store = replica.store
-    out: list[str] = []
+    if scope is not None:
+        return "\n".join(_tenant_metrics(store, *scope)) + "\n"
+    out: list[str] = ["# TYPE uao_metrics_scope gauge", _line("uao_metrics_scope", 1, {"scope": "platform"})]
     out.append("# TYPE uao_dispatch_items gauge")
     for r in store.query("SELECT state, pool, COUNT(*) AS n FROM uao_dispatch GROUP BY state, pool"):
         out.append(_line("uao_dispatch_items", int(r["n"]), {"state": r["state"], "pool": r["pool"]}))

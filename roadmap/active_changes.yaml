@@ -331,7 +331,8 @@ status_updates:
       - "not covered: CRL/OCSP, automatic certificate rotation"
       - "open (CR-0004): hard dependencies UAO-P08-001 (credential expiry/renewal for user and service principals; legacy /api/* UAO_AUTH_REQUIRED switch, ADR-0010) and UAO-P08-004 are not closed; P08-101 stays IN_PROGRESS until they are"
       - "P08-004 progress (PR #27): tenant_usage aggregate is site-scoped, tests/distributed/test_abac.py::test_tenant_usage_aggregates_are_site_scoped (SQLite + PostgreSQL 16)"
-      - "P08-004 open (CR-0005): /v1/metrics and /v1/cluster return installation-wide counts to any tenant reader (admin/operator/viewer/auditor), not tenant- or site-scoped"
+      - "P08-004 aggregate slice closed (CR-0005, ADR-0032): /v1/metrics is tenant- and site-scoped for tenant principals, installation-wide only for an unrestricted * principal; /v1/cluster needs an unrestricted * principal; monitor role limited to /v1/metrics, /v1/cluster, /v1/whoami; tests/distributed/test_observability_scope.py (SQLite + PostgreSQL 16); TEST_EVIDENCE/p08-004/observability-scope.md"
+      - "P08-004 still open: baseline row depends on UAO-P08-001 (NOT_STARTED); * principals with non-admin roles list every tenant in list endpoints while get_workflow returns 404 for them (ADR-0032 Consequences); legacy uao serve /metrics unauthenticated (single-tenant, P08-001 UAO_AUTH_REQUIRED gap)"
   - work_id: UAO-P09-101
     change_id: ST-P3-P09-101
     status: IN_PROGRESS

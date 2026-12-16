@@ -1,0 +1,96 @@
+FsFsFsFs.s                                                               [100%]
+=================================== FAILURES ===================================
+___ test_tenant_readers_get_only_their_tenant_and_no_infrastructure[sqlite] ____
+
+api = (<starlette.testclient.TestClient object at 0x7f786dde3a10>, {'Authorization': 'Bearer uaot_aHPl1-SX21GsHQdrb5h65-LatWCCwC6ZxjbAk456vzU'}, <function api.<locals>.who at 0x7f786dbdd590>)
+
+    def test_tenant_readers_get_only_their_tenant_and_no_infrastructure(api):
+        client, _, who = api
+        for roles in READERS:                                    # a tenant admin is a tenant reader too
+            h = who("acme", roles)
+            r = client.get("/v1/metrics", headers=h)
+            assert r.status_code == 200, (roles, r.text)
+>           assert 'uao_metrics_scope{scope="tenant",tenant="acme"} 1' in r.text
+E           assert 'uao_metrics_scope{scope="tenant",tenant="acme"} 1' in '# TYPE uao_dispatch_items gauge\n# TYPE uao_workflows gauge\nuao_workflows{status="RUNNING"} 8\n# TYPE uao_tasks gaug...plica="obs-test"} 0\n# TYPE uao_coordinator_errors_total counter\nuao_coordinator_errors_total{replica="obs-test"} 0\n'
+E            +  where '# TYPE uao_dispatch_items gauge\n# TYPE uao_workflows gauge\nuao_workflows{status="RUNNING"} 8\n# TYPE uao_tasks gaug...plica="obs-test"} 0\n# TYPE uao_coordinator_errors_total counter\nuao_coordinator_errors_total{replica="obs-test"} 0\n' = <Response [200 OK]>.text
+
+tests/distributed/test_observability_scope.py:65: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to {tmp}
+______ test_site_restricted_readers_count_only_readable_workflows[sqlite] ______
+
+api = (<starlette.testclient.TestClient object at 0x7f786dc6b390>, {'Authorization': 'Bearer uaot_xyFnMKfOm9QUiVkEbbWQcF0FtUFPu-3ffnxj4izkeSE'}, <function api.<locals>.who at 0x7f786c2f6ae0>)
+
+    def test_site_restricted_readers_count_only_readable_workflows(api):
+        client, _, who = api
+        plant1 = client.get("/v1/metrics", headers=who("acme", ["viewer"], sites=["plant1"])).text
+>       assert _total(plant1, "uao_workflows") == 1 and _total(plant1, "uao_tasks") == 1
+E       assert (8 == 1)
+E        +  where 8 = _total('# TYPE uao_dispatch_items gauge\n# TYPE uao_workflows gauge\nuao_workflows{status="RUNNING"} 8\n# TYPE uao_tasks gaug...plica="obs-test"} 0\n# TYPE uao_coordinator_errors_total counter\nuao_coordinator_errors_total{replica="obs-test"} 0\n', 'uao_workflows')
+
+tests/distributed/test_observability_scope.py:81: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to {tmp}
+_ test_installation_wide_view_needs_an_unrestricted_platform_principal[sqlite] _
+
+api = (<starlette.testclient.TestClient object at 0x7f786c3660d0>, {'Authorization': 'Bearer uaot_ZuYFBL5DplkQrpOgSo01auwHJyueJ0Lq9KTkhWCytvw'}, <function api.<locals>.who at 0x7f786c1d1bc0>)
+
+    def test_installation_wide_view_needs_an_unrestricted_platform_principal(api):
+        client, admin, who = api
+>       monitor = who("*", ["monitor"])                            # the Prometheus identity (ADR-0032)
+                  ^^^^^^^^^^^^^^^^^^^^^
+
+tests/distributed/test_observability_scope.py:90: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tenant = '*', roles = ['monitor'], attrs = {}
+
+    def who(tenant, roles, **attrs):
+        r = client.post("/v1/admin/principals", headers=admin,
+                        json={"tenant_id": tenant, "name": "p", "roles": roles, "attrs": attrs or None})
+>       assert r.status_code == 200, r.text
+E       AssertionError: {"error":{"code":"BAD_REQUEST","message":"invalid roles: ['monitor']","detail":{}}}
+E       assert 400 == 200
+E        +  where 400 = <Response [400 Bad Request]>.status_code
+
+tests/distributed/test_observability_scope.py:32: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to {tmp}
+_____________ test_monitor_role_grants_observability_only[sqlite] ______________
+
+api = (<starlette.testclient.TestClient object at 0x7f786dbf4b00>, {'Authorization': 'Bearer uaot_Erh9XmXmsw1ghkOEV0m9BpoOTyA9Xu4IukLbePSC-Vo'}, <function api.<locals>.who at 0x7f786c0c1220>)
+
+    def test_monitor_role_grants_observability_only(api):
+        client, _, who = api
+        for tenant in ("*", "acme"):
+>           mon = who(tenant, ["monitor"])
+                  ^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/distributed/test_observability_scope.py:107: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+tenant = '*', roles = ['monitor'], attrs = {}
+
+    def who(tenant, roles, **attrs):
+        r = client.post("/v1/admin/principals", headers=admin,
+                        json={"tenant_id": tenant, "name": "p", "roles": roles, "attrs": attrs or None})
+>       assert r.status_code == 200, r.text
+E       AssertionError: {"error":{"code":"BAD_REQUEST","message":"invalid roles: ['monitor']","detail":{}}}
+E       assert 400 == 200
+E        +  where 400 = <Response [400 Bad Request]>.status_code
+
+tests/distributed/test_observability_scope.py:32: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to {tmp}
+=============================== warnings summary ===============================
+../../../../tmp/v/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /tmp/v/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/distributed/test_observability_scope.py::test_tenant_readers_get_only_their_tenant_and_no_infrastructure[sqlite]
+FAILED tests/distributed/test_observability_scope.py::test_site_restricted_readers_count_only_readable_workflows[sqlite]
+FAILED tests/distributed/test_observability_scope.py::test_installation_wide_view_needs_an_unrestricted_platform_principal[sqlite]
+FAILED tests/distributed/test_observability_scope.py::test_monitor_role_grants_observability_only[sqlite]
+4 failed, 1 passed, 5 skipped, 1 warning in 1.17s

@@ -85,6 +85,9 @@ class Replica:
         self.started = False
 
 
+MONITOR_ROUTES = frozenset({"/v1/metrics", "/v1/cluster", "/v1/whoami"})
+
+
 def create_app(replica: Replica) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -115,7 +118,15 @@ def create_app(replica: Replica) -> FastAPI:
         token = None
         if authorization and authorization.lower().startswith("bearer "):
             token = authorization[7:].strip()
-        return cp.authenticate(token, client_ip=_peer(request), client_cert=_cert(request))
+        p = cp.authenticate(token, client_ip=_peer(request), client_cert=_cert(request))
+        # A credential holding only the "monitor" role reaches the observability routes and nothing else
+        # (ADR-0032). Checked on the matched route template, so path variants cannot slip past, and
+        # fail-closed for every route added later.
+        if p.roles and p.roles <= {"monitor"}:
+            route = getattr(request.scope.get("route"), "path", None)
+            if route not in MONITOR_ROUTES:
+                raise Forbidden("monitor credentials may only read /v1/metrics, /v1/cluster and /v1/whoami")
+        return p
 
     # ------------------------------------------------------------------ health
     @app.get("/v1/health")
@@ -131,8 +142,7 @@ def create_app(replica: Replica) -> FastAPI:
 
     @app.get("/v1/cluster")
     def cluster(p: Principal = Depends(principal)) -> dict:
-        if not p.has("admin", "operator", "viewer", "auditor"):
-            raise Forbidden("forbidden")
+        cp.require_platform_observer(p)   # replicas, partitions and the queue span every tenant (ADR-0032)
         data = cp.cluster()
         data["this_replica"] = {"replica_id": replica.replica_id, "owned": sorted(replica.coordinator.owned),
                                 "stats": replica.coordinator.stats}
@@ -142,9 +152,8 @@ def create_app(replica: Replica) -> FastAPI:
     def metrics(p: Principal = Depends(principal)) -> PlainTextResponse:
         from .metrics import render_metrics
 
-        if not p.has("admin", "operator", "viewer", "auditor"):
-            raise Forbidden("forbidden")
-        return PlainTextResponse(render_metrics(replica), media_type="text/plain; version=0.0.4")
+        scope = cp.observability_scope(p)   # installation-wide only for platform observers (ADR-0032)
+        return PlainTextResponse(render_metrics(replica, scope), media_type="text/plain; version=0.0.4")
 
     @app.get("/v1/whoami")
     def whoami(p: Principal = Depends(principal)) -> dict:
