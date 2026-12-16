@@ -1,0 +1,30 @@
+..                                                                       [100%]
+==================================== PASSES ====================================
+--------------------------- Captured stdout teardown ---------------------------
+===== replica r0 http://127.0.0.1:58893
+2026-12-16 20:03:41,108 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-user/pytest-67/test_a_slow_earlier_view_never0/uao.db (stall=5.0s)
+2026-12-16 20:03:41,118 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-user/pytest-67/test_a_slow_earlier_view_never0/admin.tok
+2026-12-16 20:03:41,119 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+2026-12-16 20:03:41,119 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+2026-12-16 20:03:41,119 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+2026-12-16 20:03:41,119 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+2026-12-16 20:03:41,119 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+2026-12-16 20:03:41,119 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+2026-12-16 20:03:41,120 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+2026-12-16 20:03:41,120 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+
+--------------------------- Captured stdout teardown ---------------------------
+===== replica r0 http://127.0.0.1:47373
+2026-12-16 20:03:45,891 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-user/pytest-67/test_a_slow_earlier_view_never1/admin.tok
+2026-12-16 20:03:45,897 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+2026-12-16 20:03:45,897 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+2026-12-16 20:03:45,898 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+2026-12-16 20:03:45,898 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+2026-12-16 20:03:45,898 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+2026-12-16 20:03:45,899 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+2026-12-16 20:03:45,899 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+2026-12-16 20:03:45,899 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+
+=========================== short test summary info ============================
+PASSED tests/distributed/test_admin_console_browser.py::test_a_slow_earlier_view_never_overwrites_the_current_one[sqlite]
+PASSED tests/distributed/test_admin_console_browser.py::test_a_slow_earlier_view_never_overwrites_the_current_one[postgresql]

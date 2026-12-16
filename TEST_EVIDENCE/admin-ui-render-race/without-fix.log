@@ -1,0 +1,198 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+______ test_a_slow_earlier_view_never_overwrites_the_current_one[sqlite] _______
+
+browser = <Browser type=<BrowserType name=chromium executable_path=~/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome> version=160.0.8195.19>
+make_cluster = <function make_cluster.<locals>._make at 0x7fe0f6bca020>
+
+    def test_a_slow_earlier_view_never_overwrites_the_current_one(browser, make_cluster):
+        """Regression: render() is async; a late response for a view the user already left must be dropped.
+    
+        Found on PR #35 (CI run 49889515407, admin-ui-smoke [postgresql]): right after an undrain click the
+        nodes view was still rendering when the test navigated to #domain, the nodes render finished last and
+        replaced the domain view, so ``dom-tenant`` never appeared (Locator.fill timeout). The order is forced
+        here by holding the /v1/nodes response until the newer view has rendered.
+        """
+        from urllib.parse import urlparse
+    
+        c = make_cluster(1)
+        url = c.urls[0]
+        page = browser.new_page()
+        problems: list[str] = []
+        page.on("pageerror", lambda exc: problems.append(f"pageerror: {exc}"))
+        page.goto(url + "/admin")
+        _sign_in(page, c.token_file.read_text().strip())
+        expect(page.get_by_test_id("whoami")).to_contain_text("admin")
+    
+        held = []
+        page.route(lambda u: urlparse(u).path == "/v1/nodes", lambda route: held.append(route))
+        page.goto(url + "/admin#nodes")
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        assert held, "the nodes view never requested /v1/nodes"
+    
+        page.goto(url + "/admin#domain")
+        expect(page.get_by_test_id("dom-tenant")).to_be_visible()
+        expect(page.locator("body")).to_have_attribute("data-ready", "domain")
+    
+        page.unroute("**/*")
+        for route in held:
+            route.continue_()
+        page.wait_for_timeout(1500)  # let the stale nodes render finish
+>       expect(page.get_by_test_id("dom-tenant")).to_be_visible()
+E       AssertionError: Locator expected to be visible
+E       Actual value: None
+E       Error: element(s) not found 
+E       Call log:
+E         - Expect "to_be_visible" get_by_test_id("dom-tenant") with timeout 5000ms
+E         - waiting for get_by_test_id("dom-tenant")
+E       
+E       Aria snapshot:
+E       - banner:
+E         - text: UAO admin
+E         - navigation "Sections":
+E           - link "Overview":
+E             - /url: "#overview"
+E           - link "Tenants & costs":
+E             - /url: "#tenants"
+E           - link "Nodes":
+E             - /url: "#nodes"
+E           - link "Plans":
+E             - /url: "#workflows"
+E           - link "Approvals":
+E             - /url: "#approvals"
+E           - link "Enterprise model":
+E             - /url: "#domain"
+E           - link "Human tasks":
+E             - /url: "#humantasks"
+E           - link "Audit":
+E             - /url: "#audit"
+E         - text: prn_f694cd260bd9489b8f034127bb0c1d81 · * · admin
+E         - button "Sign out"
+E       - status
+E       - main:
+E         - heading "Nodes" [level=2]
+E         - paragraph: Nothing to show.
+E         - heading "Enrol a node" [level=2]
+E         - paragraph: Creates a single-use enrolment token. It is shown once; hand it to the node operator.
+E         - text: Pool
+E         - textbox "Pool": default
+E         - text: Site
+E         - textbox "Site": "*"
+E         - button "Create token"
+
+tests/distributed/test_admin_console_browser.py:257: AssertionError
+--------------------------- Captured stdout teardown ---------------------------
+===== replica r0 http://127.0.0.1:48807
+2026-12-16 20:03:56,333 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-user/pytest-68/test_a_slow_earlier_view_never0/uao.db (stall=5.0s)
+2026-12-16 20:03:56,344 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-user/pytest-68/test_a_slow_earlier_view_never0/admin.tok
+2026-12-16 20:03:56,345 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+2026-12-16 20:03:56,345 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+2026-12-16 20:03:56,346 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+2026-12-16 20:03:56,346 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+2026-12-16 20:03:56,346 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+2026-12-16 20:03:56,346 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+2026-12-16 20:03:56,346 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+2026-12-16 20:03:56,346 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+
+____ test_a_slow_earlier_view_never_overwrites_the_current_one[postgresql] _____
+
+browser = <Browser type=<BrowserType name=chromium executable_path=~/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome> version=160.0.8195.19>
+make_cluster = <function make_cluster.<locals>._make at 0x7fe0f5d5d800>
+
+    def test_a_slow_earlier_view_never_overwrites_the_current_one(browser, make_cluster):
+        """Regression: render() is async; a late response for a view the user already left must be dropped.
+    
+        Found on PR #35 (CI run 49889515407, admin-ui-smoke [postgresql]): right after an undrain click the
+        nodes view was still rendering when the test navigated to #domain, the nodes render finished last and
+        replaced the domain view, so ``dom-tenant`` never appeared (Locator.fill timeout). The order is forced
+        here by holding the /v1/nodes response until the newer view has rendered.
+        """
+        from urllib.parse import urlparse
+    
+        c = make_cluster(1)
+        url = c.urls[0]
+        page = browser.new_page()
+        problems: list[str] = []
+        page.on("pageerror", lambda exc: problems.append(f"pageerror: {exc}"))
+        page.goto(url + "/admin")
+        _sign_in(page, c.token_file.read_text().strip())
+        expect(page.get_by_test_id("whoami")).to_contain_text("admin")
+    
+        held = []
+        page.route(lambda u: urlparse(u).path == "/v1/nodes", lambda route: held.append(route))
+        page.goto(url + "/admin#nodes")
+        for _ in range(100):
+            if held:
+                break
+            page.wait_for_timeout(50)
+        assert held, "the nodes view never requested /v1/nodes"
+    
+        page.goto(url + "/admin#domain")
+        expect(page.get_by_test_id("dom-tenant")).to_be_visible()
+        expect(page.locator("body")).to_have_attribute("data-ready", "domain")
+    
+        page.unroute("**/*")
+        for route in held:
+            route.continue_()
+        page.wait_for_timeout(1500)  # let the stale nodes render finish
+>       expect(page.get_by_test_id("dom-tenant")).to_be_visible()
+E       AssertionError: Locator expected to be visible
+E       Actual value: None
+E       Error: element(s) not found 
+E       Call log:
+E         - Expect "to_be_visible" get_by_test_id("dom-tenant") with timeout 5000ms
+E         - waiting for get_by_test_id("dom-tenant")
+E       
+E       Aria snapshot:
+E       - banner:
+E         - text: UAO admin
+E         - navigation "Sections":
+E           - link "Overview":
+E             - /url: "#overview"
+E           - link "Tenants & costs":
+E             - /url: "#tenants"
+E           - link "Nodes":
+E             - /url: "#nodes"
+E           - link "Plans":
+E             - /url: "#workflows"
+E           - link "Approvals":
+E             - /url: "#approvals"
+E           - link "Enterprise model":
+E             - /url: "#domain"
+E           - link "Human tasks":
+E             - /url: "#humantasks"
+E           - link "Audit":
+E             - /url: "#audit"
+E         - text: prn_e5bf9ab80c64496092858347775ea7a1 · * · admin
+E         - button "Sign out"
+E       - status
+E       - main:
+E         - heading "Nodes" [level=2]
+E         - paragraph: Nothing to show.
+E         - heading "Enrol a node" [level=2]
+E         - paragraph: Creates a single-use enrolment token. It is shown once; hand it to the node operator.
+E         - text: Pool
+E         - textbox "Pool": default
+E         - text: Site
+E         - textbox "Site": "*"
+E         - button "Create token"
+
+tests/distributed/test_admin_console_browser.py:257: AssertionError
+--------------------------- Captured stdout teardown ---------------------------
+===== replica r0 http://127.0.0.1:45527
+2026-12-16 20:04:04,608 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-user/pytest-68/test_a_slow_earlier_view_never1/admin.tok
+2026-12-16 20:04:04,615 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+2026-12-16 20:04:04,615 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+2026-12-16 20:04:04,615 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+2026-12-16 20:04:04,616 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+2026-12-16 20:04:04,616 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+2026-12-16 20:04:04,616 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+2026-12-16 20:04:04,617 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+2026-12-16 20:04:04,617 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+
+=========================== short test summary info ============================
+FAILED tests/distributed/test_admin_console_browser.py::test_a_slow_earlier_view_never_overwrites_the_current_one[sqlite]
+FAILED tests/distributed/test_admin_console_browser.py::test_a_slow_earlier_view_never_overwrites_the_current_one[postgresql]

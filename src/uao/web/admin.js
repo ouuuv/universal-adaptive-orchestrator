@@ -508,21 +508,34 @@ function currentView() {
   return Object.hasOwn(VIEWS, name) ? name : "overview";
 }
 
+// render() is async: a view whose data arrives after the user has moved on must not replace the newer
+// view (found on PR #35, admin-ui-smoke [postgresql]: a late nodes render overwrote #domain). Each call
+// takes a sequence number and only the latest one may touch the DOM.
+let renderSeq = 0;
+
 async function render() {
+  const seq = ++renderSeq;
   const name = currentView();
   for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("active", a.dataset.view === name);
   const root = h("div", { class: "view", "data-view": name });
   view().replaceChildren(h("p", { class: "muted" }, "Loading…"));
+  let failed = null;
   try {
     await VIEWS[name](root);
-    view().replaceChildren(root);
   } catch (exc) {
-    view().replaceChildren(card("Could not load this view", h("p", { "data-testid": "view-error" }, exc.message || String(exc))));
+    failed = exc;
+  }
+  if (seq !== renderSeq) return;   // superseded by a newer render
+  if (failed) {
+    view().replaceChildren(card("Could not load this view", h("p", { "data-testid": "view-error" }, failed.message || String(failed))));
+  } else {
+    view().replaceChildren(root);
   }
   document.body.dataset.ready = name;
 }
 
 function signOut(message) {
+  renderSeq++;   // a render still in flight must not repaint the previous session's data after sign-out
   sessionStorage.removeItem(TOKEN_KEY);
   state.me = null;
   document.getElementById("status").replaceChildren();   // nothing of the previous session stays on screen

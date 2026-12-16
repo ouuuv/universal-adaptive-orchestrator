@@ -216,3 +216,63 @@ def test_admin_console_smoke_on_the_real_api(browser, make_cluster, tmp_path):
     _shot(page, tmp_path, "viewer")
 
     assert not problems, problems
+
+
+def test_a_slow_earlier_view_never_overwrites_the_current_one(browser, make_cluster):
+    """Regression: render() is async; a late response for a view the user already left must be dropped.
+
+    Found on PR #35 (CI run 49889515407, admin-ui-smoke [postgresql]): right after an undrain click the
+    nodes view was still rendering when the test navigated to #domain, the nodes render finished last and
+    replaced the domain view, so ``dom-tenant`` never appeared (Locator.fill timeout). The order is forced
+    here by holding the /v1/nodes response until the newer view has rendered.
+    """
+    from urllib.parse import urlparse
+
+    c = make_cluster(1)
+    url = c.urls[0]
+    page = browser.new_page()
+    problems: list[str] = []
+    page.on("pageerror", lambda exc: problems.append(f"pageerror: {exc}"))
+    page.goto(url + "/admin")
+    _sign_in(page, c.token_file.read_text().strip())
+    expect(page.get_by_test_id("whoami")).to_contain_text("admin")
+
+    held = []
+    page.route(lambda u: urlparse(u).path == "/v1/nodes", lambda route: held.append(route))
+    page.goto(url + "/admin#nodes")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    assert held, "the nodes view never requested /v1/nodes"
+
+    page.goto(url + "/admin#domain")
+    expect(page.get_by_test_id("dom-tenant")).to_be_visible()
+    expect(page.locator("body")).to_have_attribute("data-ready", "domain")
+
+    page.unroute("**/*")
+    for route in held:
+        route.continue_()
+    page.wait_for_timeout(1500)  # let the stale nodes render finish
+    expect(page.get_by_test_id("dom-tenant")).to_be_visible()
+    expect(page.locator("#view .view")).to_have_attribute("data-view", "domain")
+    expect(page.locator("body")).to_have_attribute("data-ready", "domain")
+    assert page.get_by_test_id("nodes").count() == 0
+
+    # the same race across sign-out: a held response must not repaint the previous session's data
+    held.clear()
+    page.route(lambda u: urlparse(u).path == "/v1/nodes", lambda route: held.append(route))
+    page.goto(url + "/admin#nodes")
+    for _ in range(100):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    assert held, "the nodes view never requested /v1/nodes"
+    page.click("#logout")
+    expect(page.locator("#login")).to_be_visible()
+    page.unroute("**/*")
+    for route in held:
+        route.continue_()
+    page.wait_for_timeout(1500)
+    assert page.locator("#view").inner_text() == "" and page.get_by_test_id("nodes").count() == 0
+    assert not problems, problems
