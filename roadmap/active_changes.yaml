@@ -50,6 +50,51 @@ dependency_corrections:
       not affect node registration, drain or deregistration. Soft
       "integrate-after": P06-103 may not be declared production-ready until
       P08-101 is DONE. See roadmap/DEPENDENCY_CORRECTIONS.md (CR-0004).
+  # CR-0006 (evidence review CR-0006_EVIDENCE_BASED_DEPENDENCY_REVIEW, owner decisions D-2/D-3/D-4, 2026-12-16).
+  # Each demotion is conditional; the condition is a production gate copied to blocked_by by the builder.
+  - change_id: CR-0006-E1
+    work_id: UAO-P03-101
+    demote_dependency: UAO-P03-005
+    reason: >-
+      Owner decision D-2 (E1). P03-101 delivers the numbered, reversible, non-destructive migrations of the
+      distributed store on SQLite and PostgreSQL (src/uao/store/migrations.py). The remaining P03-005 scope
+      is the legacy single-node store of uao serve (src/uao/db.py, init_schema without versioned
+      migrations), which stays in product scope (D-7). Soft "integrate-after".
+    gate: >-
+      UAO-P03-101 may not be declared production-ready before UAO-P03-005 is DONE, including versioned
+      migrations for the uao serve store (src/uao/db.py)
+  - change_id: CR-0006-E2
+    work_id: UAO-P03-101
+    demote_dependency: UAO-P02-101
+    reason: >-
+      Owner decision D-2 (E2). The store design P03-101 depends on is ADR-0006, which has alternatives,
+      scaling, security and cost sections. ADRs 0007-0012 (the rest of P02-101) lack some of them and no
+      approver is recorded, so P02-101 stays open. Soft "integrate-after".
+    gate: >-
+      not production-ready before UAO-P02-101 is DONE; D-2 requires explicit owner approval of ADR-0006,
+      which is not yet recorded (open condition)
+  - change_id: CR-0006-E4
+    work_id: UAO-P04-101
+    demote_dependency: UAO-P04-001
+    reason: >-
+      Owner decision D-3 (E4). The OT gateway uses the connector contract for discovery, health and
+      invoke; cancel and get_status are no-ops in every connector, which the read-only/allowlist criterion
+      of P04-101 does not depend on. The hard dependency on UAO-P08-101 stays (two-person OT approval needs
+      expiring/renewable credentials). Soft "integrate-after".
+    gate: >-
+      cancel and get_status must be implemented and tested for the connector SDK (UAO-P04-001) before
+      UAO-P04-101 is production-ready
+  - change_id: CR-0006-E11
+    work_id: UAO-P08-104
+    demote_dependency: UAO-P08-008
+    reason: >-
+      Owner decision D-4 (E11). P08-104 proves tamper evidence (modification, deletion, reordering, tail
+      truncation with external anchors). P08-008 additionally requires why / authority / version as
+      fields of each record. Soft "integrate-after"; the current record format (v1) is pinned by golden
+      vectors in tests/distributed/test_audit_format.py.
+    gate: >-
+      before UAO-P08-008 adds fields the audit chain needs a numbered format version and a compatibility
+      test that v1 and the new format verify in one chain (open condition)
 
 # ---------------------------------------------------------------------------
 # Additions required by mandate section A (distributed, enterprise, industrial
@@ -378,3 +423,119 @@ status_updates:
       - "tests/distributed/test_audit_anchor.py::test_tail_rewrite_with_recomputed_hashes_is_detected"
       - "tests/distributed/test_audit_anchor.py::test_edits_to_the_anchor_file_are_detected"
       - "residual: witness POST untested; window = anchor interval (ADR-0022)"
+  # ---------------------------------------------------------------- CR-0006 (owner decisions 2026-12-16)
+  # Seven additions return to IN_PROGRESS at the percentages of the CR-0006 review. They implement or
+  # satisfy part of a baseline item that is still open, so they cannot be DONE until it is (no item is
+  # closed by this change set; owner decision D-1).
+  - work_id: UAO-P03-102
+    change_id: ST-CR6-P03-102
+    blocked_by: ["UAO-P03-003 (NOT_STARTED, hard; CR-0006 E3)"]
+    status: IN_PROGRESS
+    percent_complete: 80
+    updated_at: "2026-12-16"
+    evidence:
+      - ".github/workflows/ci.yml: tests (py3.11/3.12/3.13/3.14) = the declared requires-python >=3.11 range (D-8), distributed-postgres (postgres:16), package (sdist + wheel build, wheel installed in a clean venv, tests run against the installed package)"
+      - "TEST_EVIDENCE/cr-0006/README.md (local full suite on Python 3.11/3.12/3.13/3.14)"
+      - "open (CR-0006 E3): hard dependency UAO-P03-003 (NOT_STARTED; its chain reaches UAO-P00-001); no lint/static-analysis gate beyond CodeQL and compileall"
+  - work_id: UAO-P04-101
+    change_id: ST-CR6-P04-101
+    blocked_by: ["UAO-P08-101 (IN_PROGRESS, hard; CR-0006 E5)"]
+    status: IN_PROGRESS
+    percent_complete: 90
+    updated_at: "2026-12-16"
+    evidence:
+      - "tests/distributed/test_ot_gateway.py (config rejection, read-only, allowlist, bounds, approval, command 403, audit chain, separate process)"
+      - "tests/distributed/test_scenarios.py::test_factory_setpoint_refused_by_plant_interlock"
+      - "tests/distributed/test_approval_grants.py (signed approval grants, ADR-0027)"
+      - "simulator backend only; real PLC/OPC UA/MQTT is an untested gate (ADR-0019)"
+      - "open (CR-0006 E5): hard dependency UAO-P08-101 (IN_PROGRESS 90%): two-approver OT writes rely on user credentials without expiry or renewal (UAO-P08-001); gateway client tokens are static"
+      - "soft (CR-0006-E4): UAO-P04-001; cancel/get_status are no-ops"
+  - work_id: UAO-P04-103
+    change_id: ST-CR6-P04-103
+    blocked_by: ["UAO-P04-003 (NOT_STARTED, hard; CR-0006 E6)"]
+    status: IN_PROGRESS
+    percent_complete: 80
+    updated_at: "2026-12-16"
+    evidence:
+      - "tests/distributed/test_http_routes.py (routes, Idempotency-Key, auth, redirects refused, egress guard)"
+      - "tests/distributed/test_http_timeout.py (CR-0006 E6: real slow HTTP server; connector times out within the context deadline; a step timeout_seconds reaches the worker process and the retry succeeds; SQLite + PostgreSQL)"
+      - "tests/distributed/test_scenarios.py::test_enterprise_procure_to_pay (unknown outcome reconciled, 1 PO measured at the ERP)"
+      - "open (CR-0006 E6): hard dependency UAO-P04-003 (NOT_STARTED): no OpenAPI operation discovery, no request/response schema validation in the distributed path, static bearer auth only"
+  - work_id: UAO-P06-101
+    change_id: ST-CR6-P06-101
+    blocked_by: ["UAO-P06-005 (NOT_STARTED, hard; criterion satisfied, CR-0006 E7)"]
+    status: IN_PROGRESS
+    percent_complete: 90
+    updated_at: "2026-12-16"
+    evidence:
+      - "tests/distributed/test_cluster_processes.py::test_multi_replica_crash_and_pause_failover_without_duplicates"
+      - "tests/distributed/test_core_inproc.py::test_partition_ownership_and_fencing_rejects_stale_owner"
+      - "tests/distributed/test_core_inproc.py::test_concurrent_coordinators_never_commit_with_two_owners"
+      - "CR-0006 E7 (BASELINE_REQUIREMENT_SATISFIED): the UAO-P06-005 criterion (resume after a worker stops without losing state) is proven by tests/distributed/test_cluster_processes.py::test_worker_kill_reroutes_and_resumes_from_checkpoint"
+      - "open: hard dependency UAO-P06-005 stays NOT_STARTED because its own dependencies UAO-P03-006 and UAO-P02-004 are not closed (D-1 review)"
+  - work_id: UAO-P06-105
+    change_id: ST-CR6-P06-105
+    blocked_by: ["UAO-P06-007 (NOT_STARTED, hard; criterion satisfied, CR-0006 E8)"]
+    status: IN_PROGRESS
+    percent_complete: 90
+    updated_at: "2026-12-16"
+    evidence:
+      - "tests/distributed/test_cluster_processes.py::test_side_effect_not_duplicated_after_worker_crash"
+      - "tests/distributed/test_core_inproc.py::test_unknown_effect_is_reconciled_not_repeated"
+      - "tests/distributed/test_core_inproc.py::test_unknown_effect_without_reconcile_needs_human_and_resumes"
+      - "CR-0006 E8 (BASELINE_REQUIREMENT_SATISFIED): the UAO-P06-007 idempotency criterion is met by the effect ledger and Idempotency-Key tests"
+      - "open: hard dependency UAO-P06-007 stays NOT_STARTED because its own dependencies are not closed (D-1 review)"
+  - work_id: UAO-P07-102
+    change_id: ST-CR6-P07-102
+    blocked_by: ["UAO-P07-003 (NOT_STARTED, hard; CR-0006 E9)"]
+    status: IN_PROGRESS
+    percent_complete: 90
+    updated_at: "2026-12-16"
+    evidence:
+      - "tests/distributed/test_domain_inproc.py::test_provenance_trust_and_fact_supersession"
+      - "tests/distributed/test_domain_inproc.py::test_six_provenance_fields_on_entities_relations_facts_and_export (CR-0006 E9: entities, relations, facts and the export bundle; SQLite + PostgreSQL)"
+      - "tests/test_memory_provenance.py (legacy uao serve memory store, in scope per D-7)"
+      - "ADR-0017"
+      - "open (CR-0006 E9): hard dependency UAO-P07-003 (NOT_STARTED); two parallel memory stores (uao_facts and the legacy memory_facts); the legacy store has no source_version field"
+  - work_id: UAO-P08-103
+    change_id: ST-CR6-P08-103
+    blocked_by: ["UAO-P08-005 (NOT_STARTED, hard; CR-0006 E10)"]
+    status: IN_PROGRESS
+    percent_complete: 90
+    updated_at: "2026-12-16"
+    evidence:
+      - "tests/security/test_sandbox.py::test_no_network_even_to_host_loopback"
+      - "tests/security/test_sandbox.py::test_host_files_secrets_and_env_are_invisible"
+      - "tests/security/test_sandbox.py::test_quarantined_import_is_tested_only_in_isolation"
+      - "CI installs bubblewrap and sets UAO_REQUIRE_SANDBOX=1 (no silent skip)"
+      - "open (CR-0006 E10): hard dependency UAO-P08-005 (NOT_STARTED): no seccomp filter, no RLIMIT_NPROC (ADR-0021); the legacy ProcessConnector sandbox is opt-in"
+
+# ---------------------------------------------------------------------------
+# Cascade exceptions (CR-0006, owner decisions D-5 and D-6, 2026-12-16). DONE items whose hard dependency
+# chain reaches an open item keep their status temporarily. tools/build_active_roadmap.py computes the open
+# upstream set itself and fails if an item is missing, stale or lists a different set. The production gate
+# and the open upstream items are written to blocked_by. Recompute after the D-1 review.
+# ---------------------------------------------------------------------------
+cascade_exceptions:
+  - change_id: CR-0006-D5
+    decision: "owner decision D-5, DEFER CASCADE, 2026-12-16"
+    production_gate: "not production-ready, and no production release may rely on it, until every open upstream item is DONE"
+    review_after: "the D-1 evidence review of P00-P02 and P03-006"
+    items:
+      - {work_id: UAO-P06-102, open_upstream: [UAO-P06-101]}
+      - {work_id: UAO-P06-103, open_upstream: [UAO-P06-101]}
+      - {work_id: UAO-P06-106, open_upstream: [UAO-P06-101]}
+      - {work_id: UAO-P06-107, open_upstream: [UAO-P06-101]}
+      - {work_id: UAO-P06-108, open_upstream: [UAO-P06-101]}
+      - {work_id: UAO-P06-109, open_upstream: [UAO-P06-101]}
+      - {work_id: UAO-P10-102, open_upstream: [UAO-P06-101]}
+      - {work_id: UAO-P11-101, open_upstream: [UAO-P06-101]}
+      - {work_id: UAO-P11-102, open_upstream: [UAO-P06-101, UAO-P06-105]}
+      - {work_id: UAO-P11-103, open_upstream: [UAO-P06-101]}
+  - change_id: CR-0006-D6
+    decision: "owner decision D-6, TEMPORARILY RETAIN, 2026-12-16"
+    production_gate: "not production-ready until every open upstream item is DONE"
+    review_after: "the D-1 evidence review of P00-P02 and P03-006"
+    items:
+      - {work_id: UAO-P04-102, open_upstream: [UAO-P04-101], gate: "production readiness may not be declared before the UAO-P08-101 gate is closed (DONE)"}
+      - {work_id: UAO-P11-104, open_upstream: [UAO-P04-101], gate: "production readiness may not be declared before the UAO-P08-101 gate is closed (DONE)"}

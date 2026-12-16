@@ -60,15 +60,21 @@ class CapabilityRegistry:
         data = _strip_none(data)
         if self.schema_dir:
             schema_path = self.schema_dir / "capability-manifest.schema.json"
-            if schema_path.exists():
-                schema = json.loads(schema_path.read_text(encoding="utf-8"))
-                try:
-                    jsonschema.validate(instance=data, schema=schema)
-                except jsonschema.ValidationError as exc:
-                    raise ValidationError(
-                        f"manifest schema violation: {exc.message}",
-                        detail={"path": list(exc.absolute_path)},
-                    ) from exc
+            if not schema_path.exists():
+                # fail closed: a configured but missing schema used to skip validation silently (CR-0006 D-8,
+                # found by testing the installed wheel outside the repository)
+                raise ValidationError(
+                    f"manifest schema not found: {schema_path}",
+                    detail={"schema_dir": str(self.schema_dir)},
+                )
+            schema = json.loads(schema_path.read_text(encoding="utf-8"))
+            try:
+                jsonschema.validate(instance=data, schema=schema)
+            except jsonschema.ValidationError as exc:
+                raise ValidationError(
+                    f"manifest schema violation: {exc.message}",
+                    detail={"path": list(exc.absolute_path)},
+                ) from exc
         try:
             return CapabilityManifest.model_validate(data)
         except Exception as exc:  # pydantic ValidationError

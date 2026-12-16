@@ -47,7 +47,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.12", "3.14"]
+        # the declared range of pyproject.toml (requires-python >= 3.11): every minor version is tested (CR-0006 D-8)
+        python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -88,6 +89,105 @@ jobs:
           path: |
             pytest-${{ matrix.python }}.xml
             sbom-py${{ matrix.python }}.cdx.json
+
+  package:
+    # CR-0006 D-8: build the sdist and wheel, install the wheel into a clean virtualenv and run the test suite
+    # against the installed package from a copy of the repository without src/, so nothing is imported from the
+    # source tree. Runs on the lowest declared Python (3.11).
+    name: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --outdir dist .
+          ls -l dist
+      - name: Inspect the artifacts
+        run: |
+          python - <<'PY'
+          import glob, tarfile, zipfile
+          whl, = glob.glob("dist/uao-*.whl"); sdist, = glob.glob("dist/uao-*.tar.gz")
+          names = zipfile.ZipFile(whl).namelist()
+          for need in ("uao/schemas/capability-manifest.schema.json", "uao/schemas/task-item.schema.json",
+                       "uao/web/admin.html", "uao/web/admin.js", "uao/web/index.html", "uao/distributed/server.py"):
+              assert need in names, f"{need} missing from {whl}"
+          meta = zipfile.ZipFile(whl).read(next(n for n in names if n.endswith(".dist-info/METADATA"))).decode()
+          assert "Requires-Python: >=3.11" in meta, meta[:400]
+          assert any(m.endswith("/pyproject.toml") for m in tarfile.open(sdist).getnames())
+          print("wheel", whl, len(names), "files; sdist", sdist)
+          PY
+          sha256sum dist/*
+      - name: Install the wheel into a clean virtualenv
+        # The venv lives under /tmp, not $RUNNER_TEMP (/home/runner/...): security/sandbox.py binds the interpreter
+        # prefix read-only, so a venv under /home makes /home visible inside the sandbox and the sandbox tests fail.
+        # That is a known, open limit (TEST_EVIDENCE/cr-0006 F8, run 49871840995), not hidden by this choice.
+        run: |
+          python -m venv "/tmp/uao-pkgvenv"
+          "/tmp/uao-pkgvenv/bin/python" -m pip install --upgrade pip
+          "/tmp/uao-pkgvenv/bin/python" -m pip install dist/uao-*.whl "pytest>=9.2.0" "httpx>=0.29.0" "psycopg[binary]>=3.2"
+      - name: Smoke test outside the repository
+        working-directory: ${{ runner.temp }}
+        run: |
+          "/tmp/uao-pkgvenv/bin/uao" --help > /dev/null
+          "/tmp/uao-pkgvenv/bin/python" - <<'PY'
+          import uao
+          from uao.config import Settings
+          assert "site-packages" in uao.__file__, uao.__file__
+          schema = Settings.from_env().schema_dir / "capability-manifest.schema.json"
+          assert schema.is_file() and "site-packages" in str(schema), schema
+          print("installed", uao.__version__, uao.__file__)
+          PY
+      - name: Enable the bubblewrap sandbox (ADR-0021)
+        run: |
+          if ! sudo apt-get update -qq; then
+            echo "::warning::apt-get update reported an error (third-party list?); installing bubblewrap from the remaining indexes"
+          fi
+          sudo apt-get install -y -qq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --unshare-all --ro-bind / / true
+      - name: Test suite against the installed package (repository copy without src/)
+        env:
+          UAO_REQUIRE_SANDBOX: "1"
+          UAO_TEST_PG_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          UAO_REQUIRE_PG: "1"
+        run: |
+          mkdir "$RUNNER_TEMP/pkgtest"
+          # .git is kept (perf_bench records the commit SHA); src/ is removed so only the installed wheel is importable
+          tar --exclude=./src --exclude=./dist -cf - . | tar -xf - -C "$RUNNER_TEMP/pkgtest"
+          cd "$RUNNER_TEMP/pkgtest"
+          test ! -e src
+          "/tmp/uao-pkgvenv/bin/python" -c "import uao, sys; assert 'site-packages' in uao.__file__; print(uao.__file__)"
+          "/tmp/uao-pkgvenv/bin/python" -m pytest -rA -p no:cacheprovider --junitxml="$GITHUB_WORKSPACE/pytest-package.xml" \
+            --deselect tests/test_baseline_integrity.py::test_traceability_matrix_current_and_paths_exist
+          # deselected on purpose: it checks that the traceability matrix cites existing src/ paths, a property of the
+          # source tree (run in baseline-integrity and the tests jobs), not of the installed package
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: |
+            dist/
+            pytest-package.xml
 
   distributed-postgres:
     name: distributed-postgres

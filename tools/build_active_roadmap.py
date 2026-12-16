@@ -9,6 +9,14 @@ Usage: python3 tools/build_active_roadmap.py [--check]
   committed active file is up to date (used by CI) and exits 1 otherwise.
 * Fails if a Work ID would be duplicated or reused, if a dependency is unknown,
   or if the active hard-dependency graph still contains a cycle.
+* Cascade exceptions (CR-0006, owner decision D-5): a DONE item whose hard
+  dependency chain reaches a non-DONE item through DONE items only must be
+  listed in ``cascade_exceptions`` with exactly that set of open upstream items
+  (computed here, never trusted from the file). A missing, stale or inexact
+  exception fails the build, so the open dependencies and the production gate
+  of every such item stay explicit in ``blocked_by``.
+* ``gate`` on a dependency correction (soft dependency) is copied to
+  ``blocked_by`` as a production-readiness gate.
 """
 from __future__ import annotations
 
@@ -71,6 +79,7 @@ def build() -> str:
             "origin": f"active-changes-{changes['change_set_version']}", "change_refs": ["ADD"],
         }
 
+    gates: dict[str, list[str]] = {}
     for cor in changes.get("dependency_corrections", []):
         row = rows[cor["work_id"]]
         dep = cor["demote_dependency"]
@@ -79,6 +88,8 @@ def build() -> str:
         row["dependencies_active"].remove(dep)
         row["soft_dependencies"].append(dep)
         row["change_refs"].append(cor["change_id"])
+        if cor.get("gate"):
+            gates.setdefault(cor["work_id"], []).append(f"{cor['change_id']} gate: {cor['gate']}")
 
     for upd in changes.get("status_updates", []) or []:
         row = rows[upd["work_id"]]
@@ -99,6 +110,10 @@ def build() -> str:
     if cycles:
         raise SystemExit(f"active graph still has cycles: {cycles}")
 
+    apply_cascade_exceptions(rows, changes.get("cascade_exceptions") or [], gates)
+    for wid, texts in gates.items():
+        rows[wid]["blocked_by"] = " | ".join(filter(None, [rows[wid]["blocked_by"], *texts]))
+
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=COLUMNS, lineterminator="\n")
     writer.writeheader()
@@ -108,6 +123,53 @@ def build() -> str:
             row[key] = ";".join(row[key])
         writer.writerow(row)
     return buf.getvalue()
+
+
+def open_upstream(rows: dict[str, dict], wid: str) -> set[str]:
+    """Non-DONE items reachable from ``wid`` over hard dependencies whose path runs through DONE items only."""
+    found: set[str] = set()
+    seen: set[str] = set()
+    stack = list(rows[wid]["dependencies_active"])
+    while stack:
+        dep = stack.pop()
+        if dep in seen:
+            continue
+        seen.add(dep)
+        if rows[dep]["status"] == "DONE":
+            stack.extend(rows[dep]["dependencies_active"])
+        else:
+            found.add(dep)
+    return found
+
+
+def apply_cascade_exceptions(rows: dict[str, dict], exceptions: list[dict], gates: dict[str, list[str]]) -> None:
+    needed = {wid: open_upstream(rows, wid) for wid, row in rows.items() if row["status"] == "DONE"}
+    needed = {wid: deps for wid, deps in needed.items() if deps}
+    listed: dict[str, tuple[dict, dict]] = {}
+    for exc in exceptions:
+        for item in exc.get("items", []):
+            if item["work_id"] in listed:
+                raise SystemExit(f"cascade exception listed twice: {item['work_id']}")
+            listed[item["work_id"]] = (exc, item)
+    problems = []
+    for wid in sorted(set(needed) - set(listed)):
+        problems.append(f"{wid} is DONE with open hard upstream {sorted(needed[wid])} but has no cascade exception")
+    for wid in sorted(set(listed) - set(needed)):
+        problems.append(f"stale cascade exception: {wid} has no open hard upstream (or is not DONE)")
+    for wid in sorted(set(listed) & set(needed)):
+        declared = set(listed[wid][1].get("open_upstream", []))
+        if declared != needed[wid]:
+            problems.append(f"{wid}: open_upstream {sorted(declared)} != computed {sorted(needed[wid])}")
+    if problems:
+        raise SystemExit("cascade exceptions out of date:\n  " + "\n  ".join(problems))
+    for wid, (exc, item) in listed.items():
+        text = (f"{exc['change_id']} temporary exception ({exc['decision']}): DONE kept while hard upstream "
+                f"{'/'.join(sorted(needed[wid]))} is open; {exc['production_gate']}")
+        if item.get("gate"):
+            text += f"; {item['gate']}"
+        text += f"; recompute after {exc['review_after']}"
+        gates.setdefault(wid, []).insert(0, text)
+        rows[wid]["change_refs"].append(exc["change_id"])
 
 
 def main(argv: list[str]) -> int:

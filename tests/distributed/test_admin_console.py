@@ -18,11 +18,12 @@ import pytest
 import requests
 from fastapi.testclient import TestClient
 
+import uao
 from uao.distributed.server import Replica, create_app
 
 from harness import wait_until
 
-WEB = Path(__file__).resolve().parents[2] / "src" / "uao" / "web"
+WEB = Path(uao.__file__).resolve().parent / "web"  # the files actually served (src/ or an installed wheel)
 STEP = {"id": "s", "capability": "uao.builtin.uppercase", "operation": "transform", "input": {"text": "hi"}}
 
 
