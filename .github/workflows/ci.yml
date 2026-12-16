@@ -101,7 +101,10 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:16
+        # Docker Hub refused anonymous pulls from the runner IP (toomanyrequests, main run 49896850146, two attempts).
+        # Same image from the ECR Public mirror of the Docker official images, pinned by digest; the digest equals
+        # Docker Hub's postgres:16 index on 2026-12-16 (TEST_EVIDENCE/governance/2026-12-16/postgres-image-digest.txt).
+        image: public.ecr.aws/docker/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -198,7 +201,10 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:16
+        # Docker Hub refused anonymous pulls from the runner IP (toomanyrequests, main run 49896850146, two attempts).
+        # Same image from the ECR Public mirror of the Docker official images, pinned by digest; the digest equals
+        # Docker Hub's postgres:16 index on 2026-12-16 (TEST_EVIDENCE/governance/2026-12-16/postgres-image-digest.txt).
+        image: public.ecr.aws/docker/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -240,7 +246,10 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:16
+        # Docker Hub refused anonymous pulls from the runner IP (toomanyrequests, main run 49896850146, two attempts).
+        # Same image from the ECR Public mirror of the Docker official images, pinned by digest; the digest equals
+        # Docker Hub's postgres:16 index on 2026-12-16 (TEST_EVIDENCE/governance/2026-12-16/postgres-image-digest.txt).
+        image: public.ecr.aws/docker/library/postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
         env:
           POSTGRES_PASSWORD: postgres
         ports:

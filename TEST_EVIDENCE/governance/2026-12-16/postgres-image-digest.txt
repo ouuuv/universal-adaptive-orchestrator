@@ -1,0 +1,6 @@
+# CI service image for PostgreSQL 16, checked 2026-12-16 (anonymous registry HEAD requests, OCI index)
+docker.io/library/postgres:16                 sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+public.ecr.aws/docker/library/postgres:16     sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+# reason for the switch: main CI run 49896850146 (c02563b), jobs package / distributed-postgres / admin-ui-smoke,
+# attempts 1 and 2: "docker pull postgres:16 ... toomanyrequests: too many failed login attempts for username or IP address".
+# No test ran in those jobs; the same tree (88fedfb) passed all checks as PR #35 head aa4a437 (run 49894648269).
