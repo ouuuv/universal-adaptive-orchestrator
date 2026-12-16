@@ -1,0 +1,37 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.16, pytest-9.2.0, pluggy-1.7.0 -- /tmp/o313/bin/python
+rootdir: /home/user/workspace/uao
+configfile: pyproject.toml
+plugins: anyio-4.16.0
+collecting ... collected 28 items
+
+tests/test_governance_matrix.py::test_matrix_is_valid_and_its_view_is_current PASSED [  3%]
+tests/test_governance_matrix.py::test_matrix_is_a_draft_until_the_owner_approves_it PASSED [  7%]
+tests/test_governance_matrix.py::test_every_decision_has_exactly_one_accountable_role_and_a_record PASSED [ 10%]
+tests/test_governance_matrix.py::test_required_decision_areas_are_covered PASSED [ 14%]
+tests/test_governance_matrix.py::test_the_implementer_is_never_accountable_for_closing_reviewing_or_releasing PASSED [ 17%]
+tests/test_governance_matrix.py::test_ot_write_approval_matches_the_code PASSED [ 21%]
+tests/test_governance_matrix.py::test_unassigned_roles_are_declared_not_invented PASSED [ 25%]
+tests/test_governance_matrix.py::test_validator_refuses_defects[<lambda>-exactly one accountable] PASSED [ 28%]
+tests/test_governance_matrix.py::test_validator_refuses_defects[<lambda>-undefined role 'ghost'] PASSED [ 32%]
+tests/test_governance_matrix.py::test_validator_refuses_defects[<lambda>-no responsible role] PASSED [ 35%]
+tests/test_governance_matrix.py::test_validator_refuses_defects[<lambda>-no record location] PASSED [ 39%]
+tests/test_governance_matrix.py::test_validator_refuses_defects[<lambda>-duplicate area] PASSED [ 42%]
+tests/test_governance_matrix.py::test_validator_refuses_defects[<lambda>-unknown platform roles] PASSED [ 46%]
+tests/test_governance_matrix.py::test_validator_refuses_defects[<lambda>-at least two levels] PASSED [ 50%]
+tests/test_governance_matrix.py::test_validator_refuses_defects[<lambda>-no time limit] PASSED [ 53%]
+tests/test_governance_matrix.py::test_validator_refuses_defects[<lambda>-is not a role] PASSED [ 57%]
+tests/test_governance_matrix.py::test_validator_refuses_defects[<lambda>-no escalation paths] PASSED [ 60%]
+tests/test_governance_matrix.py::test_a_stale_view_is_detected PASSED    [ 64%]
+tests/test_governance_matrix.py::test_owner_identity_conflict_is_recorded_not_resolved_by_the_implementer PASSED [ 67%]
+tests/test_governance_records.py::test_approved_charter_sections_are_unchanged PASSED [ 71%]
+tests/test_governance_records.py::test_an_edit_inside_sections_1_to_6_changes_the_pinned_hash_and_one_after_does_not PASSED [ 75%]
+tests/test_governance_records.py::test_p00_001_done_with_both_decision_records_and_nothing_else_closed_by_them PASSED [ 78%]
+tests/test_governance_records.py::test_builder_accepts_valid_done_and_ignores_open_items PASSED [ 82%]
+tests/test_governance_records.py::test_builder_refuses_done_without_valid_evidence[upd0-percent_complete 100] PASSED [ 85%]
+tests/test_governance_records.py::test_builder_refuses_done_without_valid_evidence[upd1-DONE without evidence] PASSED [ 89%]
+tests/test_governance_records.py::test_builder_refuses_done_without_valid_evidence[upd2-DONE without evidence] PASSED [ 92%]
+tests/test_governance_records.py::test_builder_refuses_done_without_valid_evidence[upd3-evidence path does not exist: docs/missing.md] PASSED [ 96%]
+tests/test_governance_records.py::test_builder_refuses_done_without_valid_evidence[upd4-evidence path does not exist: tests/nope.py] PASSED [100%]
+
+============================== 28 passed in 0.14s ==============================

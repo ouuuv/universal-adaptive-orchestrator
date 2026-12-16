@@ -76,8 +76,10 @@ def test_p00_001_done_with_both_decision_records_and_nothing_else_closed_by_them
     assert "A-1: APPROVED" in a1 and "لا يشمل ذلك اعتماد جميع FR/NFR تلقائياً" in a1
     directive = (DECISIONS / "2026-12-17_OWNER_DIRECTIVE_POST_a1c5ed7.md").read_text(encoding="utf-8")
     assert "OWNER EXPLICITLY APPROVES CLOSURE." in directive and "Do not close any other Work ID in this PR." in directive
-    # the directive's own change id closes exactly one item
-    assert [w for w, r in _active().items() if "ST-OWNER-2026-12-17" in r["change_refs"]] == ["UAO-P00-001"]
+    # the directive closes exactly one item; later items started under it (P00-002, ...) stay open
+    under = {w: r for w, r in _active().items() if "ST-OWNER-2026-12-17" in r["change_refs"]}
+    assert [w for w, r in under.items() if r["status"] == "DONE"] == ["UAO-P00-001"]
+    assert all(r["status"] != "DONE" for w, r in under.items() if w != "UAO-P00-001")
 
 
 def test_builder_accepts_valid_done_and_ignores_open_items(tmp_path):
