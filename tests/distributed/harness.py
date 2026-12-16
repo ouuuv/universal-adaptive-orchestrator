@@ -85,6 +85,34 @@ def pg_admin_url() -> str | None:
         return None
 
 
+_CREATED_DBS: list[str] = []
+
+
+def drop_test_databases() -> tuple[int, list[str]]:
+    """Drop every per-test PostgreSQL database created by this process.
+
+    Each PostgreSQL-backed test gets its own ``uao_t_*`` database. They used to be
+    left behind, and repeated local runs filled the disk (about 1,200 databases /
+    11 GB on PG16). Called from ``pytest_sessionfinish``; ``WITH (FORCE)`` closes
+    connections a test may still hold. Failures are reported, never raised.
+    """
+    admin = pg_admin_url()
+    if not admin or not _CREATED_DBS:
+        return 0, []
+    import psycopg
+
+    dropped, failed = 0, []
+    with psycopg.connect(admin, autocommit=True) as conn:
+        while _CREATED_DBS:
+            name = _CREATED_DBS.pop()
+            try:
+                conn.execute(f"DROP DATABASE IF EXISTS {name} WITH (FORCE)")
+                dropped += 1
+            except Exception as exc:  # pragma: no cover - diagnostic only
+                failed.append(f"{name}: {exc}")
+    return dropped, failed
+
+
 def new_store_url(kind: str, tmp_path: Path) -> str:
     if kind == "sqlite":
         return f"sqlite:///{tmp_path / 'uao.db'}"
@@ -95,6 +123,7 @@ def new_store_url(kind: str, tmp_path: Path) -> str:
     name = "uao_t_" + uuid.uuid4().hex[:12]
     with psycopg.connect(admin, autocommit=True) as conn:
         conn.execute(f"CREATE DATABASE {name}")
+    _CREATED_DBS.append(name)
     if "?" in admin:
         base, query = admin.split("?", 1)
         return base.rsplit("/", 1)[0] + "/" + name + "?" + query

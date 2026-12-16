@@ -1,0 +1,89 @@
+.......................................F.....FF                          [100%]
+=================================== FAILURES ===================================
+__________ test_node_cpu_reservation_limits_concurrent_claims[sqlite] __________
+
+env = <inproc.Env object at 0x7f25c193d340>
+
+    def test_node_cpu_reservation_limits_concurrent_claims(env):
+        """Node dimension: free slots are not enough; the CPU a dispatch reserves must fit the node."""
+        env.coordinator("A")
+        nid, node = env.node(slots=8, resources={"cpu": 2, "memory_mb": 4096})
+        wfs = [submit(env, [_step(resources={"cpu": 1, "memory_mb": 512})]) for _ in range(3)]
+        env.tick(2)
+        first = env.cp.claim(node, nid, 8)
+        assert len(first) == 2                               # 2 x 1 cpu fills the node; slots would allow 8
+        assert env.cp.claim(node, nid, 8) == []              # still full while both leases are held
+        env.cp.report(node, nid, {"dispatch_id": first[0]["dispatch_id"], "lease_token": first[0]["lease_token"],
+                                  "kind": "result", "payload": {"output": {"text": "X"}}})
+>       assert len(env.cp.claim(node, nid, 8)) == 1          # a finished lease frees its reservation
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 0 == 1
+E        +  where 0 = len([])
+E        +    where [] = claim(Principal(principal_id='prn_abf46cf9bba44eecb2e98224deebe42f', tenant_id='*', kind='node', name='n', roles={'node'}, attrs={'node_id': 'node_b0ca73fa8c7c4a42a54f2eb53188bfd6'}), 'node_b0ca73fa8c7c4a42a54f2eb53188bfd6', 8)
+E        +      where claim = <uao.distributed.control.ControlPlane object at 0x7f25c193ee70>.claim
+E        +        where <uao.distributed.control.ControlPlane object at 0x7f25c193ee70> = <inproc.Env object at 0x7f25c193d340>.cp
+
+tests/distributed/test_limits.py:180: AssertionError
+_ test_lease_loss_loop_on_non_idempotent_task_with_absent_effect_is_bounded[sqlite] _
+
+env = <inproc.Env object at 0x7f25c193c140>
+
+    def test_lease_loss_loop_on_non_idempotent_task_with_absent_effect_is_bounded(env):
+        """A non-idempotent task whose effect never began used to be retried forever on repeated lease loss."""
+        _effect_capability(env, "test.effect.loop", reconcile=True)
+        env.coordinator("A")
+        env.tick()
+        nid, node = env.node()
+        wf_id = submit(env, [{"id": "pay", "capability": "test.effect.loop", "operation": "post", "input": {},
+                              "max_attempts": 1}])
+        for _ in range(40):
+            env.tick(2)
+            env.cp.claim(node, nid, 1)                       # claimed but effect_begin never called (ABSENT)
+            _expire_all(env)
+            if wf(env, wf_id)["status"] == "FAILED":
+                break
+        t = task(env, wf_id, "pay")
+>       assert t["status"] == "FAILED" and t["error"]["code"] == "TOO_MANY_LEASE_LOSSES"
+E       AssertionError: assert ('QUEUED' == 'FAILED'
+E         
+E         - FAILED
+E         + QUEUED)
+
+tests/distributed/test_limits.py:256: AssertionError
+___ test_lease_loss_loop_on_reconcile_dispatch_escalates_to_a_human[sqlite] ____
+
+env = <inproc.Env object at 0x7f25c193ebd0>
+
+    def test_lease_loss_loop_on_reconcile_dispatch_escalates_to_a_human(env):
+        """A reconcile dispatch that keeps losing its lease used to be re-enqueued forever.
+    
+        The effect state is UNKNOWN, so the task must not fail (that could hide an applied
+        effect); after the lease-loss budget it is handed to a human instead.
+        """
+        _effect_capability(env, "test.effect.rloop", reconcile=True)
+        env.coordinator("A")
+        env.tick()
+        nid, node = env.node()
+        wf_id = submit(env, [{"id": "pay", "capability": "test.effect.rloop", "operation": "post", "input": {},
+                              "max_attempts": 1}])
+        env.tick()
+        [item] = env.cp.claim(node, nid, 1)
+        env.cp.effect_begin(node, nid, item)                 # effect may have been applied
+        for _ in range(40):
+            _expire_all(env)
+            env.tick(2)
+            if task(env, wf_id, "pay")["status"] == "NEEDS_RECONCILIATION":
+                break
+            env.cp.claim(node, nid, 1)
+        t = task(env, wf_id, "pay")
+>       assert t["status"] == "NEEDS_RECONCILIATION"
+E       AssertionError: assert 'RECONCILING' == 'NEEDS_RECONCILIATION'
+E         
+E         - NEEDS_RECONCILIATION
+E         + RECONCILING
+
+tests/distributed/test_limits.py:282: AssertionError
+=========================== short test summary info ============================
+FAILED tests/distributed/test_limits.py::test_node_cpu_reservation_limits_concurrent_claims[sqlite]
+FAILED tests/distributed/test_limits.py::test_lease_loss_loop_on_non_idempotent_task_with_absent_effect_is_bounded[sqlite]
+FAILED tests/distributed/test_limits.py::test_lease_loss_loop_on_reconcile_dispatch_escalates_to_a_human[sqlite]

@@ -1,0 +1,21 @@
+sF                                                                       [100%]
+=================================== FAILURES ===================================
+__ test_max_active_workflows_is_atomic_across_concurrent_submits[postgresql] ___
+
+env = <inproc.Env object at 0x7f3a7c1c1580>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f3a7b5040e0>
+
+    def test_max_active_workflows_is_atomic_across_concurrent_submits(env, monkeypatch):
+        if env.store.dialect != "postgresql":
+            pytest.skip("concurrent submit race needs PostgreSQL READ COMMITTED semantics")
+        active, outcomes = _race_two_submits(env, monkeypatch, {"max_active_workflows": 1})
+>       assert outcomes == ["Overloaded", "ok"]
+E       AssertionError: assert ['ok', 'ok'] == ['Overloaded', 'ok']
+E         
+E         At index 0 diff: 'ok' != 'Overloaded'
+E         Use -v to get more diff
+
+tests/distributed/test_limits.py:335: AssertionError
+=========================== short test summary info ============================
+FAILED tests/distributed/test_limits.py::test_max_active_workflows_is_atomic_across_concurrent_submits[postgresql]
+1 failed, 1 skipped, 92 deselected in 0.56s
