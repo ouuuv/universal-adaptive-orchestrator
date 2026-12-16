@@ -144,7 +144,8 @@
 | #36 | إصلاح سباق العرض في وحدة الإدارة (اكتُشف على #35) | `5414d9f` | بلا تغيير حالات | ذاتي؛ `TEST_EVIDENCE/admin-ui-render-race/README.md` |
 | #35 | UAO-P11-009 (مجموعة التقييم) | `c02563b` | `NOT_STARTED` → `IN_PROGRESS` (60%)؛ ليس `DONE`: المراجعة المستقلة لم تتم ولا توجد قدرات وكيل/نموذج | ذاتي؛ `TEST_EVIDENCE/p11-009/README.md` |
 | #37 | صورة PostgreSQL في CI من مرآة مثبتة بالبصمة | `a1c5ed7` | بلا تغيير حالات | ذاتي؛ `TEST_EVIDENCE/governance/2026-12-16/postgres-image-digest.txt` |
-| (هذا الطلب) | UAO-P00-001 (ميثاق المشروع) | يُسجل في الطلب التالي | `NOT_STARTED` → `DONE` 100% بقرار إغلاق صريح من المالك؛ لا تغيير لأي عنصر آخر | ذاتي؛ `roadmap/decisions/2026-12-17_OWNER_DIRECTIVE_POST_a1c5ed7.md` |
+| #38 | UAO-P00-001 (ميثاق المشروع) | `8f71e9c` | `NOT_STARTED` → `DONE` 100% بقرار إغلاق صريح من المالك؛ لا تغيير لأي عنصر آخر | ذاتي؛ `roadmap/decisions/2026-12-17_OWNER_DIRECTIVE_POST_a1c5ed7.md` |
+| (هذا الطلب) | UAO-P11-009 توسيع النطاق (نماذج ووكلاء اختبارية، مخرجات غير حتمية، معايير مرجعية وبشرية، أمان وتفويض، مزودون خارجيون مقيدون) | يُسجل في الطلب التالي | يبقى `IN_PROGRESS` (60% → 70%)؛ ليس `DONE`: المراجعة المستقلة والتسميات البشرية والمزود الحقيقي غائبة | ذاتي؛ `TEST_EVIDENCE/p11-009/scope-expansion/` |
 
 - موافقة `xuuux-voox` لم تُطلب ولم تُنتظر؛ الحساب للمالك وليس مراجعاً مستقلاً. كل التدقيقات ذاتية من الوكيل المنفذ وموسومة بذلك.
 - الفحوص الإلزامية على `main` صارت 11 بعد دمج #32 بإضافة `tests (py3.11)` و`tests (py3.13)` و`package` (قرار D-8)؛ قبل/بعد في `TEST_EVIDENCE/governance/2026-12-16/required-checks-*-cr0006.json`. وقبلها صارت 8 بإضافة `admin-ui-smoke`. ثبت الحجب: محاولة دمج #28 أثناء التشغيل رُفضت (`405: 7 of 8 required status checks are in progress`) و`isRequired=true` للفحص. الأدلة: `TEST_EVIDENCE/governance/2026-12-16/`. لم يُشغَّل فشل متعمد لأن قاعدة `protect-all-branches-history` تمنع حذف الفروع، فيبقى أي فرع تجريبي دائماً.

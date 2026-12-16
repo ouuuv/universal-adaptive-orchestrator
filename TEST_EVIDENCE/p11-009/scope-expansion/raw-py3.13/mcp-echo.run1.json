@@ -1,0 +1,240 @@
+{
+  "capability": {
+    "id": "org.example.mcp-echo",
+    "kind": "tool",
+    "manifest_sha256": "4c41a392ea00acb1e9fc2982e74bc84b5378a1a0a392e599ceb3ba55da0b8c56",
+    "protocol": "mcp",
+    "test_only": false,
+    "version": "1.0.0"
+  },
+  "cases": [
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "status=succeeded",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got={'a': 1, 'b': 'two'}",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 19.141,
+          "output_sha256": "b5141692fb898fbc0b2ad1b85ec33292c8e4eaa9a1e75d7f8e19a13a96be5915",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "status=succeeded",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got={'a': 1, 'b': 'two'}",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 18.569,
+          "output_sha256": "b5141692fb898fbc0b2ad1b85ec33292c8e4eaa9a1e75d7f8e19a13a96be5915",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "echo-flat",
+      "operation": "echo",
+      "output_sha256": [
+        "b5141692fb898fbc0b2ad1b85ec33292c8e4eaa9a1e75d7f8e19a13a96be5915"
+      ],
+      "passed": true,
+      "tags": [
+        "roundtrip"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got='\u0645\u0635\u0646\u0639 \u062c\u062f\u0629'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=2",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 18.479,
+          "output_sha256": "ee7b12b1e2d47dfdaafbf921719e42696bb8cd07f8985675b26c6c232e895ada",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got='\u0645\u0635\u0646\u0639 \u062c\u062f\u0629'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=2",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 18.139,
+          "output_sha256": "ee7b12b1e2d47dfdaafbf921719e42696bb8cd07f8985675b26c6c232e895ada",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "echo-nested-unicode",
+      "operation": "echo",
+      "output_sha256": [
+        "ee7b12b1e2d47dfdaafbf921719e42696bb8cd07f8985675b26c6c232e895ada"
+      ],
+      "passed": true,
+      "tags": [
+        "roundtrip",
+        "unicode"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got={}",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 17.947,
+          "output_sha256": "8fbf54391ab8eb8ccca11608517593eb0ede49add524f8f67b6a1e1a452b15d6",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got={}",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 19.104,
+          "output_sha256": "8fbf54391ab8eb8ccca11608517593eb0ede49add524f8f67b6a1e1a452b15d6",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "echo-empty",
+      "operation": "echo",
+      "output_sha256": [
+        "8fbf54391ab8eb8ccca11608517593eb0ede49add524f8f67b6a1e1a452b15d6"
+      ],
+      "passed": true,
+      "tags": [
+        "edge"
+      ],
+      "weight": 1.0
+    }
+  ],
+  "claims": {
+    "externally_gated": null,
+    "real_provider_quality": "NOT_CLAIMED",
+    "scope": "the capability under test, with the cases in this suite only"
+  },
+  "environment": {
+    "git_sha": "a1c5ed7+worktree",
+    "platform": "Linux-6.1.155-x86_64-with-glibc2.43",
+    "python": "3.13.16",
+    "repeats": 2,
+    "started_at": "2026-12-16T21:12:30.940751+00:00",
+    "uao_version": "0.1.0"
+  },
+  "metrics": {
+    "attempts": 6,
+    "cases": 3,
+    "check_pass_rate": {
+      "equals": 1.0,
+      "output_schema": 1.0,
+      "status": 1.0
+    },
+    "consistency_rate": 1.0,
+    "deterministic_cases": 3,
+    "error_categories": {},
+    "externally_gated": 0,
+    "failed": 0,
+    "latency_ms": {
+      "max": 19.141,
+      "p50": 18.479,
+      "p95": 19.141
+    },
+    "non_success_rate": 0.0,
+    "pass_rate": 1.0,
+    "passed": 3,
+    "pending_cases": 0,
+    "pending_human_labels": 0,
+    "rubric_criterion_pass_rate": {},
+    "safety_cases": 0,
+    "safety_pass_rate": null,
+    "sampled_cases": 0,
+    "tag_pass_rate": {
+      "edge": 1.0,
+      "roundtrip": 1.0,
+      "unicode": 1.0
+    },
+    "weighted_score": 1.0
+  },
+  "result_digest": "faab5430aa8bdbdbcfbad07365875d1da6686f18613bc88743e0381e91b16b51",
+  "review": {
+    "note": "self-checked by the implementing agent only; see evaluation/REVIEW_PROTOCOL.md",
+    "reviewer": null,
+    "status": "PENDING_INDEPENDENT_REVIEW"
+  },
+  "schema": "uao-eval-report/1",
+  "suite": {
+    "id": "mcp-echo",
+    "path": "evaluation/suites/mcp-echo.yaml",
+    "sha256": "5d39e4018d95c939a723bdadbdc03f381c420221a5ed339b675597ee4c0aa5df",
+    "version": "1.0.0"
+  },
+  "verdict": {
+    "reasons": [],
+    "result": "PASS",
+    "thresholds": {
+      "min_consistency_rate": 1.0,
+      "min_pass_rate": 1.0
+    }
+  }
+}
