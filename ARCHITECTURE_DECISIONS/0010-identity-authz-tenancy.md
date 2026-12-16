@@ -1,6 +1,7 @@
 # ADR-0010: Identity, RBAC + ABAC and tenant isolation
 
 - **Status:** accepted (2026-12-13). **Work IDs:** UAO-P08-001, UAO-P08-004, UAO-P08-101, UAO-P03-008.
+- **Owner approval:** approved by the owner on 2026-12-16 (CR-0006 / D-1, decision A-2), with this explicit scope: RBAC/ABAC as the **target** identity design. The open gaps of UAO-P08-001 (expiry and renewal, OIDC) remain. Record: `roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md`. Approval of the ADR does not close any work item.
 
 ## Decision
 - Principals: users/services (`uao_principals`, API keys stored as SHA-256

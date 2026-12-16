@@ -71,8 +71,8 @@ dependency_corrections:
       scaling, security and cost sections. ADRs 0007-0012 (the rest of P02-101) lack some of them and no
       approver is recorded, so P02-101 stays open. Soft "integrate-after".
     gate: >-
-      not production-ready before UAO-P02-101 is DONE; D-2 requires explicit owner approval of ADR-0006,
-      which is not yet recorded (open condition)
+      not production-ready before UAO-P02-101 is DONE; the D-2 condition (explicit owner approval of
+      ADR-0006) was met on 2026-12-16 (roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md, A-2)
   - change_id: CR-0006-E4
     work_id: UAO-P04-101
     demote_dependency: UAO-P04-001

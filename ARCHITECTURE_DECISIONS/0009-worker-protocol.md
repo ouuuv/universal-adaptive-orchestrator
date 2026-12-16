@@ -1,6 +1,7 @@
 # ADR-0009: Pull-based worker protocol, lease tokens and effect ledger
 
 - **Status:** accepted (2026-12-13). **Work IDs:** UAO-P06-102, UAO-P06-103, UAO-P06-105, UAO-P06-106.
+- **Owner approval:** approved by the owner on 2026-12-16 (CR-0006 / D-1, decision A-2), with this explicit scope: Pull workers, leases and the effect ledger. Record: `roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md`. Approval of the ADR does not close any work item.
 
 ## Decision
 - Workers are separate OS processes (`uao worker run`) that may run on any host
