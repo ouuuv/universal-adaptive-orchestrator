@@ -137,15 +137,18 @@ jobs:
           PY
           sha256sum dist/*
       - name: Install the wheel into a clean virtualenv
+        # The venv lives under /tmp, not $RUNNER_TEMP (/home/runner/...): security/sandbox.py binds the interpreter
+        # prefix read-only, so a venv under /home makes /home visible inside the sandbox and the sandbox tests fail.
+        # That is a known, open limit (TEST_EVIDENCE/cr-0006 F8, run 49871840995), not hidden by this choice.
         run: |
-          python -m venv "$RUNNER_TEMP/pkgvenv"
-          "$RUNNER_TEMP/pkgvenv/bin/python" -m pip install --upgrade pip
-          "$RUNNER_TEMP/pkgvenv/bin/python" -m pip install dist/uao-*.whl "pytest>=9.2.0" "httpx>=0.29.0" "psycopg[binary]>=3.2"
+          python -m venv "/tmp/uao-pkgvenv"
+          "/tmp/uao-pkgvenv/bin/python" -m pip install --upgrade pip
+          "/tmp/uao-pkgvenv/bin/python" -m pip install dist/uao-*.whl "pytest>=9.2.0" "httpx>=0.29.0" "psycopg[binary]>=3.2"
       - name: Smoke test outside the repository
         working-directory: ${{ runner.temp }}
         run: |
-          "$RUNNER_TEMP/pkgvenv/bin/uao" --help > /dev/null
-          "$RUNNER_TEMP/pkgvenv/bin/python" - <<'PY'
+          "/tmp/uao-pkgvenv/bin/uao" --help > /dev/null
+          "/tmp/uao-pkgvenv/bin/python" - <<'PY'
           import uao
           from uao.config import Settings
           assert "site-packages" in uao.__file__, uao.__file__
@@ -172,8 +175,8 @@ jobs:
           tar --exclude=./src --exclude=./dist -cf - . | tar -xf - -C "$RUNNER_TEMP/pkgtest"
           cd "$RUNNER_TEMP/pkgtest"
           test ! -e src
-          "$RUNNER_TEMP/pkgvenv/bin/python" -c "import uao, sys; assert 'site-packages' in uao.__file__; print(uao.__file__)"
-          "$RUNNER_TEMP/pkgvenv/bin/python" -m pytest -rA -p no:cacheprovider --junitxml="$GITHUB_WORKSPACE/pytest-package.xml" \
+          "/tmp/uao-pkgvenv/bin/python" -c "import uao, sys; assert 'site-packages' in uao.__file__; print(uao.__file__)"
+          "/tmp/uao-pkgvenv/bin/python" -m pytest -rA -p no:cacheprovider --junitxml="$GITHUB_WORKSPACE/pytest-package.xml" \
             --deselect tests/test_baseline_integrity.py::test_traceability_matrix_current_and_paths_exist
           # deselected on purpose: it checks that the traceability matrix cites existing src/ paths, a property of the
           # source tree (run in baseline-integrity and the tests jobs), not of the installed package
