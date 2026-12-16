@@ -653,18 +653,75 @@ def test_no_tenant_lock_is_taken_without_a_tenant_quota(env, monkeypatch):
         return original(self, tx, tenant_id, limit)
 
     monkeypatch.setattr(Coordinator, "_tenant_remaining", spy)
+    # Transaction-scoped advisory locks are released at commit, so pg_locks must be
+    # sampled *inside* the admitting transaction. _enqueue runs in that transaction
+    # after admission; single-bigint advisory keys (the tenant lock) have objsubid=1,
+    # two-int keys (the tenant+capability lock) have objsubid=2.
+    held: list[int] = []
+    original_enqueue = Coordinator._enqueue
+
+    def probe(self, tx, *args, **kwargs):
+        if env.store.dialect == "postgresql":
+            held.append(int(tx.scalar("SELECT COUNT(*) FROM pg_locks WHERE locktype='advisory'"
+                                      " AND objsubid=1 AND pid=pg_backend_pid() AND granted")))
+        return original_enqueue(self, tx, *args, **kwargs)
+
+    monkeypatch.setattr(Coordinator, "_enqueue", probe)
     env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks_per_workflow": 5})
     wf_id = submit(env, [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform"}])
     env.tick(2)
     assert _dispatched(env, wf_id) == 1
     assert calls == []                       # no tenant-wide admission path, so no tenant lock
     if env.store.dialect == "postgresql":
-        assert env.store.scalar("SELECT COUNT(*) FROM pg_locks WHERE locktype='advisory'") == 0
+        assert held and all(n == 0 for n in held)   # sampled inside the admitting transaction
+    held.clear()
     env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks": 5})
     submit(env, [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform"}])
     env.tick(2)
     assert calls and set(calls) == {"acme"}
+    if env.store.dialect == "postgresql":
+        assert held and all(n == 1 for n in held)   # the same probe does see the tenant lock
     env.cp.set_quotas(env.admin, "acme", {})
+
+
+@pytest.mark.parametrize("stored", [
+    '{"max_inflight_tasks": "3"}', '{"max_inflight_tasks": true}', '{"max_inflight_tasks": 1.5}',
+    '{"max_inflight_tasks": -1}', '{"max_inflight_tasks_per_capability": "2"}',
+    '{"max_inflight_tasks_per_workflow": false}', '[1, 2]', '{not json',
+])
+def test_invalid_stored_quota_fails_closed_at_admission(env, stored):
+    """P06-108: quotas stored before validate_quotas existed are enforced as 0, never coerced or ignored."""
+    env.coordinator("A")
+    wf_id = submit(env, [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform"}])
+    env.store.execute("UPDATE uao_tenants SET quotas_json=? WHERE tenant_id='acme'", (stored,))
+    env.tick(3)
+    assert _dispatched(env, wf_id) == 0
+    env.cp.set_quotas(env.admin, "acme", {})   # a valid rewrite restores admission
+    env.tick(3)
+    assert _dispatched(env, wf_id) == 1
+
+
+def test_invalid_stored_active_workflow_quota_fails_closed_at_submit(env):
+    """P06-108: a malformed stored max_active_workflows rejects submissions instead of int()-coercing."""
+    env.store.execute("UPDATE uao_tenants SET quotas_json=? WHERE tenant_id='acme'",
+                      ('{"max_active_workflows": "100"}',))
+    with pytest.raises(Overloaded):
+        submit(env, [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform"}])
+    env.cp.set_quotas(env.admin, "acme", {})
+    submit(env, [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform"}])
+
+
+def test_stored_quotas_normalisation():
+    from uao.distributed.control import stored_quotas
+    assert stored_quotas("t", None) == {}
+    assert stored_quotas("t", "") == {}
+    assert stored_quotas("t", "null") == {}
+    assert stored_quotas("t", '{"max_inflight_tasks": 0, "other": "x"}') == {"max_inflight_tasks": 0, "other": "x"}
+    assert stored_quotas("t", '{"max_inflight_tasks": null}') == {}
+    assert stored_quotas("t", {"max_inflight_tasks": 4}) == {"max_inflight_tasks": 4}
+    assert stored_quotas("t", '{"max_inflight_tasks": "4"}') == {"max_inflight_tasks": 0}
+    closed = stored_quotas("t", "{broken")
+    assert closed and set(closed.values()) == {0}
 
 
 def test_lowered_tenant_quota_below_inflight_blocks_new_admissions(env):
