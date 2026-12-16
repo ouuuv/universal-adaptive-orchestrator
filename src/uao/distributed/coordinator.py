@@ -36,7 +36,7 @@ from .common import (
     now,
     traceparent,
 )
-from .control import RuntimeConfig, event, outbox, scope_hash
+from .control import RuntimeConfig, event, outbox, scope_hash, stored_quotas
 from ..domain import humantasks
 from ..domain.service import execute_domain_op
 from .common import DistError
@@ -594,8 +594,7 @@ class Coordinator:
         # quotas / back-pressure: tenant in-flight limit
         tenant_id = task["tenant_id"]
         if tenant_id not in quota_cache:
-            quota_cache[tenant_id] = loads(
-                tx.scalar("SELECT quotas_json FROM uao_tenants WHERE tenant_id=?", (tenant_id,)), {})
+            quota_cache[tenant_id] = self._read_quotas(tx, tenant_id)
         quotas = quota_cache[tenant_id]
         if tenant_id not in inflight_cache:
             limit = quotas.get("max_inflight_tasks")
@@ -636,6 +635,10 @@ class Coordinator:
         if inflight_cache[tenant_id] > 0:
             inflight_cache[tenant_id] -= 1
         self._enqueue(tx, wf, task, t, kind="execute", tasks=tasks)
+
+    def _read_quotas(self, tx: Tx, tenant_id: str) -> dict:
+        """Tenant quotas for admission; malformed stored values fail closed (see ``stored_quotas``)."""
+        return stored_quotas(tenant_id, tx.scalar("SELECT quotas_json FROM uao_tenants WHERE tenant_id=?", (tenant_id,)))
 
     def _tenant_remaining(self, tx: Tx, tenant_id: str, limit: int) -> int:
         """Remaining tenant-wide in-flight capacity (``max_inflight_tasks``, UAO-P06-108).

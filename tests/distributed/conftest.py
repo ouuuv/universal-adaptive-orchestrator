@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from harness import Cluster, EffectSink, new_store_url, pg_admin_url  # noqa: E402
+from harness import Cluster, EffectSink, drop_test_databases, new_store_url, pg_admin_url  # noqa: E402
 
 KINDS = ["sqlite", "postgresql"]
 
@@ -18,6 +18,15 @@ KINDS = ["sqlite", "postgresql"]
 def pytest_collection_modifyitems(config, items):
     if os.environ.get("UAO_REQUIRE_PG") == "1" and not pg_admin_url():
         raise pytest.UsageError("UAO_REQUIRE_PG=1 but no PostgreSQL available")
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Drop the per-test PostgreSQL databases (set UAO_KEEP_TEST_DBS=1 to keep them for debugging)."""
+    if os.environ.get("UAO_KEEP_TEST_DBS") == "1":
+        return
+    dropped, failed = drop_test_databases()
+    if failed:
+        print(f"\nuao: could not drop {len(failed)} test database(s): {failed[:3]}", file=sys.stderr)
 
 
 @pytest.fixture(params=KINDS)

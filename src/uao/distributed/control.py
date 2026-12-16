@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import secrets
 from dataclasses import dataclass
@@ -56,6 +57,8 @@ INTEGER_QUOTA_KEYS = frozenset({
     "max_inflight_tasks_per_workflow",
 })
 
+log = logging.getLogger("uao.control")
+
 
 def validate_quotas(quotas: dict) -> dict:
     """Reject ambiguous quota values at the write boundary.
@@ -74,6 +77,46 @@ def validate_quotas(quotas: dict) -> dict:
             raise DistError(f"quota {key} must be a non-negative integer")
     return quotas
 
+
+
+_invalid_quota_warned: set[tuple[str, str]] = set()
+
+
+def stored_quotas(tenant_id: str, quotas_json: Any) -> dict:
+    """Read stored tenant quotas for enforcement, failing closed on malformed values.
+
+    ``validate_quotas`` guards the write path, but rows written before it existed
+    (or edited directly in the database) never went through it. An integer quota
+    that is not a non-negative ``int`` (``true``, ``"3"``, ``1.5``, ``-1``) is
+    enforced as ``0`` - full back-pressure - instead of being coerced with
+    ``int()``; ``null`` means "not set". A stored value that is not an object
+    (including unparseable JSON) fails closed for every integer quota key. A
+    warning is logged once per tenant/key per process.
+    """
+    corrupt = object()
+    raw = {} if quotas_json in (None, "") else loads(quotas_json, corrupt)
+    if raw is None:
+        raw = {}
+    if not isinstance(raw, dict):
+        _warn_invalid_quota(tenant_id, "*", quotas_json if raw is corrupt else raw)
+        return {key: 0 for key in INTEGER_QUOTA_KEYS}
+    quotas = dict(raw)
+    for key in INTEGER_QUOTA_KEYS:
+        if quotas.get(key) is None:
+            quotas.pop(key, None)
+            continue
+        value = quotas[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            _warn_invalid_quota(tenant_id, key, value)
+            quotas[key] = 0
+    return quotas
+
+
+def _warn_invalid_quota(tenant_id: str, key: str, value: Any) -> None:
+    if (tenant_id, key) not in _invalid_quota_warned:
+        _invalid_quota_warned.add((tenant_id, key))
+        log.warning("tenant %s has invalid stored quota %s=%r; enforcing it as 0 (fail closed)",
+                    tenant_id, key, value)
 
 @dataclass
 class RuntimeConfig:
@@ -481,7 +524,7 @@ class ControlPlane:
             tenant = tx.query_one("SELECT quotas_json FROM uao_tenants WHERE tenant_id=?", (tenant_id,))
             if not tenant:
                 raise NotFound("tenant not found")
-            quotas = loads(tenant["quotas_json"], {})
+            quotas = stored_quotas(tenant_id, tenant["quotas_json"])
             max_active = quotas.get("max_active_workflows")
             if max_active is not None:
                 active = tx.scalar(
