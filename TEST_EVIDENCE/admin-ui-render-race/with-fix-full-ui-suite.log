@@ -1,0 +1,105 @@
+............                                                             [100%]
+=============================== warnings summary ===============================
+../../../../tmp/o313/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /tmp/o313/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+--------------------------- Captured stdout teardown ---------------------------
+===== worker w1
+2026-12-16 20:02:40,831 INFO uao.worker node node_c5393bf2c1954cc2af3fc8f00a7f5adf registered (pool=default site=*)
+2026-12-16 20:03:00,576 INFO uao.worker shutdown requested: draining in-flight work
+2026-12-16 20:03:00,735 INFO uao.worker node drained; exiting
+
+===== replica r0 http://127.0.0.1:35961
+2026-12-16 20:02:40,504 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-user/pytest-66/test_admin_console_smoke_on_th0/uao.db (stall=5.0s)
+2026-12-16 20:02:40,514 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_admin_console_smoke_on_th0/admin.tok
+2026-12-16 20:02:40,516 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+2026-12-16 20:02:40,516 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+2026-12-16 20:02:40,516 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+2026-12-16 20:02:40,516 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+2026-12-16 20:02:40,516 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+2026-12-16 20:02:40,516 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+2026-12-16 20:02:40,516 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+2026-12-16 20:02:40,516 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+
+--------------------------- Captured stdout teardown ---------------------------
+===== worker w1
+2026-12-16 20:03:02,436 INFO uao.worker node node_dc27969ba88f42c795edec3b63be754e registered (pool=default site=*)
+2026-12-16 20:03:22,276 INFO uao.worker shutdown requested: draining in-flight work
+2026-12-16 20:03:22,393 INFO uao.worker node drained; exiting
+
+===== replica r0 http://127.0.0.1:51049
+2026-12-16 20:03:02,135 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_admin_console_smoke_on_th1/admin.tok
+2026-12-16 20:03:02,141 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+2026-12-16 20:03:02,141 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+2026-12-16 20:03:02,142 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+2026-12-16 20:03:02,142 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+2026-12-16 20:03:02,142 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+2026-12-16 20:03:02,143 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+2026-12-16 20:03:02,143 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+2026-12-16 20:03:02,143 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+
+--------------------------- Captured stdout teardown ---------------------------
+===== replica r0 http://127.0.0.1:42825
+2026-12-16 20:03:23,526 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-user/pytest-66/test_a_slow_earlier_view_never0/uao.db (stall=5.0s)
+2026-12-16 20:03:23,536 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_a_slow_earlier_view_never0/admin.tok
+2026-12-16 20:03:23,537 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+2026-12-16 20:03:23,538 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+2026-12-16 20:03:23,538 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+2026-12-16 20:03:23,538 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+2026-12-16 20:03:23,538 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+2026-12-16 20:03:23,538 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+2026-12-16 20:03:23,538 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+2026-12-16 20:03:23,538 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+
+--------------------------- Captured stdout teardown ---------------------------
+===== replica r0 http://127.0.0.1:37503
+2026-12-16 20:03:26,667 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_a_slow_earlier_view_never1/admin.tok
+2026-12-16 20:03:26,673 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+2026-12-16 20:03:26,674 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+2026-12-16 20:03:26,674 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+2026-12-16 20:03:26,674 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+2026-12-16 20:03:26,674 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+2026-12-16 20:03:26,675 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+2026-12-16 20:03:26,675 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+2026-12-16 20:03:26,675 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+
+____ test_console_is_served_with_strict_headers_and_no_inline_code[sqlite] _____
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_console_is_served_with_st0/admin.tok
+__ test_console_is_served_with_strict_headers_and_no_inline_code[postgresql] ___
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_console_is_served_with_st1/admin.tok
+_________ test_every_route_the_console_calls_exists_in_the_api[sqlite] _________
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_every_route_the_console_c0/admin.tok
+_______ test_every_route_the_console_calls_exists_in_the_api[postgresql] _______
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_every_route_the_console_c1/admin.tok
+_________ test_tenant_list_and_usage_respect_tenant_boundaries[sqlite] _________
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_tenant_list_and_usage_res0/admin.tok
+_______ test_tenant_list_and_usage_respect_tenant_boundaries[postgresql] _______
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_tenant_list_and_usage_res1/admin.tok
+_ test_tenant_usage_reports_committed_and_consumed_cost_against_quotas[sqlite] _
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_tenant_usage_reports_comm0/admin.tok
+_ test_tenant_usage_reports_committed_and_consumed_cost_against_quotas[postgresql] _
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-user/pytest-66/test_tenant_usage_reports_comm1/admin.tok
+=========================== short test summary info ============================
+PASSED tests/distributed/test_admin_console_browser.py::test_admin_console_smoke_on_the_real_api[sqlite]
+PASSED tests/distributed/test_admin_console_browser.py::test_admin_console_smoke_on_the_real_api[postgresql]
+PASSED tests/distributed/test_admin_console_browser.py::test_a_slow_earlier_view_never_overwrites_the_current_one[sqlite]
+PASSED tests/distributed/test_admin_console_browser.py::test_a_slow_earlier_view_never_overwrites_the_current_one[postgresql]
+PASSED tests/distributed/test_admin_console.py::test_console_is_served_with_strict_headers_and_no_inline_code[sqlite]
+PASSED tests/distributed/test_admin_console.py::test_console_is_served_with_strict_headers_and_no_inline_code[postgresql]
+PASSED tests/distributed/test_admin_console.py::test_every_route_the_console_calls_exists_in_the_api[sqlite]
+PASSED tests/distributed/test_admin_console.py::test_every_route_the_console_calls_exists_in_the_api[postgresql]
+PASSED tests/distributed/test_admin_console.py::test_tenant_list_and_usage_respect_tenant_boundaries[sqlite]
+PASSED tests/distributed/test_admin_console.py::test_tenant_list_and_usage_respect_tenant_boundaries[postgresql]
+PASSED tests/distributed/test_admin_console.py::test_tenant_usage_reports_committed_and_consumed_cost_against_quotas[sqlite]
+PASSED tests/distributed/test_admin_console.py::test_tenant_usage_reports_committed_and_consumed_cost_against_quotas[postgresql]
