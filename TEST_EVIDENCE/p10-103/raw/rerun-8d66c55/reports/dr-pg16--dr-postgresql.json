@@ -1,0 +1,65 @@
+{
+  "backup_interval_s": 3.0,
+  "backups": [
+    {
+      "bytes": 105418,
+      "file": "backup-0.jsonl.gz",
+      "rows": 1320,
+      "seconds": 0.766
+    },
+    {
+      "bytes": 215215,
+      "file": "backup-1.jsonl.gz",
+      "rows": 2635,
+      "seconds": 0.712
+    },
+    {
+      "bytes": 337774,
+      "file": "backup-2.jsonl.gz",
+      "rows": 4059,
+      "seconds": 0.784
+    }
+  ],
+  "integrity": {
+    "all_restored_succeeded": true,
+    "audit_verify": {
+      "head": "a73079ba1f9d696012bcc6b732bea9a8d3f60472d2defabb04d29da891d5c861",
+      "ok": true,
+      "records": 354,
+      "seq": 354
+    },
+    "backup_rows": 4059,
+    "checksum_and_counts_verified_by_restore": true,
+    "corrupt_backup_refused": true,
+    "effect_keys": 171,
+    "effect_keys_redelivered_after_restore": 35,
+    "effect_states_at_restore": {
+      "APPLIED": 133
+    },
+    "external_effects_without_record_after_restore": 0,
+    "non_empty_target_refused": true,
+    "open_at_restore_then_succeeded": 73,
+    "restored_rows": 4059,
+    "restored_workflows": 170
+  },
+  "load": {
+    "acknowledged": 220,
+    "client_errors": 0,
+    "submit_pause_s": 0.05
+  },
+  "rpo": {
+    "lost_acknowledged_workflows": 50,
+    "lost_before_snapshot_start": 0,
+    "newest_surviving_ack_before_failure_s": 3.298,
+    "window_lower_bound_s": 3.0,
+    "window_upper_bound_s": 3.784
+  },
+  "rto": {
+    "excludes": "failure detection / operator decision time",
+    "restore_internal_s": 0.472,
+    "restore_s": 0.876,
+    "to_first_new_workflow_succeeded_s": 11.922,
+    "to_ready_all_partitions_s": 5.543
+  },
+  "store": "postgresql"
+}
