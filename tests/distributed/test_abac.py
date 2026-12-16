@@ -257,3 +257,34 @@ def test_audit_listing_is_site_scoped_for_restricted_auditors(env):
     assert seen and {(r["resource_type"], r["resource_id"]) for r in seen} == {("workflow", wf1)}
     assert len(env.cp.visible_audit_rows(principal(env, ["auditor"]), rows)) == len(rows)
     assert wf2 not in {r["resource_id"] for r in seen}
+
+
+def test_tenant_usage_aggregates_are_site_scoped(env):
+    """UAO-P08-004 / UAO-P09-101: a site-restricted principal must not learn counts or costs of other sites
+    (or of site-less / legacy workflows) through the tenant usage aggregate. Unrestricted readers keep the
+    tenant-wide view."""
+    s1, _ = two_sites(env)
+    submitter = principal(env, ["submitter"])
+    wf1 = _wf(env, submitter, "plant1")["workflow_id"]
+    wf2 = _wf(env, submitter, "plant2")["workflow_id"]
+    wf_any = _wf(env, submitter, "*")["workflow_id"]
+    legacy = _wf(env, submitter, "plant1")["workflow_id"]
+    env.store.execute("DELETE FROM uao_workflow_sites WHERE workflow_id=?", (legacy,))   # pre-migration row
+    for wf, cost in ((wf1, 1.0), (wf2, 20.0), (wf_any, 300.0), (legacy, 4000.0)):
+        env.store.execute("UPDATE uao_workflows SET usage_json=? WHERE workflow_id=?", (f'{{"cost": {cost}}}', wf))
+
+    op1 = principal(env, ["operator"], sites=[s1])
+    scoped = env.cp.tenant_usage(op1, "acme")
+    assert sum(scoped["workflows"]["by_status"].values()) == 1
+    assert scoped["cost"]["consumed_total"] == 1.0
+    assert scoped["scope"] == {"site_restricted": True}
+
+    no_sites = principal(env, ["operator"], sites=[])                  # restricted to nothing: sees nothing
+    empty = env.cp.tenant_usage(no_sites, "acme")
+    assert empty["workflows"]["by_status"] == {} and empty["cost"]["consumed_total"] == 0.0
+
+    for reader in (principal(env, ["operator"]), env.admin):          # unrestricted view is unchanged
+        full = env.cp.tenant_usage(reader, "acme")
+        assert sum(full["workflows"]["by_status"].values()) == 4
+        assert full["cost"]["consumed_total"] == 4321.0
+        assert full["scope"] == {"site_restricted": False}

@@ -377,11 +377,21 @@ class ControlPlane:
         row = self.store.query_one("SELECT tenant_id, quotas_json FROM uao_tenants WHERE tenant_id=?", (tenant_id,))
         if not row:
             raise NotFound("tenant not found")
+        # site scope (ADR-0025/0026, UAO-P08-004): a site-restricted reader aggregates only the workflows it may
+        # read one by one; other sites, site-less and legacy (no uao_workflow_sites rows) workflows fail closed
+        labels = self._site_labels(self.store, actor)
+        sql, params = "SELECT status, budget_json, usage_json FROM uao_workflows WHERE tenant_id=?", [tenant_id]
+        if labels is not None:
+            if labels:
+                clause, extra = site_scope.workflow_clause(labels, "uao_workflows.workflow_id")
+                sql += " AND " + clause
+                params.extend(extra)
+            else:
+                sql += " AND 1=0"
         by_status: dict[str, int] = {}
         committed = consumed = active_consumed = 0.0
         active = malformed = 0
-        for wf in self.store.query("SELECT status, budget_json, usage_json FROM uao_workflows WHERE tenant_id=?",
-                                   (tenant_id,)):
+        for wf in self.store.query(sql, params):
             by_status[wf["status"]] = by_status.get(wf["status"], 0) + 1
             cost = _charged_cost(wf["usage_json"])
             if cost is None:   # malformed stored value: reported, never a 500 and never summed as a number
@@ -393,6 +403,7 @@ class ControlPlane:
                 active_consumed += cost
                 committed += _committed_cost(loads(wf["budget_json"], {}))
         return {"tenant_id": tenant_id, "quotas": loads(row["quotas_json"], {}),
+                "scope": {"site_restricted": labels is not None},
                 "workflows": {"active": active, "by_status": by_status},
                 "cost": {"committed_active": committed, "consumed_active": active_consumed,
                          "consumed_total": consumed, "malformed_usage_records": malformed}}
