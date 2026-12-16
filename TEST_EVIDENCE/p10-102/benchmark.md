@@ -6,7 +6,7 @@ A-12.10 (graduated load, p50/p95/p99, throughput, CPU/RAM, recovery time).
 
 - Tool: `tools/perf_bench.py`. It reuses the process harness `tests/distributed/harness.py` instead of
   duplicating it.
-- Raw output of the recorded run:
+- Raw output of the recorded run (`raw/`; an earlier full run is kept as supplementary evidence in `raw-prev-679ac8f/`):
   - `raw/result.json`: every per-repeat measurement, the environment and the configuration.
   - `raw/report.md`: tables generated from the JSON.
   - `raw/run.log`: console output.
@@ -33,9 +33,16 @@ results below are measurements only. They are not compared with a threshold and 
 | Python | 3.14.8 (venv), psycopg 3.3.10 |
 | SQLite | 3.53.1, file database in WAL mode |
 | PostgreSQL | 18.7 (Ubuntu package), local, TCP 127.0.0.1, default server settings. CI uses PostgreSQL 16; these numbers are for 18.7 |
-| project | `uao` 0.1.0 at `bb2438e5adcfb364fadf87cd7da1a4e247bd51e4` (main), plus the uncommitted tool |
-| code that produced the numbers | `tools/perf_bench.py` sha256 `2a0fe36d…faa7f0`, `tests/distributed/harness.py` sha256 `b54f122f…4dfe` (full hashes in `result.json`; identical to the files committed in this PR) |
-| run | 2026-12-16 14:24:22Z → 14:41:26Z, load average at start 0.48 |
+| project | `uao` 0.1.0. `result.json` records `git_sha` `8e1db232930c9abac779c7d351cf85ab2718393c` (this PR branch on top of main `bb2438e5`) with `git_dirty: true`: the only code change was the uncommitted Python 3.12 sampler fix in `tools/perf_bench.py`, which is committed in the next commit. The evidence files were also uncommitted |
+| code that produced the numbers | `tools/perf_bench.py` sha256 `46e3ff78…9f54bc9`, `tests/distributed/harness.py` sha256 `b54f122f…4dfe` (full hashes in `result.json`; identical to the files committed in this PR) |
+| run | 2026-12-16 15:04:00Z → 15:20:46Z, load average at start 0.48 |
+
+### Earlier full run (supplementary, `raw-prev-679ac8f/`)
+
+- This is a complete run of the same configuration, made 40 minutes earlier: 14:24:22Z → 14:41:26Z, tool sha256 `2a0fe36d…faa7f0`, committed at `679ac8f`.
+- That tool version failed on Python 3.12: `ResourceSampler._stop` shadowed `threading.Thread._stop` (CI failure on PR #31). The only code difference between the two runs is renaming that attribute, which does not change any measurement.
+- The earlier run is kept because it contains the one slow worker recovery (10.5 s, see the findings below). Its other numbers agree with the recorded run, with throughput and latency medians within a few percent.
+- Primary evidence is `raw/`; `raw-prev-679ac8f/` is supplementary.
 
 ## What runs and how it is measured
 
@@ -87,112 +94,101 @@ results below are measurements only. They are not compared with a threshold and 
 
 ## Results (from `raw/report.md`; median [min–max] over 3 repeats)
 
-### Throughput and end-to-end latency
+### Throughput
 
 | clients | SQLite wf/s | SQLite tasks/s | SQLite req/s | PG wf/s | PG tasks/s | PG req/s |
 |---|---|---|---|---|---|---|
-| 1 | 1.25 [1.25–1.25] | 3.75 | 18.5 | 1.25 [1.25–1.25] | 3.75 | 18.1 |
-| 4 | 5.00 [5.00–5.00] | 15.00 | 70.3 | 5.05 [5.00–5.10] | 15.15 | 69.0 |
-| 8 | 10.00 [10.00–10.00] | 30.00 | 133.2 | 10.10 [10.00–10.30] | 30.30 | 122.3 |
-| 16 | **13.05** [13.05–13.30] | 39.15 | 205.7 | **10.75** [10.05–10.75] | 32.25 | 176.0 |
-| 32 | 10.70 [9.75–10.70] | 32.10 | 256.9 | 7.85 [7.20–7.90] | 23.55 | 214.9 |
+| 1 | 1.25 [1.25–1.25] | 3.75 | 18.6 | 1.25 [1.25–1.25] | 3.75 | 18.2 |
+| 4 | 5.00 [5.00–5.00] | 15.00 | 70.8 | 5.05 [5.00–5.05] | 15.15 | 69.2 |
+| 8 | 10.00 [10.00–10.00] | 30.00 | 131.2 | 10.05 [10.05–10.15] | 30.15 | 122.7 |
+| 16 | **13.25** [13.15–13.40] | 39.75 | 210.1 | **10.60** [10.50–10.75] | 31.80 | 173.1 |
+| 32 | 10.65 [10.55–10.75] | 31.95 | 259.8 | 7.00 [6.45–7.75] | 21.00 | 213.8 |
 
-Across the 30 measurement windows: 0 failed workflows, 0 client errors and 0 non-2xx responses.
+Across the 30 measurement windows there were 0 failed workflows, 0 client errors and 0 non-2xx responses.
 
-| clients | SQLite e2e server p50 / p95 / p99 (ms) | SQLite orchestration p50 / p95 / p99 | PG e2e server p50 / p95 / p99 | PG orchestration p50 / p95 / p99 |
+### End-to-end and orchestration latency (ms)
+
+| clients | SQLite e2e server p50 / p95 / p99 | SQLite orchestration p50 / p95 / p99 | PG e2e server p50 / p95 / p99 | PG orchestration p50 / p95 / p99 |
 |---|---|---|---|---|
-| 1 | 770 / 792 / 793 | 739 / 765 / 767 | 758 / 784 / 788 | 719 / 746 / 750 |
-| 4 | 757 / 787 / 791 | 707 / 739 / 749 | 752 / 799 / 812 | 690 / 740 / 766 |
-| 8 | 748 / 786 / 793 | 683 / 725 / 744 | 726 / 822 / 928 | 630 / 736 / 847 |
-| 16 | 1207 / 1389 / 1418 | 1089 / 1293 / 1324 | 1414 / 1760 / 1854 | 1262 / 1563 / 1679 |
-| 32 | 2886 / 3416 / 3598 | 2669 / 3219 / 3349 | 4006 / 4549 / 4743 | 3713 / 4282 / 4479 |
+| 1 | 768 / 789 / 792 | 736 / 762 / 766 | 759 / 788 / 794 | 722 / 751 / 762 |
+| 4 | 764 / 788 / 793 | 711 / 743 / 752 | 745 / 802 / 813 | 682 / 735 / 761 |
+| 8 | 747 / 786 / 800 | 680 / 726 / 740 | 730 / 834 / 964 | 632 / 738 / 843 |
+| 16 | 1208 / 1392 / 1430 | 1106 / 1299 / 1354 | 1389 / 1740 / 1866 | 1236 / 1587 / 1706 |
+| 32 | 2865 / 3393 / 3607 | 2665 / 3183 / 3388 | 4288 / 4807 / 4934 | 4011 / 4493 / 4669 |
 
-API latency at 1 → 32 clients:
+### API latency, 1 → 32 clients (ms)
 
-| store | submit p95 (ms) | poll p95 (ms) |
+| store | submit p95 | poll p95 |
 |---|---|---|
-| SQLite | 13 → 133 | 11 → 117 |
-| PostgreSQL | 12 → 175 | 14 → 150 |
+| SQLite | 13 → 144 | 11 → 120 |
+| PostgreSQL | 14 → 175 | 12 → 149 |
 
-All other stages (`submit_to_first_enqueue`, `task_dispatch_wait`, `task_apply_wait`, `worker_side_sum`) are
-in `raw/report.md`.
+All stages (`submit_to_first_enqueue`, `task_dispatch_wait`, `task_apply_wait` and `worker_side_sum`) are in `raw/report.md`.
 
-### CPU and memory (16 clients, near the throughput peak; all levels in `raw/report.md`)
+### CPU and memory at 16 clients (near the throughput peak; all levels in `raw/report.md`)
 
 | role | SQLite CPU % host | SQLite RSS max MB | SQLite PSS max MB | PG CPU % host | PG RSS max MB | PG PSS max MB |
 |---|---|---|---|---|---|---|
-| replica | 67.0 | 86.8 | 75.5 | 64.6 | 82.8 | 69.3 |
-| workers (2) | 3.3 | 103.1 | 76.7 | 3.0 | 103.1 | 77.5 |
-| postgres (all backends) | — | — | — | 9.0 | 1468 (shared buffers counted per backend) | 169.5 |
-| client (load generator) | 9.7 | 70.6 | 56.1 | 10.8 | 71.9 | 56.3 |
+| replica | 66.2 | 85.9 | 75.0 | 63.7 | 82.4 | 69.3 |
+| workers (2) | 3.3 | 103.1 | 76.7 | 3.0 | 103.0 | 77.5 |
+| postgres (all backends) | — | — | — | 9.2 | 2434 (shared buffers counted per backend) | 254.8 |
+| client (load generator) | 9.4 | 69.5 | 55.1 | 12.0 | 71.3 | 55.8 |
 
-### Recovery (seconds after SIGKILL; 3 runs each, 0 in-flight workflows lost, 0 missing measurements)
+### Recovery (seconds after SIGKILL; 3 runs per scenario, 0 in-flight workflows lost, 0 missing measurements)
 
 | step | SQLite | PostgreSQL |
 |---|---|---|
-| replica: `/health` answers | 0.55 [0.53–0.56] | 0.66 [0.64–0.66] |
-| replica: ready, owns all 16 partitions | 4.93 [4.92–4.95] | 5.05 [5.05–5.06] |
-| replica: new workflow SUCCEEDED | 5.33 [5.32–5.35] | 5.29 [5.29–5.47] |
-| replica: in-flight workflows terminal | 5.34 [5.33–5.36] | 5.31 [5.30–5.48] |
-| worker: new process re-registered | 0.33 [0.31–0.35] | 0.36 [0.33–1.17] |
-| worker: restarted node finished a new task | 1.16 [0.72–**10.54**] | 0.94 [0.71–1.19] |
-| worker: new workflow SUCCEEDED (any worker) | 0.74 [0.59–0.74] | 0.76 [0.75–1.40] |
-| worker: in-flight workflows terminal | 1.25 [0.76–**10.58**] | 1.00 [0.77–2.10] |
+| replica: `/health` answers | 0.55 [0.55–0.55] | 0.67 [0.65–0.69] |
+| replica: ready, owns all 16 partitions | 5.13 [4.95–5.14] | 5.06 [5.03–5.09] |
+| replica: new workflow SUCCEEDED | 5.52 [5.35–5.54] | 5.30 [5.29–5.32] |
+| replica: in-flight workflows terminal | 5.53 [5.36–5.54] | 5.31 [5.30–5.33] |
+| worker: new process re-registered | 0.36 [0.35–0.44] | 0.41 [0.37–0.42] |
+| worker: restarted node finished a new task | 0.73 [0.73–1.54] | 0.70 [0.55–0.74] |
+| worker: new workflow SUCCEEDED (any worker) | 0.74 [0.74–0.74] | 0.77 [0.72–0.83] |
+| worker: in-flight workflows terminal | 0.76 [0.75–1.63] | 0.80 [0.77–0.87] |
+
+In the earlier run (`raw-prev-679ac8f/`), one of the 6 worker recoveries (SQLite, repeat 3) took **10.54 s** until the restarted node finished a task and **10.58 s** until the in-flight work was terminal. Across both runs, that is 1 slow case in 12 worker recoveries.
 
 ## Interpretation (what the numbers show on this host, and what they do not)
 
-1. **Latency at low load is dominated by the runtime's polling intervals, not by work.**
-   - At 1–8 clients, a 3-task workflow takes about 750–790 ms server-side, of which the worker side is only
-     30–70 ms.
-   - Each task waits for the coordinator tick (0.2 s), visible as `task_apply_wait` ≈ 125–190 ms, and for the
-     worker claim poll (0.1 s when idle), visible as `task_dispatch_wait` p95 ≈ 100 ms. The first enqueue
-     also waits for a tick.
-   - So the low-load latency is a function of `UAO_TICK_INTERVAL` and the worker poll. It does not reflect
-     CPU cost.
-2. **Throughput grows linearly up to 8 clients and peaks around 16 clients.**
-   - The peak is about 13 wf/s on SQLite and 10.75 wf/s on PostgreSQL 18.7.
-   - It then **decreases at 32 clients** (10.7 and 7.85 wf/s) while latency rises steeply. Queueing shows up
-     in `task_dispatch_wait` (SQLite p50: 48 ms at 8 clients, 223 ms at 16, 731 ms at 32).
-   - At 16–32 clients the replica process uses 65–75% of the 2-CPU host, the load generator another 10–13%
-     and PostgreSQL about 9%. So the host CPU is close to fully used, and the load generator competes with
-     the system under test.
-   - The decrease past the peak coincides with more poll traffic: requests/s keeps rising while
-     workflows/s falls. **Its cause was not isolated** (replica CPU, the GIL, client polling or database
-     contention). It needs a profile or a run with the load generator on another machine.
-3. **The PostgreSQL numbers are lower than SQLite here.** They are not a statement about PostgreSQL in
-   general: the server ran with default settings on the same 2 CPUs, at version 18.7 rather than the 16 used
-   in CI.
-4. **Replica recovery is about 5 s, and readiness waits for the partition TTL.**
-   - `/health` answers after about 0.55–0.66 s (process start).
-   - Owning all partitions takes ≈ `UAO_PARTITION_TTL` (5 s): the restarted replica, even with the same id,
-     reacquires its partitions only after the leases written by the killed process expire.
-   - Measured consequence: with the defaults, a single-replica deployment is unavailable for writes for
-     ≈ 5 s after a crash, plus the supervisor's restart delay, which is not measured here.
-5. **Worker recovery is usually under 1.3 s, but one run in six took 10.5 s (SQLite, repeat 3). This is
-   reported, not hidden.**
+1. **At low load, latency is dominated by the runtime's polling intervals, not by work.**
+   - At 1–8 clients, a 3-task workflow takes about 730–770 ms server-side (p50), of which the worker side is only 28–93 ms.
+   - Each task waits for the coordinator tick (0.2 s). This shows as `task_apply_wait` p50/p95 of about 110–160 / 175–185 ms.
+   - Each task also waits for the worker claim poll (0.1 s when idle). This shows as `task_dispatch_wait` p95 of about 95–120 ms.
+   - The first enqueue also waits for a tick.
+   - So low-load latency is a function of `UAO_TICK_INTERVAL` and the worker poll, not of CPU cost.
+2. **Throughput grows linearly up to 8 clients and peaks around 16.**
+   - The peak is about 13.25 wf/s on SQLite and 10.6 wf/s on PostgreSQL 18.7.
+   - It then **decreases at 32 clients**, to 10.65 and 7.0 wf/s, while latency rises steeply. The queueing is visible in `task_dispatch_wait` p50: on SQLite 48 ms at 8 clients, 215 ms at 16 and 724 ms at 32.
+   - At 16–32 clients the host CPU is close to fully used: the replica uses 64–75% of the 2-CPU host, the load generator another 9–14%, and PostgreSQL about 8–9%. The load generator therefore competes with the system under test.
+   - The decrease past the peak coincides with more poll traffic: requests/s keep rising while workflows/s fall.
+   - **The cause was not isolated.** Candidates are replica CPU, the GIL, client polling and database contention. Isolating it needs a profile or a load generator on another machine.
+3. **The PostgreSQL numbers are lower than SQLite here.** That is not a statement about PostgreSQL in general: the server ran with default settings, on the same 2 CPUs, at version 18.7 rather than the 16 used in CI.
+4. **Replica recovery takes about 5.3–5.5 s, and readiness waits for the partition TTL.**
+   - `/health` answers after about 0.55–0.67 s, which is the process start.
+   - Owning all partitions takes about `UAO_PARTITION_TTL` (5 s). Even with the same id, the restarted replica gets its partitions back only after the leases written by the killed process expire.
+   - Measured consequence: with the defaults, a single-replica deployment cannot accept writes for about 5 s after a crash, plus the supervisor's restart delay, which is not measured here.
+5. **Worker recovery is usually under 1.7 s, but 1 run in 12 took 10.5 s. This is reported, not hidden.**
    - Cause, from the code:
-     - On re-registration, the new process does not release the dispatches still LEASED to its node id by
-       the killed process.
-     - `claim()` computes free slots as `slots − held`, where `held` counts those stale leases.
-     - The tasks are reclaimed only when the lease expires (`UAO_LEASE_TTL` = 10 s,
-       `coordinator._reclaim_expired`).
-   - So in-flight work of a killed worker, and part of the restarted worker's capacity, can wait up to the
-     lease TTL. Other workers keep serving new work meanwhile: a new workflow succeeded within 0.6–1.4 s in
-     every run.
-   - Recorded as a finding for follow-up. Runtime behaviour was **not** changed in this item.
+     - On re-registration, the new process does not release the dispatches still LEASED to its node id by the killed process.
+     - `claim()` computes free slots as `slots − held`, and `held` counts those stale leases.
+     - The tasks are reclaimed only when the lease expires (`UAO_LEASE_TTL` = 10 s, `coordinator._reclaim_expired`).
+   - So the in-flight work of a killed worker, and part of the restarted worker's capacity, can wait up to the lease TTL.
+   - Other workers keep serving new work meanwhile: a new workflow succeeded within 0.6–1.4 s in every run.
+   - This is recorded as a finding for follow-up. Runtime behaviour was **not** changed in this item.
 6. **Memory is small and stable.**
-   - The replica stays under 94 MB RSS at every level, and each worker under 53 MB.
-   - PostgreSQL's PSS grows with load (61 MB at 1 client, ≈ 220 MB at 32). Its RSS sum (up to 2.4 GB)
-     counts shared buffers once per backend, so it is not real memory use.
-7. **Variance across repeats is moderate at 1–16 clients.** The throughput spread (min–max) stays within
-   about 7% (largest: PostgreSQL at 16 clients, 10.05–10.75 wf/s), and the end-to-end p95 spread within
-   about 9%. It is larger at 32 clients and in the worker-recovery case above. The host
-   is a shared VM, so other tenants may add noise that cannot be controlled.
+   - The replica stays under 93 MB RSS at every level, and each worker under 53 MB RSS.
+   - PostgreSQL's PSS grows with load, from about 190 MB at 1 client to about 300 MB at 32. Its RSS sum (up to 3.8 GB) counts shared buffers once per backend, so it does not represent real memory use.
+7. **Variance across repeats is low at 1–16 clients:**
+   - Throughput spread (min–max) stays within 2.4%.
+   - End-to-end p95 spread stays within 3.3% on SQLite and 10.3% on PostgreSQL.
+   - At PostgreSQL 32 clients it is larger: throughput 6.45–7.75 wf/s, which is 18.6%.
+   - The host is a shared VM, so noise from neighbours cannot be controlled.
 
 ## Not measured / limitations (documented, not hidden)
 
 - **Multi-host:** not measured. The replica, workers, database and load generator share one 2-CPU host.
-- **Load generator on the same host:** it consumes 2.5–13% of the host, which is reported per level.
+- **Load generator on the same host:** it consumes 2.5–14% of the host, which is reported per level.
   Results with a separate load host would differ.
 - **Single replica only:** multi-replica throughput and failover time under partition rebalancing are not
   measured here. Failover correctness is covered by existing tests.
@@ -203,7 +199,7 @@ in `raw/report.md`.
 - **Open-loop / arrival-rate load:** not measured. Closed-loop clients hide coordinated-omission effects;
   client-side latency includes up to one poll interval (50 ms).
 - **PostgreSQL:** default server configuration, untuned, version 18.7 (CI uses 16).
-- **CPU sampling:** CPU sampling slows down when the host is saturated: 55–60 samples instead of 80 in the
+- **CPU sampling:** CPU sampling slows down when the host is saturated: 52–54 samples instead of about 80 in the
   PostgreSQL 32-client windows. CPU-seconds are cumulative counters, so they stay exact; mean RSS and PSS
   are averaged over fewer points.
 - The workers report version `0.2.0`. This is the harness default (`tests/distributed/harness.py`), not the

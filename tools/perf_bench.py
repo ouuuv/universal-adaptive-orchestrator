@@ -181,7 +181,7 @@ class ResourceSampler(threading.Thread):
         self.roles = roles            # role -> [(pid, include_reaped_children, whole_tree)]; re-read per sample
         self.interval = interval
         self.samples: list[dict[str, Any]] = []
-        self._stop = threading.Event()
+        self._halt = threading.Event()   # not "_stop": that name is a threading.Thread method on Python 3.12
 
     def sample_once(self) -> dict[str, Any]:
         children = _children_map()
@@ -200,12 +200,12 @@ class ResourceSampler(threading.Thread):
         return row
 
     def run(self) -> None:
-        while not self._stop.is_set():
+        while not self._halt.is_set():
             self.samples.append(self.sample_once())
-            self._stop.wait(self.interval)
+            self._halt.wait(self.interval)
 
     def stop(self) -> None:
-        self._stop.set()
+        self._halt.set()
         self.join(5)
 
     def window(self, t0: float, t1: float, ncpu: int) -> dict[str, Any]:
