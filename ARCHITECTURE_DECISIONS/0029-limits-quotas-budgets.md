@@ -54,8 +54,16 @@ Before this decision:
 - A dimension the node does not declare does not fit (fail closed).
 - Workers report `cpu` and `memory_mb` from the host. `UAO_NODE_CPU` / `UAO_NODE_MEMORY_MB` lower them;
   `cpus` is kept for older control planes.
-- These are **scheduling reservations, not OS limits**. Process isolation and cgroup-style enforcement remain
-  with the sandbox (ADR-0013/0021, UAO-P08-005).
+- At claim time these are **scheduling reservations**. A leased dispatch carries its reservation
+  (`resources`) to the worker, which passes it to the connector in `InvocationContext.metadata["resources"]`.
+- **Memory is also an OS limit** for sandboxed process connectors (UAO-P06-103):
+  - The address-space rlimit is the smaller of the manifest `resource_limits.memory_mb` (default 512) and the
+    task's declared `memory_mb`, with a 64 MB floor.
+  - A declaration can lower the manifest ceiling but never raise it.
+  - Malformed declarations are ignored.
+- **CPU is not enforced as a share of cores.** The sandbox only caps CPU seconds (`resource_limits.cpu_seconds`).
+  cgroup CPU quotas are not implemented. In-process builtin and HTTP connectors have no OS limit beyond the
+  worker process itself.
 - Steps without a declared demand use slots only, as before.
 
 ### Fail-closed reads
@@ -104,10 +112,11 @@ Every path that dispatches a task again is bounded:
 ## Not covered
 - No time-windowed spend budgets (per day or month).
 - No per-pool queue depth limits (ADR-0008).
-- No OS-level CPU/RAM enforcement.
+- No cgroup CPU-share enforcement; memory is OS-enforced only for sandboxed process connectors.
 - No test of a quota update concurrent with admission.
 
 ## Tests
 - `tests/distributed/test_limits.py`
 - `tests/distributed/test_core_inproc.py`: quota, race and lease tests.
+- `tests/security/test_sandbox.py::test_declared_task_memory_reservation_is_an_os_limit_in_the_sandbox`
 - Evidence: `TEST_EVIDENCE/p06-108/limits-budgets-node-resources.md`.

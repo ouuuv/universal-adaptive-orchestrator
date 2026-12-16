@@ -12,6 +12,8 @@
 - Claim → lease: a claim returns a `lease_token` and `lease_until`. Heartbeats
   extend all leases of the node. Reports carry the token; reports with a stale
   token are stored for audit but never applied.
+- A claimed item includes `resources` when the step declared a CPU/RAM demand. The worker hands it to the
+  connector, and the sandbox applies it as the memory rlimit (ADR-0029).
 - Lease expiry: the partition owner reclaims the task. Idempotent operations are
   re-queued. For non-idempotent operations the **effect ledger** decides:
   `APPLIED` → reuse the recorded result (no second effect); `PENDING` (outcome

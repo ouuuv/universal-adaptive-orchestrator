@@ -382,7 +382,8 @@ class Worker:
             timeout_seconds=int(item.get("timeout_seconds") or 30),
             metadata={"checkpoint": item.get("checkpoint"), "on_checkpoint": on_checkpoint,
                       "should_stop": lambda: self._should_stop(lease), "traceparent": item.get("traceparent", ""),
-                      "approval_id": item.get("approval_id"), "approval_grant": item.get("approval_grant")},
+                      "approval_id": item.get("approval_id"), "approval_grant": item.get("approval_grant"),
+                      "resources": item.get("resources") or {}},
         )
         try:
             envelope = connector.invoke(item["operation"], item.get("input") or {}, ctx)

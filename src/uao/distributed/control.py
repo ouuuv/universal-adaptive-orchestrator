@@ -1203,6 +1203,8 @@ class ControlPlane:
                     continue
                 for key, amount in need.items():
                     used[key] = used.get(key, 0.0) + float(amount)
+                if need:
+                    payload = {**payload, "resources": dict(need)}
                 out.append({**payload, "dispatch_id": d["dispatch_id"], "lease_token": token,
                             "lease_ttl": self.config.lease_ttl, "attempt": d["attempt_no"], "kind": d["kind"],
                             "offline_grace": d["offline_grace"]})
