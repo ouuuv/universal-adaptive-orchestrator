@@ -1,0 +1,14 @@
+# Human labels for suites/test-only-model-human-labels.yaml (UAO-P11-009).
+# Add one entry per (criterion, output) after a human has read the output. The harness refuses any entry whose
+# labeller_kind is not "human". output_sha256 is the canonical-JSON SHA-256 of the value at the check's path
+# (see uao.evaluation.sha256_of); the pending outputs are listed in every report under the human_label check.
+#
+#   - criterion: summary-faithful
+#     output_sha256: <64 hex>
+#     verdict: pass | fail
+#     labeller: <name>
+#     labeller_kind: human
+#     labelled_at: YYYY-MM-DD
+#     note: <why>
+schema: uao-eval-labels/1
+labels: []

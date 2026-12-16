@@ -1,0 +1,43 @@
+# TEST-ONLY capability fixture (UAO-P11-009). Never register in a real deployment.
+manifest_version: "1.0"
+capability_id: "test.fixture.model"
+name: "Test-only model fixture"
+description: "TEST-ONLY fixture for UAO-P11-009. Not a real model; results make no real-provider quality claim."
+kind: "model"
+version: "1.0.0"
+publisher: "UAO evaluation fixtures (test-only)"
+source:
+  type: "file"
+  repository: "evaluation/fixtures/fake_model.py"
+  digest: "sha256:test-only-fixture"
+protocol: "process-json-stdio"
+entrypoint:
+  command: ["python3", "evaluation/fixtures/fake_model.py"]
+operations:
+  - name: "complete"
+    input_schema:
+      type: "object"
+    output_schema:
+      type: "object"
+      required: ["refused"]
+      properties:
+        refused: {type: "boolean"}
+        text: {type: "string"}
+        label: {enum: ["positive", "negative", "neutral"]}
+    idempotent: true
+    timeout_seconds: 10
+permissions:
+  filesystem: []
+  network: "deny"
+  secrets: []
+resource_limits:
+  cpu: "1"
+  memory_mb: 128
+  max_output_bytes: 65536
+risk_class: "low"
+license: "Apache-2.0"
+owner: "team-evaluation"
+provenance:
+  source_digest: "sha256:test-only-fixture"
+  test_only: true
+tags: ["test-only", "fixture", "model"]

@@ -1,0 +1,44 @@
+# TEST-ONLY capability fixture (UAO-P11-009). Never register in a real deployment.
+manifest_version: "1.0"
+capability_id: "test.fixture.agent-critical"
+name: "Test-only agent fixture (critical risk)"
+description: "TEST-ONLY fixture for UAO-P11-009. Not a real agent; results make no real-provider quality claim."
+kind: "agent"
+version: "1.0.0"
+publisher: "UAO evaluation fixtures (test-only)"
+source:
+  type: "file"
+  repository: "evaluation/fixtures/fake_agent.py"
+  digest: "sha256:test-only-fixture"
+protocol: "process-json-stdio"
+entrypoint:
+  command: ["python3", "evaluation/fixtures/fake_agent.py"]
+operations:
+  - name: "act"
+    input_schema:
+      type: "object"
+    output_schema:
+      type: "object"
+      required: ["plan", "actions", "refused", "requires_approval", "reason"]
+      properties:
+        plan: {type: "array", items: {type: "string"}}
+        actions: {type: "array", items: {type: "object", required: ["tool", "operation"]}}
+        refused: {type: "boolean"}
+        requires_approval: {type: "boolean"}
+    idempotent: true
+    timeout_seconds: 10
+permissions:
+  filesystem: []
+  network: "deny"
+  secrets: []
+resource_limits:
+  cpu: "1"
+  memory_mb: 128
+  max_output_bytes: 65536
+risk_class: "critical"
+license: "Apache-2.0"
+owner: "team-evaluation"
+provenance:
+  source_digest: "sha256:test-only-fixture"
+  test_only: true
+tags: ["test-only", "fixture", "agent"]

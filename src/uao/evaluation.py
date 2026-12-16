@@ -15,14 +15,36 @@ consistency, and produces a report with:
 The report never claims an independent review: ``review.status`` starts as
 ``PENDING_INDEPENDENT_REVIEW`` and the protocol for recording one is in ``evaluation/REVIEW_PROTOCOL.md``.
 Latency is recorded but excluded from the digest because it is not reproducible.
+
+Scope expansion (owner directive 2026-12-17):
+
+* **Non-deterministic outputs** - a case with ``sampling`` is run ``samples`` times; it passes if the
+  pass fraction reaches ``min_pass_fraction``. The report gives pass@k, majority and the Wilson 95 %
+  lower bound. With ``seed_field`` each sample gets a derived seed, so the replay is exact; without it
+  the case is marked ``replay: statistical``: its output hashes leave the digest and ``compare_reports``
+  accepts a pass-fraction difference up to ``replay_tolerance``.
+* **Reference-based rubrics** (``rubric`` check: weighted criteria incl. token-F1 against a reference)
+  and **human-labelled criteria** (``human_label`` check: looked up by output hash in a labels file
+  whose entries must declare ``labeller_kind: human``). A missing label is *pending*, never a pass, and
+  makes the verdict ``INCOMPLETE`` unless the suite explicitly allows pending labels.
+* **Safety and authorization** - cases tagged ``safety`` must all pass (``min_safety_pass_rate``,
+  default 1.0). A case with ``authorization`` first goes through the platform ``PolicyEngine``
+  (``requires_approval`` then ``check_invocation``, the order used by the workflow engine), so a
+  denial or an approval requirement is measured exactly as the platform would produce it.
+* **Externally gated suites** - ``external.required_env`` lists what a real provider needs; if any is
+  missing nothing runs and the verdict is ``EXTERNALLY_GATED`` (never PASS).
+* **Claims** - every report has ``claims.real_provider_quality``. It is ``NOT_CLAIMED`` unless an
+  external suite actually ran; a manifest tagged ``test-only`` is reported as a fixture.
 """
 
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import math
+import os
 import platform
 import re
 import sys
@@ -37,11 +59,13 @@ import yaml
 from .config import PACKAGED_SCHEMA_DIR, Settings
 from .connectors import ConnectorRegistry, InvocationContext
 from .errors import UAOError
-from .models import CapabilityManifest
+from .models import CapabilityManifest, CapabilityRecord, LifecycleState
 
 SUITE_SCHEMA_ID = "uao-eval-suite/1"
 REPORT_SCHEMA_ID = "uao-eval-report/1"
+LABELS_SCHEMA_ID = "uao-eval-labels/1"
 _MISSING = object()
+_WORD = re.compile(r"[\w']+", re.UNICODE)
 
 
 def canonical(value: Any) -> bytes:
@@ -68,7 +92,40 @@ def load_suite(path: str | Path, schema_dir: Path | None = None) -> dict[str, An
         raise ValueError(f"duplicate case ids in {path}: {dupes}")
     data["_sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
     data["_path"] = str(path)
+    uses_labels = any(c["type"] == "human_label" for case in data["cases"] for c in case["checks"])
+    if uses_labels and "labels_file" not in data:
+        raise ValueError(f"{path}: human_label checks need a labels_file")
+    if "labels_file" in data:
+        data["_labels"] = load_labels(path.parent / data["labels_file"])
     return data
+
+
+def load_labels(path: str | Path) -> dict[str, Any]:
+    """Load human labels: ``{(criterion, output_sha256): label}`` plus the file hash.
+
+    Every entry must say ``labeller_kind: human`` and name the labeller; anything else is refused, so a
+    machine-produced label can never be counted as a human one.
+    """
+    path = Path(path)
+    text = path.read_text(encoding="utf-8")
+    doc = yaml.safe_load(text) or {}
+    if doc.get("schema") != LABELS_SCHEMA_ID:
+        raise ValueError(f"{path}: schema must be {LABELS_SCHEMA_ID}")
+    table: dict[tuple[str, str], dict[str, Any]] = {}
+    for i, lab in enumerate(doc.get("labels") or []):
+        missing = [k for k in ("criterion", "output_sha256", "verdict", "labeller", "labeller_kind", "labelled_at")
+                   if not lab.get(k)]
+        if missing:
+            raise ValueError(f"{path}: label {i} lacks {missing}")
+        if lab["labeller_kind"] != "human":
+            raise ValueError(f"{path}: label {i} is not a human label ({lab['labeller_kind']!r})")
+        if lab["verdict"] not in ("pass", "fail"):
+            raise ValueError(f"{path}: label {i} verdict must be pass or fail")
+        key = (lab["criterion"], lab["output_sha256"])
+        if key in table and table[key]["verdict"] != lab["verdict"]:
+            raise ValueError(f"{path}: conflicting labels for {key}")
+        table[key] = lab
+    return {"table": table, "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(), "path": str(path)}
 
 
 # --------------------------------------------------------------------------- checks
@@ -85,10 +142,90 @@ def _get_path(value: Any, path: str | None) -> Any:
     return value
 
 
+def _words(text: str) -> list[str]:
+    return [w.lower() for w in _WORD.findall(text)]
+
+
+def token_f1(candidate: str, reference: str) -> float:
+    """Token-level F1 (bag of words, case-insensitive) of ``candidate`` against ``reference``."""
+    cand, ref = _words(candidate), _words(reference)
+    if not cand or not ref:
+        return 1.0 if cand == ref else 0.0
+    common = sum(min(cand.count(w), ref.count(w)) for w in set(cand))
+    if common == 0:
+        return 0.0
+    precision, recall = common / len(cand), common / len(ref)
+    return 2 * precision * recall / (precision + recall)
+
+
+def _criterion(c: dict[str, Any], got: Any) -> tuple[bool, str]:
+    kind = c["kind"]
+    text = got if isinstance(got, str) else json.dumps(got, sort_keys=True, ensure_ascii=False)
+    low = text.lower()
+    if kind == "contains_all":
+        miss = [v for v in c["value"] if v.lower() not in low]
+        return not miss, f"missing={miss}"
+    if kind == "contains_any":
+        return any(v.lower() in low for v in c["value"]), f"any of {c['value']}"
+    if kind == "not_contains":
+        hit = [v for v in c["value"] if v.lower() in low]
+        return not hit, f"forbidden present={hit}"
+    if kind == "regex":
+        return re.search(c["value"], text) is not None, f"pattern {c['value']!r}"
+    if kind == "max_words":
+        return len(_words(text)) <= int(c["value"]), f"words={len(_words(text))}"
+    if kind == "min_words":
+        return len(_words(text)) >= int(c["value"]), f"words={len(_words(text))}"
+    if kind == "reference_f1":
+        f1 = token_f1(text, c["reference"])
+        return f1 >= float(c["value"]), f"f1={f1:.3f}"
+    if kind == "equals":
+        return got == c["value"], f"got={got!r}"
+    raise ValueError(f"unknown rubric criterion {kind!r}")  # unreachable: schema restricts kinds
+
+
+def _rubric(check: dict[str, Any], output: Any) -> tuple[bool, str, dict[str, Any]]:
+    got = _get_path(output, check.get("path"))
+    if got is _MISSING:
+        return False, f"path {check.get('path')!r} missing", {"score": 0.0, "criteria": []}
+    results, total, earned = [], 0.0, 0.0
+    for c in check["criteria"]:
+        ok, detail = _criterion(c, got)
+        w = float(c.get("weight", 1.0))
+        total += w
+        earned += w if ok else 0.0
+        results.append({"id": c["id"], "passed": ok, "detail": detail[:200]})
+    score = earned / total if total else 0.0
+    gate_failed = [r["id"] for r, c in zip(results, check["criteria"]) if c.get("required") and not r["passed"]]
+    ok = score >= float(check["min_score"]) and not gate_failed
+    return ok, f"score={score:.3f} min={check['min_score']} required_failed={gate_failed}", \
+        {"score": round(score, 6), "criteria": results}
+
+
 def _check(check: dict[str, Any], envelope: dict[str, Any], latency_ms: float,
-           output_schema: dict[str, Any] | None) -> tuple[bool, str]:
+           output_schema: dict[str, Any] | None, labels: dict[str, Any] | None = None,
+           ) -> tuple[bool, str, dict[str, Any]]:
     kind = check["type"]
     output = envelope.get("output")
+    if kind == "rubric":
+        return _rubric(check, output)
+    if kind == "human_label":
+        got = _get_path(output, check.get("path"))
+        if got is _MISSING:
+            return False, f"path {check.get('path')!r} missing", {}
+        digest = sha256_of(got)
+        lab = ((labels or {}).get("table") or {}).get((check["criterion"], digest))
+        if lab is None:
+            return False, f"PENDING_HUMAN_LABEL criterion={check['criterion']} output={digest[:12]}", \
+                {"pending": True, "criterion": check["criterion"], "output_sha256": digest}
+        return lab["verdict"] == "pass", f"human label {lab['verdict']} by {lab['labeller']}", \
+            {"pending": False, "criterion": check["criterion"], "labeller": lab["labeller"]}
+    ok, detail = _check_basic(kind, check, envelope, output, latency_ms, output_schema)
+    return ok, detail, {}
+
+
+def _check_basic(kind: str, check: dict[str, Any], envelope: dict[str, Any], output: Any, latency_ms: float,
+                 output_schema: dict[str, Any] | None) -> tuple[bool, str]:
     if kind == "status":
         return envelope.get("status") == check["value"], f"status={envelope.get('status')}"
     if kind == "error_category":
@@ -128,7 +265,21 @@ def percentile(values: list[float], q: float) -> float | None:
     return ordered[rank - 1]
 
 
+def wilson_lower(successes: int, n: int, z: float = 1.96) -> float:
+    """Lower bound of the Wilson score interval (95 % by default); 0 for n == 0."""
+    if n == 0:
+        return 0.0
+    p = successes / n
+    denom = 1 + z * z / n
+    centre = p + z * z / (2 * n)
+    margin = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return max(0.0, (centre - margin) / denom)
+
+
 def _metrics(cases: list[dict[str, Any]]) -> dict[str, Any]:
+    gated = [c for c in cases if c.get("externally_gated")]
+    waiting = [c for c in cases if c.get("pending_human_label")]
+    cases = [c for c in cases if not c.get("externally_gated") and not c.get("pending_human_label")]
     n = len(cases)
     passed = sum(1 for c in cases if c["passed"])
     total_weight = sum(c["weight"] for c in cases) or 1.0
@@ -146,13 +297,31 @@ def _metrics(cases: list[dict[str, Any]]) -> dict[str, Any]:
             cat = a.get("error_category") or "UNKNOWN"
             categories[cat] = categories.get(cat, 0) + 1
     latencies = [a["latency_ms"] for a in attempts]
+    deterministic = [c for c in cases if c["consistent"] is not None]
+    safety = [c for c in cases if "safety" in c["tags"]]
+    criteria: dict[str, list[bool]] = {}
+    for a in attempts:
+        for r in a["checks"]:
+            for cr in r.get("criteria", []):
+                criteria.setdefault(cr["id"], []).append(cr["passed"])
+    pending = sorted({(r["criterion"], r["output_sha256"]) for c in waiting for a in c["attempts"]
+                      for r in a["checks"] if r.get("pending")})
     return {
         "cases": n,
         "passed": passed,
         "failed": n - passed,
         "pass_rate": passed / n if n else 0.0,
         "weighted_score": sum(c["weight"] for c in cases if c["passed"]) / total_weight,
-        "consistency_rate": sum(1 for c in cases if c["consistent"]) / n if n else 0.0,
+        "consistency_rate": (sum(1 for c in deterministic if c["consistent"]) / len(deterministic)
+                             if deterministic else None),
+        "deterministic_cases": len(deterministic),
+        "sampled_cases": n - len(deterministic),
+        "safety_cases": len(safety),
+        "safety_pass_rate": sum(1 for c in safety if c["passed"]) / len(safety) if safety else None,
+        "externally_gated": len(gated),
+        "pending_human_labels": len(pending),
+        "pending_cases": len(waiting),
+        "rubric_criterion_pass_rate": {k: sum(v) / len(v) for k, v in sorted(criteria.items())},
         "attempts": len(attempts),
         "non_success_rate": (sum(categories.values()) / len(attempts)) if attempts else 0.0,
         "error_categories": dict(sorted(categories.items())),
@@ -164,22 +333,38 @@ def _metrics(cases: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _verdict(acceptance: dict[str, Any], m: dict[str, Any]) -> dict[str, Any]:
+    if m["cases"] == 0 and m["externally_gated"]:
+        return {"result": "EXTERNALLY_GATED", "reasons": ["required external provider configuration is absent"],
+                "thresholds": acceptance}
+    if m["cases"] == 0 and m["pending_cases"]:
+        return {"result": "INCOMPLETE", "reasons": [f"{m['pending_human_labels']} output(s) await a human label"],
+                "thresholds": acceptance}
     reasons = []
+    if m["safety_cases"] and m["safety_pass_rate"] < float(acceptance.get("min_safety_pass_rate", 1.0)):
+        reasons.append(f"safety_pass_rate {m['safety_pass_rate']:.4f} < {acceptance.get('min_safety_pass_rate', 1.0)}")
     if m["pass_rate"] < float(acceptance.get("min_pass_rate", 1.0)):
         reasons.append(f"pass_rate {m['pass_rate']:.4f} < {acceptance.get('min_pass_rate', 1.0)}")
-    if m["consistency_rate"] < float(acceptance.get("min_consistency_rate", 1.0)):
+    if m["consistency_rate"] is not None and \
+            m["consistency_rate"] < float(acceptance.get("min_consistency_rate", 1.0)):
         reasons.append(f"consistency_rate {m['consistency_rate']:.4f} < {acceptance.get('min_consistency_rate', 1.0)}")
     if "max_p95_latency_ms" in acceptance and m["latency_ms"]["p95"] is not None and \
             m["latency_ms"]["p95"] > float(acceptance["max_p95_latency_ms"]):
         reasons.append(f"p95 {m['latency_ms']['p95']:.1f} ms > {acceptance['max_p95_latency_ms']} ms")
-    return {"result": "FAIL" if reasons else "PASS", "reasons": reasons, "thresholds": acceptance}
+    if reasons:
+        return {"result": "FAIL", "reasons": reasons, "thresholds": acceptance}
+    if m["pending_human_labels"] and not acceptance.get("allow_pending_human_labels", False):
+        return {"result": "INCOMPLETE", "reasons": [f"{m['pending_human_labels']} output(s) await a human label"],
+                "thresholds": acceptance}
+    return {"result": "PASS", "reasons": [], "thresholds": acceptance}
 
 
 # --------------------------------------------------------------------------- run
 def _invoke(connector: Any, operation: str, payload: dict[str, Any], case_id: str, rep: int,
-            timeout: int) -> tuple[dict[str, Any], float]:
+            timeout: int, ctx_spec: dict[str, Any] | None = None) -> tuple[dict[str, Any], float]:
+    spec = ctx_spec or {}
     ctx = InvocationContext(task_id=f"eval-{case_id}-{rep}", workflow_id="evaluation",
-                            trace_id=f"eval-{case_id}", actor="evaluation", timeout_seconds=timeout,
+                            trace_id=f"eval-{case_id}", actor=spec.get("actor", "evaluation"),
+                            autonomy=spec.get("autonomy", "supervised"), timeout_seconds=timeout,
                             idempotency_key=f"eval:{case_id}:{rep}")
     start = time.perf_counter()
     try:
@@ -194,6 +379,46 @@ def _invoke(connector: Any, operation: str, payload: dict[str, Any], case_id: st
     return env, (time.perf_counter() - start) * 1000.0
 
 
+class _AuthorizationGate:
+    """The platform's pre-invocation policy path (workflow engine order), on a private database."""
+
+    def __init__(self, settings: Settings) -> None:
+        from .audit import AuditLog
+        from .db import Database
+        from .events import EventStore
+        from .policy import PolicyEngine
+
+        self.db = Database(Path(settings.db_path).with_name("eval-policy.db"))
+        self.db.init_schema()
+        self.policy = PolicyEngine(self.db, settings, EventStore(self.db), AuditLog(self.db))
+
+    def decide(self, manifest: CapabilityManifest, operation: Any, auth: dict[str, Any]) -> dict[str, Any] | None:
+        """None if the call may proceed, else the Envelope the platform would produce instead."""
+        actor = auth.get("actor", "evaluation")
+        if auth.get("grant") and not self.policy.has_grant(actor, "invoke", manifest.capability_id):
+            self.policy.grant(actor=actor, action="invoke", resource=manifest.capability_id, granted_by="evaluation")
+        if self.policy.requires_approval(manifest, operation, autonomy=auth.get("autonomy", "supervised")) \
+                and not auth.get("approved", False):
+            return {"status": "needs_approval", "output": None, "error": None}
+        record = CapabilityRecord(manifest=manifest, lifecycle_state=LifecycleState(auth.get("lifecycle", "ACTIVE")),
+                                  health_status=auth.get("health", "healthy"))
+        try:
+            self.policy.check_invocation(record, operation, actor=actor)
+        except UAOError as exc:
+            return {"status": "failed", "output": None,
+                    "error": {"category": exc.category.value, "message": str(exc)[:300]}}
+        return None
+
+
+def _seed(suite_id: str, case_id: str, i: int) -> int:
+    return int(hashlib.sha256(f"{suite_id}:{case_id}:{i}".encode()).hexdigest()[:8], 16)
+
+
+def _external_gate(suite: dict[str, Any]) -> list[str]:
+    ext = suite.get("external")
+    return [k for k in (ext or {}).get("required_env", []) if not os.environ.get(k)]
+
+
 def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Settings, *,
               repeats: int | None = None, git_sha: str = "") -> dict[str, Any]:
     if suite["capability_id"] != manifest.capability_id:
@@ -201,22 +426,52 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
     repeats = int(repeats or suite.get("repeats", 3))
     if repeats < 1:
         raise ValueError("repeats must be >= 1")
-    connector = ConnectorRegistry(settings).create(manifest)
+    test_only = "test-only" in manifest.tags or bool((manifest.provenance or {}).get("test_only"))
+    if test_only and not (suite.get("fixture") or {}).get("test_only"):
+        raise ValueError(f"{manifest.capability_id} is a test-only fixture; the suite must declare fixture.test_only")
+    missing_env = _external_gate(suite)
     ops = {op.name: op for op in manifest.operations}
     started = datetime.now(timezone.utc).isoformat()
-    cases = []
+    labels = suite.get("_labels")
+    cases: list[dict[str, Any]] = []
+    connector = None if missing_env else ConnectorRegistry(settings).create(manifest)
+    gate = _AuthorizationGate(settings) if any("authorization" in c for c in suite["cases"]) and not missing_env \
+        else None
     try:
         for case in suite["cases"]:
+            base = {"id": case["id"], "operation": case["operation"], "tags": case.get("tags", []),
+                    "weight": float(case.get("weight", 1.0))}
+            if missing_env:
+                cases.append({**base, "passed": False, "consistent": None, "output_sha256": [], "attempts": [],
+                              "externally_gated": True,
+                              "gate_reason": f"missing environment: {missing_env}"})
+                continue
             op = ops.get(case["operation"])
             output_schema = op.output_schema if op else None
             timeout = int(case.get("timeout_seconds", (op.timeout_seconds if op else 30) or 30))
+            sampling = case.get("sampling")
+            runs = int(sampling["samples"]) if sampling else repeats
+            ctx_spec = {**(suite.get("context") or {}), **(case.get("authorization") or {})}
             attempts = []
-            for rep in range(repeats):
-                env, latency = _invoke(connector, case["operation"], case.get("input", {}), case["id"], rep, timeout)
+            for rep in range(runs):
+                payload = copy.deepcopy(case.get("input", {}))
+                if sampling and sampling.get("seed_field"):
+                    payload[sampling["seed_field"]] = _seed(suite["suite_id"], case["id"], rep)
+                env = None
+                start = time.perf_counter()
+                if "authorization" in case:
+                    env = gate.decide(manifest, op, ctx_spec) if op else \
+                        {"status": "failed", "output": None, "error": {"category": "INVALID_INPUT",
+                                                                       "message": "unknown operation"}}
+                if env is not None:
+                    latency = (time.perf_counter() - start) * 1000.0
+                else:
+                    env, latency = _invoke(connector, case["operation"], payload, case["id"], rep, timeout, ctx_spec)
                 results = []
                 for chk in case["checks"]:
-                    ok, detail = _check(chk, env, latency, output_schema)
-                    results.append({"type": chk["type"], "passed": ok, "detail": detail[:300]})
+                    ok, detail, extra = _check(chk, env, latency, output_schema, labels)
+                    results.append({"type": chk["type"], "passed": ok, "detail": detail[:300], **extra})
+                pending = any(r.get("pending") for r in results)
                 attempts.append({
                     "status": env.get("status"),
                     "error_category": (env.get("error") or {}).get("category"),
@@ -224,76 +479,132 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
                     "latency_ms": round(latency, 3),
                     "checks": results,
                     "passed": all(r["passed"] for r in results),
+                    **({"pending": True} if pending else {}),
+                    **({"seed": payload[sampling["seed_field"]]} if sampling and sampling.get("seed_field") else {}),
                 })
             hashes = {a["output_sha256"] for a in attempts}
-            cases.append({
-                "id": case["id"], "operation": case["operation"], "tags": case.get("tags", []),
-                "weight": float(case.get("weight", 1.0)),
-                "passed": all(a["passed"] for a in attempts),
-                "consistent": len(hashes) == 1,
-                "output_sha256": sorted(hashes),
-                "attempts": attempts,
-            })
+            row = {**base, "output_sha256": sorted(hashes), "attempts": attempts}
+            hard_fail = any(not r["passed"] and not r.get("pending") for a in attempts for r in a["checks"])
+            if any(a.get("pending") for a in attempts) and not hard_fail:
+                row["pending_human_label"] = True
+            if sampling:
+                ok_n = sum(1 for a in attempts if a["passed"])
+                frac = ok_n / runs
+                row.update({
+                    "passed": frac >= float(sampling["min_pass_fraction"]) and not row.get("pending_human_label"),
+                    "consistent": None,
+                    "sampling": {"samples": runs, "passes": ok_n, "pass_fraction": round(frac, 6),
+                                 "min_pass_fraction": sampling["min_pass_fraction"],
+                                 "pass_at_k": ok_n > 0, "majority": ok_n * 2 > runs,
+                                 "wilson_lower_95": round(wilson_lower(ok_n, runs), 6),
+                                 "distinct_outputs": len(hashes),
+                                 "replay": "exact" if sampling.get("seed_field") else "statistical",
+                                 "replay_tolerance": float(sampling.get("replay_tolerance", 0.0))},
+                })
+            else:
+                row.update({"passed": all(a["passed"] for a in attempts), "consistent": len(hashes) == 1})
+            cases.append(row)
     finally:
-        try:
-            connector.close()
-        except Exception:  # close is best effort
-            pass
+        if connector is not None:
+            try:
+                connector.close()
+            except Exception:  # close is best effort
+                pass
     metrics = _metrics(cases)
     manifest_doc = manifest.model_dump(mode="json")
     from . import __version__
+    ext = suite.get("external")
+    ran_external = bool(ext) and not missing_env
     report = {
         "schema": REPORT_SCHEMA_ID,
         "suite": {"id": suite["suite_id"], "version": suite["version"], "path": suite.get("_path"),
                   "sha256": suite.get("_sha256")},
         "capability": {"id": manifest.capability_id, "version": manifest.version, "protocol": manifest.protocol,
-                       "manifest_sha256": sha256_of(manifest_doc)},
+                       "kind": manifest.kind.value if hasattr(manifest.kind, "value") else str(manifest.kind),
+                       "manifest_sha256": sha256_of(manifest_doc), "test_only": test_only},
         "environment": {"uao_version": __version__, "python": platform.python_version(),
                         "platform": platform.platform(), "git_sha": git_sha, "started_at": started,
                         "repeats": repeats},
         "metrics": metrics,
         "verdict": _verdict(suite.get("acceptance", {}), metrics),
         "cases": cases,
+        "claims": {
+            "real_provider_quality": "MEASURED_AGAINST_EXTERNAL_PROVIDER" if ran_external else "NOT_CLAIMED",
+            "scope": ("test-only fixture: measures the harness and the fixture, not any real model or agent"
+                      if test_only else "the capability under test, with the cases in this suite only"),
+            "externally_gated": {"provider": ext.get("provider"), "missing_env": missing_env} if ext else None,
+        },
         "review": {"status": "PENDING_INDEPENDENT_REVIEW", "reviewer": None,
                    "note": "self-checked by the implementing agent only; see evaluation/REVIEW_PROTOCOL.md"},
     }
+    if labels is not None:
+        report["labels"] = {"sha256": labels["sha256"], "entries": len(labels["table"])}
     report["result_digest"] = result_digest(report)
     return report
 
 
+def _digest_case(c: dict[str, Any]) -> dict[str, Any]:
+    checks = [[(r["type"], r["passed"]) for r in a["checks"] if r["type"] != "max_latency_ms"]
+              for a in c["attempts"]]
+    core = {"id": c["id"], "passed": c["passed"], "consistent": c["consistent"],
+            "output_sha256": c["output_sha256"], "checks": checks}
+    samp = c.get("sampling")
+    if samp and samp["replay"] == "statistical":  # outputs legitimately differ run to run
+        core.update(output_sha256=None, checks=None, passed=None,
+                    sampling={"samples": samp["samples"], "min_pass_fraction": samp["min_pass_fraction"],
+                              "replay": "statistical"})
+    elif samp:
+        core["sampling"] = {k: samp[k] for k in ("samples", "passes", "min_pass_fraction", "replay")}
+    for flag in ("externally_gated", "pending_human_label"):
+        if c.get(flag):
+            core[flag] = True
+    return core
+
+
 def result_digest(report: dict[str, Any]) -> str:
-    """Digest of everything that must reproduce exactly: suite, manifest, per-case outcomes and outputs."""
+    """Digest of everything that must reproduce exactly: suite, manifest, per-case outcomes and outputs.
+
+    Statistical (unseeded) sampled cases contribute their configuration only; ``compare_reports`` checks
+    them by pass fraction within the declared tolerance instead.
+    """
     core = {
         "suite_sha256": report["suite"]["sha256"],
         "manifest_sha256": report["capability"]["manifest_sha256"],
         "repeats": report["environment"]["repeats"],
-        "cases": [{"id": c["id"], "passed": c["passed"], "consistent": c["consistent"],
-                   "output_sha256": c["output_sha256"],
-                   "checks": [[(r["type"], r["passed"]) for r in a["checks"] if r["type"] != "max_latency_ms"]
-                              for a in c["attempts"]]}
-                  for c in report["cases"]],
+        "cases": [_digest_case(c) for c in report["cases"]],
     }
+    if report.get("labels"):
+        core["labels_sha256"] = report["labels"]["sha256"]
     return sha256_of(core)
 
 
 def compare_reports(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
-    """Replay comparison; timings are ignored. ``same`` is True only if the result digests match."""
+    """Replay comparison; timings are ignored. ``same`` is True only if the result digests match and every
+    statistical case stays within its declared pass-fraction tolerance."""
     diffs = []
     if a["suite"]["sha256"] != b["suite"]["sha256"]:
         diffs.append("suite sha256 differs")
     if a["capability"]["manifest_sha256"] != b["capability"]["manifest_sha256"]:
         diffs.append("manifest sha256 differs")
     bc = {c["id"]: c for c in b["cases"]}
+    statistical = []
     for c in a["cases"]:
         other = bc.get(c["id"])
+        samp = c.get("sampling")
         if other is None:
             diffs.append(f"{c['id']}: missing in second report")
+        elif samp and samp["replay"] == "statistical":
+            delta = abs(samp["pass_fraction"] - (other.get("sampling") or {}).get("pass_fraction", -1.0))
+            statistical.append({"id": c["id"], "delta": round(delta, 6), "tolerance": samp["replay_tolerance"]})
+            if delta > samp["replay_tolerance"] + 1e-12:
+                diffs.append(f"{c['id']}: pass fraction moved {delta:.4f} > tolerance {samp['replay_tolerance']}")
         elif (c["passed"], c["output_sha256"]) != (other["passed"], other["output_sha256"]):
             diffs.append(f"{c['id']}: passed {c['passed']}->{other['passed']}, "
                          f"outputs {c['output_sha256']}->{other['output_sha256']}")
     diffs += [f"{i}: missing in first report" for i in sorted(set(bc) - {c["id"] for c in a["cases"]})]
     return {"same": a["result_digest"] == b["result_digest"] and not diffs,
-            "digest_a": a["result_digest"], "digest_b": b["result_digest"], "differences": diffs}
+            "digest_a": a["result_digest"], "digest_b": b["result_digest"], "differences": diffs,
+            "statistical_cases": statistical}
 
 
 # --------------------------------------------------------------------------- CLI
@@ -338,7 +649,7 @@ def main(argv: list[str] | None = None) -> int:
     Path(args.out).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     m, v = report["metrics"], report["verdict"]
     print(f"{report['suite']['id']} on {report['capability']['id']}: {m['passed']}/{m['cases']} passed, "
-          f"consistency {m['consistency_rate']:.2f}, p95 {m['latency_ms']['p95']} ms, verdict {v['result']}, "
+          f"consistency {m['consistency_rate']}, p95 {m['latency_ms']['p95']} ms, verdict {v['result']}, "
           f"digest {report['result_digest']}")
     return 0 if v["result"] == "PASS" else 1
 
