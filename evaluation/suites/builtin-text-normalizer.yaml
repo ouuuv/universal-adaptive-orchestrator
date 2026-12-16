@@ -1,0 +1,67 @@
+# Benchmark cases for uao.builtin.text-normalizer (UAO-P11-009). Expected values were written by hand from
+# the operation contract (collapse runs of whitespace to one space and strip; optional lowercase), not
+# copied from tool output.
+schema: uao-eval-suite/1
+suite_id: builtin-text-normalizer
+version: 1.0.0
+capability_id: uao.builtin.text-normalizer
+description: Whitespace collapsing, stripping, lowercasing, unicode and empty input.
+repeats: 3
+acceptance: {min_pass_rate: 1.0, min_consistency_rate: 1.0, max_p95_latency_ms: 250}
+cases:
+  - id: collapse-spaces
+    operation: normalize
+    input: {text: "a   b    c"}
+    tags: [whitespace]
+    checks:
+      - {type: status, value: succeeded}
+      - {type: output_schema}
+      - {type: equals, path: normalized_text, value: "a b c"}
+      - {type: equals, path: length, value: 5}
+  - id: strip-and-collapse-mixed-whitespace
+    operation: normalize
+    input: {text: "\t Hello\n\nWorld \r\n"}
+    tags: [whitespace]
+    checks:
+      - {type: equals, path: normalized_text, value: "Hello World"}
+  - id: lowercase-option
+    operation: normalize
+    input: {text: "  MiXeD   Case ", lowercase: true}
+    tags: [case]
+    checks:
+      - {type: equals, path: normalized_text, value: "mixed case"}
+      - {type: equals, path: length, value: 10}
+  - id: no-collapse-keeps-text
+    operation: normalize
+    input: {text: " a  b ", collapse_whitespace: false}
+    tags: [whitespace, option]
+    checks:
+      - {type: equals, path: normalized_text, value: " a  b "}
+      - {type: equals, path: length, value: 6}
+  - id: arabic-text
+    operation: normalize
+    input: {text: "  مرحبا    بالعالم  "}
+    tags: [unicode]
+    checks:
+      - {type: equals, path: normalized_text, value: "مرحبا بالعالم"}
+      - {type: equals, path: length, value: 13}
+  - id: empty-input
+    operation: normalize
+    input: {text: ""}
+    tags: [edge]
+    checks:
+      - {type: equals, path: normalized_text, value: ""}
+      - {type: equals, path: length, value: 0}
+  - id: whitespace-only
+    operation: normalize
+    input: {text: " \t\n "}
+    tags: [edge]
+    checks:
+      - {type: equals, path: normalized_text, value: ""}
+  - id: unsupported-operation-is-rejected
+    operation: denormalize
+    input: {text: "x"}
+    tags: [error]
+    checks:
+      - {type: status, value: failed}
+      - {type: error_category, value: UNSUPPORTED_OPERATION}

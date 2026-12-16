@@ -1,0 +1,48 @@
+# Benchmark cases for uao.builtin.word-counter (UAO-P11-009). Expected values computed by hand.
+schema: uao-eval-suite/1
+suite_id: builtin-word-counter
+version: 1.0.0
+capability_id: uao.builtin.word-counter
+description: Word, character and case-insensitive unique-word counts.
+repeats: 3
+acceptance: {min_pass_rate: 1.0, min_consistency_rate: 1.0, max_p95_latency_ms: 250}
+cases:
+  - id: simple-sentence
+    operation: count
+    input: {text: "the quick brown fox"}
+    tags: [basic]
+    checks:
+      - {type: output_schema}
+      - {type: equals, path: words, value: 4}
+      - {type: equals, path: characters, value: 19}
+      - {type: equals, path: unique_words, value: 4}
+  - id: repeated-words-case-insensitive
+    operation: count
+    input: {text: "To be or not To BE"}
+    tags: [unique]
+    checks:
+      - {type: equals, path: words, value: 6}
+      - {type: equals, path: unique_words, value: 4}
+  - id: irregular-whitespace
+    operation: count
+    input: {text: "  one\ttwo\n\nthree  "}
+    tags: [whitespace]
+    checks:
+      - {type: equals, path: words, value: 3}
+      # 2 spaces + "one" + tab + "two" + 2 newlines + "three" + 2 spaces = 18 (first draft said 19: an
+      # authoring error the suite caught on its first run; see TEST_EVIDENCE/p11-009/README.md finding E1)
+      - {type: equals, path: characters, value: 18}
+  - id: empty-text
+    operation: count
+    input: {text: ""}
+    tags: [edge]
+    checks:
+      - {type: equals, path: words, value: 0}
+      - {type: equals, path: unique_words, value: 0}
+  - id: arabic-words
+    operation: count
+    input: {text: "قرأ الطالب الكتاب والطالب سعيد"}
+    tags: [unicode]
+    checks:
+      - {type: equals, path: words, value: 5}
+      - {type: equals, path: unique_words, value: 5}

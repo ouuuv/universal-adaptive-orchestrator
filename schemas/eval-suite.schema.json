@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uao.local/schemas/eval-suite.schema.json",
+  "title": "UAO evaluation suite (UAO-P11-009)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "suite_id", "version", "capability_id", "description", "cases"],
+  "properties": {
+    "schema": {"const": "uao-eval-suite/1"},
+    "suite_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "capability_id": {"type": "string", "minLength": 3},
+    "description": {"type": "string", "minLength": 1},
+    "repeats": {"type": "integer", "minimum": 1, "maximum": 100},
+    "acceptance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_pass_rate": {"type": "number", "minimum": 0, "maximum": 1},
+        "min_consistency_rate": {"type": "number", "minimum": 0, "maximum": 1},
+        "max_p95_latency_ms": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "cases": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/case"}}
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "operation", "input", "checks"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$"},
+        "description": {"type": "string"},
+        "operation": {"type": "string", "minLength": 1},
+        "input": {"type": "object"},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "weight": {"type": "number", "exclusiveMinimum": 0},
+        "timeout_seconds": {"type": "integer", "minimum": 1},
+        "checks": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/check"}}
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        {"additionalProperties": false, "properties": {"type": {"const": "status"}, "value": {"enum": ["accepted", "running", "succeeded", "failed", "canceled", "needs_approval"]}}, "required": ["type", "value"]},
+        {"additionalProperties": false, "properties": {"type": {"const": "error_category"}, "value": {"type": "string"}}, "required": ["type", "value"]},
+        {"additionalProperties": false, "properties": {"type": {"const": "max_latency_ms"}, "value": {"type": "number", "exclusiveMinimum": 0}}, "required": ["type", "value"]},
+        {"additionalProperties": false, "properties": {"type": {"const": "output_schema"}}, "required": ["type"]},
+        {"additionalProperties": false, "properties": {"type": {"const": "schema"}, "schema": {"type": "object"}}, "required": ["type", "schema"]},
+        {"additionalProperties": false, "properties": {"type": {"const": "equals"}, "path": {"type": "string"}, "value": {}}, "required": ["type", "value"]},
+        {"additionalProperties": false, "properties": {"type": {"const": "contains"}, "path": {"type": "string"}, "value": {}}, "required": ["type", "value"]},
+        {"additionalProperties": false, "properties": {"type": {"const": "regex"}, "path": {"type": "string"}, "pattern": {"type": "string"}}, "required": ["type", "pattern"]},
+        {"additionalProperties": false, "properties": {"type": {"const": "number_close"}, "path": {"type": "string"}, "value": {"type": "number"}, "tolerance": {"type": "number", "minimum": 0}}, "required": ["type", "value"]}
+      ]
+    }
+  }
+}

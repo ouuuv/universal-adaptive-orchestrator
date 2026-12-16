@@ -1,0 +1,31 @@
+# Benchmark cases for the MCP example (examples/capabilities/mcp-echo.yaml), run from
+# the repository root. Exercises the MCP connector handshake and tools/call.
+schema: uao-eval-suite/1
+suite_id: mcp-echo
+version: 1.0.0
+capability_id: org.example.mcp-echo
+description: Echo round-trip through a local MCP server (JSON-RPC over stdio), including unicode and nested input.
+repeats: 2
+acceptance: {min_pass_rate: 1.0, min_consistency_rate: 1.0}
+cases:
+  - id: echo-flat
+    operation: echo
+    input: {a: 1, b: "two"}
+    tags: [roundtrip]
+    checks:
+      - {type: status, value: succeeded}
+      - {type: output_schema}
+      - {type: equals, path: echo, value: {a: 1, b: "two"}}
+  - id: echo-nested-unicode
+    operation: echo
+    input: {site: {name: "مصنع جدة", lines: [1, 2]}}
+    tags: [roundtrip, unicode]
+    checks:
+      - {type: equals, path: echo.site.name, value: "مصنع جدة"}
+      - {type: equals, path: echo.site.lines.1, value: 2}
+  - id: echo-empty
+    operation: echo
+    input: {}
+    tags: [edge]
+    checks:
+      - {type: equals, path: echo, value: {}}

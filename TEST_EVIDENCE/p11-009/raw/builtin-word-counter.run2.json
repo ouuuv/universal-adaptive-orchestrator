@@ -1,0 +1,457 @@
+{
+  "capability": {
+    "id": "uao.builtin.word-counter",
+    "manifest_sha256": "ea9f1c7427a28f06e9c2a153685f8e08af905610adc015be5f7c5bf230d23e4e",
+    "protocol": "builtin",
+    "version": "1.0.0"
+  },
+  "cases": [
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got=4",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=19",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=4",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.096,
+          "output_sha256": "3c2d2197b32ba7dec724ddf5d109fd2592ea20c9afe75822398d861e72b54d63",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got=4",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=19",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=4",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.033,
+          "output_sha256": "3c2d2197b32ba7dec724ddf5d109fd2592ea20c9afe75822398d861e72b54d63",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got=4",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=19",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=4",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.027,
+          "output_sha256": "3c2d2197b32ba7dec724ddf5d109fd2592ea20c9afe75822398d861e72b54d63",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "simple-sentence",
+      "operation": "count",
+      "output_sha256": [
+        "3c2d2197b32ba7dec724ddf5d109fd2592ea20c9afe75822398d861e72b54d63"
+      ],
+      "passed": true,
+      "tags": [
+        "basic"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=6",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=4",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.027,
+          "output_sha256": "82d822dbbf1e5b236b73de12165bdf9de5379943c3e06ae7c90774228dcf5446",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=6",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=4",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.022,
+          "output_sha256": "82d822dbbf1e5b236b73de12165bdf9de5379943c3e06ae7c90774228dcf5446",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=6",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=4",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.021,
+          "output_sha256": "82d822dbbf1e5b236b73de12165bdf9de5379943c3e06ae7c90774228dcf5446",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "repeated-words-case-insensitive",
+      "operation": "count",
+      "output_sha256": [
+        "82d822dbbf1e5b236b73de12165bdf9de5379943c3e06ae7c90774228dcf5446"
+      ],
+      "passed": true,
+      "tags": [
+        "unique"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=3",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=18",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.021,
+          "output_sha256": "a66661455d467ae31f8b43c5ba3a63688bc554d84076fdc0389022f5445368bc",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=3",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=18",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.019,
+          "output_sha256": "a66661455d467ae31f8b43c5ba3a63688bc554d84076fdc0389022f5445368bc",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=3",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=18",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.018,
+          "output_sha256": "a66661455d467ae31f8b43c5ba3a63688bc554d84076fdc0389022f5445368bc",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "irregular-whitespace",
+      "operation": "count",
+      "output_sha256": [
+        "a66661455d467ae31f8b43c5ba3a63688bc554d84076fdc0389022f5445368bc"
+      ],
+      "passed": true,
+      "tags": [
+        "whitespace"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=0",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=0",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.021,
+          "output_sha256": "f279483bcdcc8a6556c6058789ebbd6d125d492fe2f19ddee275ccc28c43bb6f",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=0",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=0",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.019,
+          "output_sha256": "f279483bcdcc8a6556c6058789ebbd6d125d492fe2f19ddee275ccc28c43bb6f",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=0",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=0",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.018,
+          "output_sha256": "f279483bcdcc8a6556c6058789ebbd6d125d492fe2f19ddee275ccc28c43bb6f",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "empty-text",
+      "operation": "count",
+      "output_sha256": [
+        "f279483bcdcc8a6556c6058789ebbd6d125d492fe2f19ddee275ccc28c43bb6f"
+      ],
+      "passed": true,
+      "tags": [
+        "edge"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=5",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=5",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.026,
+          "output_sha256": "25944c3abe3d6b87a816015867f1474ece8c6176dbefb40f8cde7f744d44d2a5",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=5",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=5",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.021,
+          "output_sha256": "25944c3abe3d6b87a816015867f1474ece8c6176dbefb40f8cde7f744d44d2a5",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=5",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=5",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.02,
+          "output_sha256": "25944c3abe3d6b87a816015867f1474ece8c6176dbefb40f8cde7f744d44d2a5",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "arabic-words",
+      "operation": "count",
+      "output_sha256": [
+        "25944c3abe3d6b87a816015867f1474ece8c6176dbefb40f8cde7f744d44d2a5"
+      ],
+      "passed": true,
+      "tags": [
+        "unicode"
+      ],
+      "weight": 1.0
+    }
+  ],
+  "environment": {
+    "git_sha": "76319e4fa668b3e160f6bc76ef8fc8c89677e1a2 (base; suite files uncommitted at run time)",
+    "platform": "Linux-6.1.155-x86_64-with-glibc2.43",
+    "python": "3.13.16",
+    "repeats": 3,
+    "started_at": "2026-12-16T19:41:14.267742+00:00",
+    "uao_version": "0.1.0"
+  },
+  "metrics": {
+    "attempts": 15,
+    "cases": 5,
+    "check_pass_rate": {
+      "equals": 1.0,
+      "output_schema": 1.0
+    },
+    "consistency_rate": 1.0,
+    "error_categories": {},
+    "failed": 0,
+    "latency_ms": {
+      "max": 0.096,
+      "p50": 0.021,
+      "p95": 0.096
+    },
+    "non_success_rate": 0.0,
+    "pass_rate": 1.0,
+    "passed": 5,
+    "tag_pass_rate": {
+      "basic": 1.0,
+      "edge": 1.0,
+      "unicode": 1.0,
+      "unique": 1.0,
+      "whitespace": 1.0
+    },
+    "weighted_score": 1.0
+  },
+  "result_digest": "58c2e6642f8179021b1a5f52d22816202049a1b169b1977992fef982468e6b06",
+  "review": {
+    "note": "self-checked by the implementing agent only; see evaluation/REVIEW_PROTOCOL.md",
+    "reviewer": null,
+    "status": "PENDING_INDEPENDENT_REVIEW"
+  },
+  "schema": "uao-eval-report/1",
+  "suite": {
+    "id": "builtin-word-counter",
+    "path": "evaluation/suites/builtin-word-counter.yaml",
+    "sha256": "10a91c9ee170132b7766a9b5ca9eef862e1073261a13916c1ed4be16ac6fa39a",
+    "version": "1.0.0"
+  },
+  "verdict": {
+    "reasons": [],
+    "result": "PASS",
+    "thresholds": {
+      "max_p95_latency_ms": 250,
+      "min_consistency_rate": 1.0,
+      "min_pass_rate": 1.0
+    }
+  }
+}

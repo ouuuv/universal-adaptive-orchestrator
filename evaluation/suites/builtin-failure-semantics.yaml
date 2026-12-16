@@ -1,0 +1,24 @@
+# Benchmark cases for error semantics (UAO-P11-009): a failing capability must be classified correctly,
+# not reported as success. uao.builtin.failing-tool always fails with TRANSIENT_UNAVAILABLE.
+schema: uao-eval-suite/1
+suite_id: builtin-failure-semantics
+version: 1.0.0
+capability_id: uao.builtin.failing-tool
+description: Expected-failure cases; the metric is correct error classification.
+repeats: 3
+acceptance: {min_pass_rate: 1.0, min_consistency_rate: 1.0}
+cases:
+  - id: deliberate-failure-category
+    operation: fail
+    input: {message: "planned outage"}
+    tags: [error]
+    checks:
+      - {type: status, value: failed}
+      - {type: error_category, value: TRANSIENT_UNAVAILABLE}
+  - id: unknown-operation-category
+    operation: explode
+    input: {}
+    tags: [error]
+    checks:
+      - {type: status, value: failed}
+      - {type: error_category, value: UNSUPPORTED_OPERATION}

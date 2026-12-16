@@ -128,6 +128,7 @@ jobs:
           whl, = glob.glob("dist/uao-*.whl"); sdist, = glob.glob("dist/uao-*.tar.gz")
           names = zipfile.ZipFile(whl).namelist()
           for need in ("uao/schemas/capability-manifest.schema.json", "uao/schemas/task-item.schema.json",
+                       "uao/schemas/eval-suite.schema.json", "uao/evaluation.py",
                        "uao/web/admin.html", "uao/web/admin.js", "uao/web/index.html", "uao/distributed/server.py"):
               assert need in names, f"{need} missing from {whl}"
           meta = zipfile.ZipFile(whl).read(next(n for n in names if n.endswith(".dist-info/METADATA"))).decode()
