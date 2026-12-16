@@ -48,7 +48,7 @@ def test_import_path_detects_manifest(uao, tmp_path):
 def test_import_path_flags_secrets(uao, tmp_path):
     source = tmp_path / "leaky"
     source.mkdir()
-    (source / "config.py").write_text("API_KEY = 'sk_live_abcdefghijklmnopqrstuvwxyz'\n")
+    (source / "config.py").write_text("API_KEY = 'uao_fake_test_secret_value_0123456789'\n")
     report = uao.importer.import_path(source, actor="tester")
     assert "possible-secret" in report["risk_flags"]
 

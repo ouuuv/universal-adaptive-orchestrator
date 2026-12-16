@@ -52,7 +52,7 @@ def test_inactive_capability_denied(uao):
 def test_inline_secret_blocked(uao):
     record = _record(uao)
     manifest = record.manifest.model_copy(
-        update={"permissions": {"secrets": ["sk_live_abcdefghijklmnopqrstuvwxyz"]}}
+        update={"permissions": {"secrets": ["uao_fake_test_secret_value_0123456789"]}}
     )
     with pytest.raises(SecurityBlock):
         uao.policy.assert_manifest_safe(manifest)

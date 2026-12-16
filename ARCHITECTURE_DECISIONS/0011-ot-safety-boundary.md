@@ -1,6 +1,7 @@
 # ADR-0011: OT gateway safety boundary
 
 - **Status:** accepted (2026-12-13). **Work IDs:** UAO-P04-101, UAO-P04-102.
+- **Owner approval:** approved by the owner on 2026-12-16 (CR-0006 / D-1, decision A-2), with this explicit scope: The industrial safety boundary and the independent gateway. Record: `roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md`. Approval of the ADR does not close any work item.
 
 ## Decision
 - UAO is **not** a PLC, Safety PLC, SIS or deterministic real-time controller.

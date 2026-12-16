@@ -1,6 +1,7 @@
 # ADR-0008: Transactional outbox/inbox and DB-backed dispatch queue
 
 - **Status:** accepted (2026-12-13). **Work IDs:** UAO-P03-006, UAO-P06-104, UAO-P06-007.
+- **Owner approval:** approved by the owner on 2026-12-16 (CR-0006 / D-1, decision A-2), with this explicit scope: A DB-backed outbox/inbox/dispatch as the initial internal bus. This approval does **not** close UAO-P03-006: a consumption test and actually applying the message effect are still required. Record: `roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md`. Approval of the ADR does not close any work item.
 
 ## Context
 Events must not be lost between committing state and publishing. Delivery is

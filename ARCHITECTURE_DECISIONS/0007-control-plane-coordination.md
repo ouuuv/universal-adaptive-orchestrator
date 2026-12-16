@@ -1,6 +1,7 @@
 # ADR-0007: Control-plane authority via partition leases and fencing tokens
 
 - **Status:** accepted (2026-12-13). **Work IDs:** UAO-P06-101, UAO-P02-002, UAO-P02-008.
+- **Owner approval:** approved by the owner on 2026-12-16 (CR-0006 / D-1, decision A-2), with this explicit scope: Partition leases and fencing to prevent split-brain. Per A-4, fencing is **not** a substitute for optimistic concurrency: UAO-P02-008 still needs `expected_version` (or an equivalent atomic check) implemented and tested. Record: `roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md`. Approval of the ADR does not close any work item.
 
 ## Context
 The core must be one *logical* authority while running on several replicas.

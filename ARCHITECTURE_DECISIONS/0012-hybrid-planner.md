@@ -1,6 +1,7 @@
 # ADR-0012: Hybrid planner with deterministic authorisation
 
 - **Status:** accepted (2026-12-13). Extends ADR-0005. **Work IDs:** UAO-P06-002, UAO-P06-110, UAO-P05-006.
+- **Owner approval:** approved by the owner on 2026-12-16 (CR-0006 / D-1, decision A-2), with this explicit scope: The hybrid planner with deterministic authorisation. Record: `roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md`. Approval of the ADR does not close any work item.
 
 ## Decision
 Planning sources, in order: explicit steps → process templates (rules for
