@@ -30,7 +30,7 @@
 | عزل المستأجرين وRBAC | `control.py` | `test_tenant_isolation_and_role_checks` | ABAC أُضيف في المرحلة 3أ (ADR-0023) |
 | حماية SSRF للاتصالات الصادرة، منع تتبع إعادة التوجيه | `src/uao/security/egress.py` | `tests/distributed/test_egress.py` | DNS rebinding خطر متبقٍ موثق؛ موصل HTTP وموصل بوابة OT مربوطان في المرحلة 2 (`UAO_EGRESS_ENFORCE=1` افتراضياً في العمال) |
 | سجل تدقيق بسلسلة بصمات منفصل عن السجلات | `audit.py` | كشف التعديل | التثبيت الخارجي أُضيف في المرحلة 3أ (ADR-0022) |
-| نسخ احتياطي/استعادة منطقية عبر المحركين | `backup.py` | `test_backup_restore_roundtrip` | **RPO/RTO لم يُقس بعد** |
+| نسخ احتياطي/استعادة منطقية عبر المحركين | `backup.py` | `test_backup_restore_roundtrip`، `test_dr_drill.py` | تمرين كارثة بقياس RPO/RTO على المحركين (`TEST_EVIDENCE/p10-103/`)؛ PITR وتعدد المضيفات لم يُختبرا |
 | API + CLI (`uao server|worker|dist`) | `server.py`، `ctl.py` | `test_cli_against_live_cluster` | الواجهة الإدارية `/admin` تعمل على API الحقيقي (ADR-0031، `test_admin_console_browser.py`)؛ الدخول بلصق token دون OIDC |
 
 ## ما أُنجز في المرحلة 2 (مع حدوده)
@@ -161,7 +161,7 @@
 | TLS بين المضيفات / mTLS للعقد | **لم تُختبر بعد** |
 | فشل قاعدة البيانات أثناء التشغيل | **لم يُختبر بعد** (المرحلة 3) |
 | قياس الأداء p50/p95/p99 | **لم يُقس بعد** (المرحلة 3) |
-| RPO/RTO | **لم يُقس بعد** (المرحلة 3) |
+| RPO/RTO | **مُقاس محلياً على مضيف واحد** (`TEST_EVIDENCE/p10-103/dr-drill.md`)؛ لم يُقس على مضيفات منفصلة أو مع PITR |
 | Docker/Kubernetes | **لم تُختبر بعد** (Docker غير متاح) |
 | OT على معدات/PLC حقيقية أو OPC UA/MQTT | **لم تُختبر بعد** (محاكٍ فقط، ADR-0019) |
 | تكامل مع ERP حقيقي | **لم يُختبر بعد** (محاكٍ فقط) |

@@ -200,12 +200,15 @@ status_updates:
       - "tail truncation needs external anchoring (Phase 3)"
   - work_id: UAO-P10-103
     change_id: ST-P1-P10-103
-    status: IN_PROGRESS
-    percent_complete: 40
-    updated_at: "2026-12-13"
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-16"
     evidence:
       - "tests/distributed/test_core_inproc.py::test_backup_restore_roundtrip"
-      - "RPO/RTO not measured yet"
+      - "tests/distributed/test_dr_drill.py::test_dr_drill_backup_restore_rpo_rto (real processes under load, CLI backup/restore, store destroyed, SQLite + PostgreSQL 16)"
+      - "measured RPO (lost acknowledged workflows + window bounds) and RTO (restore, ready, first new workflow); integrity: checksum + counts, audit verify, all restored workflows SUCCEEDED, effect receipts match the external system, corrupt and non-empty targets refused"
+      - "OPERATIONS_RUNBOOKS/backup-restore.md; TEST_EVIDENCE/p10-103/dr-drill.md"
+      - "not covered: PITR / WAL archiving, multi-GB stores, restore on a separate host; effects applied after the snapshot are re-sent with the same idempotency key (receiver must deduplicate)"
   - work_id: UAO-P11-101
     change_id: ST-P1-P11-101
     status: DONE
