@@ -98,6 +98,25 @@ def _committed_cost(budget: Any) -> float:
     return float(MAX_COST)
 
 
+def _charged_cost(usage_json: Any) -> float | None:
+    """``usage.cost`` of a stored workflow, or None when the stored value is malformed.
+
+    Missing usage or cost is 0. A value that is not a finite, non-negative number (including booleans,
+    strings, corrupt JSON and non-object usage) is malformed.
+    """
+    if usage_json in (None, ""):
+        return 0.0
+    usage = loads(usage_json, None)
+    if not isinstance(usage, dict):
+        return None
+    value = usage.get("cost", 0)
+    if value is None:
+        return 0.0
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+        return None
+    return float(value)
+
+
 def _valid_number_quota(value: Any) -> bool:
     return (not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
             and 0 <= value <= MAX_COST)
@@ -360,11 +379,14 @@ class ControlPlane:
             raise NotFound("tenant not found")
         by_status: dict[str, int] = {}
         committed = consumed = active_consumed = 0.0
-        active = 0
+        active = malformed = 0
         for wf in self.store.query("SELECT status, budget_json, usage_json FROM uao_workflows WHERE tenant_id=?",
                                    (tenant_id,)):
             by_status[wf["status"]] = by_status.get(wf["status"], 0) + 1
-            cost = float(loads(wf["usage_json"], {}).get("cost", 0) or 0)
+            cost = _charged_cost(wf["usage_json"])
+            if cost is None:   # malformed stored value: reported, never a 500 and never summed as a number
+                malformed += 1
+                cost = 0.0
             consumed += cost
             if wf["status"] in ("RUNNING", "COMPENSATING"):
                 active += 1
@@ -373,7 +395,7 @@ class ControlPlane:
         return {"tenant_id": tenant_id, "quotas": loads(row["quotas_json"], {}),
                 "workflows": {"active": active, "by_status": by_status},
                 "cost": {"committed_active": committed, "consumed_active": active_consumed,
-                         "consumed_total": consumed}}
+                         "consumed_total": consumed, "malformed_usage_records": malformed}}
 
     def _insert_principal(self, tx: Tx, *, tenant_id: str, kind: str, name: str, roles: list[str],
                           attrs: dict | None = None, principal_id: str | None = None) -> tuple[str, str]:

@@ -209,6 +209,8 @@ const VIEWS = {
         h("dl", { class: "kv" },
           h("dt", {}, "cost consumed (active)"), h("dd", { "data-testid": "cost-active" }, usage.cost.consumed_active),
           h("dt", {}, "cost consumed (all)"), h("dd", { "data-testid": "cost-total" }, usage.cost.consumed_total),
+          h("dt", {}, "malformed usage records (excluded)"),
+          h("dd", { "data-testid": "cost-malformed" }, usage.cost.malformed_usage_records ?? 0),
           h("dt", {}, "per-workflow cost cap"), h("dd", {}, q.max_cost_per_workflow ?? "(none)"),
           h("dt", {}, "workflows by status"), h("dd", {},
             Object.entries(usage.workflows.by_status).map(([k, v]) => `${k}: ${v}`).join(", ") || "(none)")),

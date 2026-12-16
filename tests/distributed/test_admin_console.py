@@ -142,7 +142,8 @@ def test_tenant_usage_reports_committed_and_consumed_cost_against_quotas(api):
     usage = client.get("/v1/admin/tenants/acme/usage", headers=admin).json()
     assert usage["quotas"] == quotas
     assert usage["workflows"] == {"active": 2, "by_status": {"RUNNING": 2}}
-    assert usage["cost"] == {"committed_active": 50.0, "consumed_active": 0.0, "consumed_total": 0.0}
+    assert usage["cost"] == {"committed_active": 50.0, "consumed_active": 0.0, "consumed_total": 0.0,
+                             "malformed_usage_records": 0}
     # the same rule admission uses: 50 committed + 60 requested > 100 is refused
     r = client.post("/v1/workflows", headers=sub, json={"goal": "x", "steps": [STEP], "budget": {"max_cost": 40}})
     assert r.status_code == 200
@@ -158,4 +159,15 @@ def test_tenant_usage_reports_committed_and_consumed_cost_against_quotas(api):
     replica.store.run_tx(_charge)
     usage = client.get("/v1/admin/tenants/acme/usage", headers=admin).json()
     assert usage["workflows"] == {"active": 2, "by_status": {"RUNNING": 2, "SUCCEEDED": 1}}
-    assert usage["cost"] == {"committed_active": 60.0, "consumed_active": 3.0, "consumed_total": 15.5}
+    assert usage["cost"] == {"committed_active": 60.0, "consumed_active": 3.0, "consumed_total": 15.5,
+                             "malformed_usage_records": 0}
+
+    # Review finding on #27: a malformed stored cost used to turn the usage view into a 500.
+    # Each malformed form is reported in malformed_usage_records and excluded from the sums.
+    for bad in ('{"cost": "abc"}', '{"cost": true}', '{"cost": -1}', '{"cost": 1e999}', '[1, 2]', '{not json'):
+        replica.store.run_tx(lambda tx, bad=bad: tx.execute(
+            "UPDATE uao_workflows SET usage_json=? WHERE workflow_id=?", (bad, ids[1])))
+        r = client.get("/v1/admin/tenants/acme/usage", headers=admin)
+        assert r.status_code == 200, (bad, r.status_code, r.text)
+        assert r.json()["cost"] == {"committed_active": 60.0, "consumed_active": 0.0, "consumed_total": 12.5,
+                                    "malformed_usage_records": 1}, bad
