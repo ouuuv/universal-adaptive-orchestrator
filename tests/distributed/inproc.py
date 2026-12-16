@@ -28,11 +28,11 @@ class Env:
         return c
 
     def node(self, *, pool: str = "default", site: str = "*", tenant: str | None = None, trust: str = "standard",
-             slots: int = 4, labels: dict | None = None) -> tuple[str, Principal]:
+             slots: int = 4, labels: dict | None = None, resources: dict | None = None) -> tuple[str, Principal]:
         enr = self.cp.create_enrollment_token(self.admin, pool=pool, site=site, trust=trust, tenant_id=tenant or "*",
                                               labels=labels)
         res = self.cp.register_node(enrollment_token=enr["enrollment_token"], credential=None,
-                                    info={"name": "n", "slots": slots})
+                                    info={"name": "n", "slots": slots, "resources": resources or {}})
         return res["node_id"], self.cp.authenticate(res["token"])
 
     def user(self, tenant: str, roles: list[str]) -> Principal:

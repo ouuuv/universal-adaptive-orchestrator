@@ -124,7 +124,8 @@ status_updates:
     evidence:
       - "tests/distributed/test_cluster_processes.py::test_node_drain_upgrade_and_deregister"
       - "tests/distributed/test_core_inproc.py::test_claim_matching_pool_site_labels_trust_and_tenant"
-      - "per-node CPU/RAM enforcement not implemented (slots only)"
+      - "tests/distributed/test_limits.py::test_node_cpu_reservation_limits_concurrent_claims"
+      - "per-node CPU/RAM: scheduling reservations at claim (ADR-0029); OS-level enforcement not implemented"
   - work_id: UAO-P06-104
     change_id: ST-P1-P06-104
     status: DONE
@@ -162,13 +163,18 @@ status_updates:
       - "tests/distributed/test_core_inproc.py::test_pause_resume_cancel"
   - work_id: UAO-P06-108
     change_id: ST-P1-P06-108
-    status: IN_PROGRESS
-    percent_complete: 60
-    updated_at: "2026-12-13"
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-16"
     evidence:
       - "tests/distributed/test_core_inproc.py::test_quotas_backpressure_deadline_and_budget"
       - "tests/distributed/test_cluster_processes.py::test_backpressure_returns_429"
-      - "capability/node-level limits partial (circuit breaker, slots)"
+      - "tests/distributed/test_core_inproc.py::test_tenant_inflight_quota_is_atomic_across_postgres_coordinators"
+      - "tests/distributed/test_core_inproc.py::test_capability_inflight_quota_is_atomic_across_postgres_coordinators"
+      - "tests/distributed/test_limits.py (task/workflow/tenant limits, budgets, node CPU/RAM, loop bounds, submit race)"
+      - "ARCHITECTURE_DECISIONS/0029-limits-quotas-budgets.md"
+      - "TEST_EVIDENCE/p06-108/limits-budgets-node-resources.md"
+      - "not covered: time-windowed spend budgets, per-pool queue depth, OS-level CPU/RAM enforcement (sandbox)"
   - work_id: UAO-P08-101
     change_id: ST-P1-P08-101
     status: IN_PROGRESS

@@ -43,6 +43,9 @@ from .common import DistError
 
 log = logging.getLogger("uao.coordinator")
 
+# Extra dispatches allowed beyond max_attempts when leases are lost (node crash, partition).
+LEASE_LOSS_BUDGET = 5
+
 TEMPLATE = re.compile(r"\$\{([A-Za-z0-9_\-]+)\.output((?:\.[A-Za-z0-9_\-]+)*)\}")
 
 
@@ -456,17 +459,27 @@ class Coordinator:
             event(tx, "task.lease_expired", tenant_id=task["tenant_id"], workflow_id=task["workflow_id"],
                   task_id=task["task_id"], node_id=d["node_id"], trace_id=wf["trace_id"],
                   data={"attempt": d["attempt_no"], "kind": d["kind"]})
+            # Every branch below re-dispatches, and each dispatch bumps task.attempt, so the same
+            # lease-loss budget bounds all of them (UAO-P06-108: no unbounded loops).
+            exhausted = int(task["attempt"]) >= int(task["max_attempts"]) + LEASE_LOSS_BUDGET
             if d["kind"] == "reconcile":
-                self._enqueue(tx, wf, task, t, kind="reconcile")
+                if exhausted:
+                    # the effect is UNKNOWN: failing could hide an applied effect, so a human decides
+                    self._needs_human_reconciliation(tx, wf, task, t, reason="reconcile lease lost repeatedly")
+                else:
+                    self._enqueue(tx, wf, task, t, kind="reconcile")
             elif task["idempotent"]:
-                if task["attempt"] >= task["max_attempts"] + 5:
+                if exhausted:
                     self._fail_task(tx, wf, task, {"code": "TOO_MANY_LEASE_LOSSES", "retryable": False}, t)
                 else:
                     self._schedule_retry(tx, task, t, delay=0)
             else:
                 eff = tx.query_one("SELECT * FROM uao_effects WHERE idempotency_key=?", (task["idempotency_key"],))
                 if eff is None or eff["state"] == "ABSENT":
-                    self._schedule_retry(tx, task, t, delay=0)
+                    if exhausted:   # effect never began: failing is safe
+                        self._fail_task(tx, wf, task, {"code": "TOO_MANY_LEASE_LOSSES", "retryable": False}, t)
+                    else:
+                        self._schedule_retry(tx, task, t, delay=0)
                 elif eff["state"] == "APPLIED":
                     self._complete_task(tx, wf, task, loads(eff["result_json"], {}), t)
                 else:
@@ -624,10 +637,12 @@ class Coordinator:
         # budget
         budget = loads(wf["budget_json"], {})
         usage = loads(wf["usage_json"], {})
-        cost = float(loads(task["resources_json"], {}).get("cost", 1))
-        if budget.get("max_cost") is not None and usage.get("cost", 0) + cost > float(budget["max_cost"]):
+        cost, max_cost = _budget_numbers(loads(task["resources_json"], {}), budget)
+        if max_cost is not None and usage.get("cost", 0) + cost > max_cost:
             self._fail_task(tx, wf, task, {"code": "BUDGET_EXCEEDED", "retryable": False,
-                                           "detail": {"max_cost": budget["max_cost"]}}, t)
+                                           "detail": {"max_cost": budget.get("max_cost"),
+                                                      "cost": cost if math.isfinite(cost) else None,
+                                                      "used": usage.get("cost", 0)}}, t)
             return
         usage["cost"] = usage.get("cost", 0) + cost
         tx.execute("UPDATE uao_workflows SET usage_json=?, updated_at=? WHERE workflow_id=?",
@@ -957,3 +972,31 @@ class Coordinator:
                         t))
             audit(tx, actor=f"coordinator:{self.replica_id}", action="node.lost", resource_type="node",
                   resource_id=node["node_id"], tenant_id=node["tenant_id"])
+
+
+def _budget_numbers(resources: Any, budget: Any) -> tuple[float, float | None]:
+    """Task cost and workflow cost cap for admission, failing closed on malformed stored values.
+
+    Submit-time validation (``limits.validate_budget`` / ``validate_resources``) rejects
+    these, but rows stored before it existed are read here. A malformed cost counts as
+    infinite and a malformed cap as 0, so the task fails with BUDGET_EXCEEDED instead of
+    raising inside the tick (which would retry the same failing tick forever) or being
+    treated as free / unlimited. A negative cost can no longer refund a budget.
+    """
+    def finite(value: Any) -> float | None:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            return None
+        return float(value)
+
+    cost = finite(resources.get("cost", 1)) if isinstance(resources, dict) else None
+    if not isinstance(budget, dict):
+        cap: float | None = 0.0
+    elif budget.get("max_cost") is None:
+        cap = None
+    else:
+        cap = finite(budget["max_cost"])
+        cap = 0.0 if cap is None else cap
+    if cost is None:
+        # malformed cost: blocks a capped workflow; without a cap it is accounted as the default 1
+        cost = math.inf if cap is not None else 1.0
+    return cost, cap

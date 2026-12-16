@@ -51,6 +51,33 @@ DEFINITELY_NOT_APPLIED = {ErrorCategory.INVALID_INPUT, ErrorCategory.UNSUPPORTED
                           ErrorCategory.PERMANENT_FAILURE}
 
 
+
+def node_resources() -> dict:
+    """Capacity this node offers for CPU/RAM reservations (UAO-P06-108).
+
+    Defaults to the host's CPU count and physical memory. ``UAO_NODE_CPU`` and
+    ``UAO_NODE_MEMORY_MB`` let an operator offer less (e.g. to keep headroom for
+    the host); invalid values are ignored. ``cpus`` is kept for older control planes.
+    """
+    cpu: float = float(os.cpu_count() or 1)
+    memory_mb: int | None = None
+    try:
+        memory_mb = int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // (1024 * 1024))
+    except (AttributeError, ValueError, OSError):  # pragma: no cover - non-POSIX hosts
+        memory_mb = None
+    try:
+        if os.environ.get("UAO_NODE_CPU"):
+            cpu = max(0.0, float(os.environ["UAO_NODE_CPU"]))
+        if os.environ.get("UAO_NODE_MEMORY_MB"):
+            memory_mb = max(0, int(os.environ["UAO_NODE_MEMORY_MB"]))
+    except ValueError:
+        log.warning("ignoring invalid UAO_NODE_CPU / UAO_NODE_MEMORY_MB")
+    out: dict = {"cpu": cpu, "cpus": os.cpu_count() or 1}
+    if memory_mb is not None:
+        out["memory_mb"] = memory_mb
+    return out
+
+
 class Unreachable(Exception):
     pass
 
@@ -175,7 +202,7 @@ class Worker:
     def register(self) -> None:
         info = {"name": self.name, "arch": platform.machine(), "version": self.version, "slots": self.slots,
                 "capabilities": self.capabilities, "labels": self.labels,
-                "resources": {"cpus": os.cpu_count() or 1}}
+                "resources": node_resources()}
         path = Path(self.credential_file)
         if path.exists():
             cred = json.loads(path.read_text())

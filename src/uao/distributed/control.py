@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import os
 import secrets
 from dataclasses import dataclass
@@ -24,6 +25,8 @@ from ..models import CapabilityManifest, LIFECYCLE_TRANSITIONS, LifecycleState
 from ..store import SqlStore, Tx, dumps, loads, migrate
 from ..security import site_scope
 from .audit import audit
+from .limits import (MAX_COST, MAX_STEPS_PER_WORKFLOW, LimitExceeded, demand, fits, node_capacity, step_limits,
+                     workflow_limits)
 from .common import (
     ACTIVE_WORKFLOW,
     TERMINAL_TASK,
@@ -55,7 +58,9 @@ INTEGER_QUOTA_KEYS = frozenset({
     "max_inflight_tasks",
     "max_inflight_tasks_per_capability",
     "max_inflight_tasks_per_workflow",
+    "max_steps_per_workflow",
 })
+NUMBER_QUOTA_KEYS = frozenset({"max_cost_per_workflow", "max_active_cost"})
 
 log = logging.getLogger("uao.control")
 
@@ -75,7 +80,27 @@ def validate_quotas(quotas: dict) -> dict:
         value = quotas[key]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise DistError(f"quota {key} must be a non-negative integer")
+    for key in NUMBER_QUOTA_KEYS:
+        if key in quotas and not _valid_number_quota(quotas[key]):
+            raise DistError(f"quota {key} must be a non-negative finite number")
     return quotas
+
+
+def _committed_cost(budget: Any) -> float:
+    """Cost an active workflow holds against ``max_active_cost``: its ``budget.max_cost``.
+
+    A malformed or missing cap on a workflow stored before validation counts as the
+    platform maximum, so it can only make admission stricter (fail closed).
+    """
+    value = budget.get("max_cost") if isinstance(budget, dict) else None
+    if _valid_number_quota(value):
+        return float(value)
+    return float(MAX_COST)
+
+
+def _valid_number_quota(value: Any) -> bool:
+    return (not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+            and 0 <= value <= MAX_COST)
 
 
 
@@ -99,7 +124,7 @@ def stored_quotas(tenant_id: str, quotas_json: Any) -> dict:
         raw = {}
     if not isinstance(raw, dict):
         _warn_invalid_quota(tenant_id, "*", quotas_json if raw is corrupt else raw)
-        return {key: 0 for key in INTEGER_QUOTA_KEYS}
+        return {key: 0 for key in INTEGER_QUOTA_KEYS | NUMBER_QUOTA_KEYS}
     quotas = dict(raw)
     for key in INTEGER_QUOTA_KEYS:
         if quotas.get(key) is None:
@@ -108,6 +133,12 @@ def stored_quotas(tenant_id: str, quotas_json: Any) -> dict:
         value = quotas[key]
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             _warn_invalid_quota(tenant_id, key, value)
+            quotas[key] = 0
+    for key in NUMBER_QUOTA_KEYS:
+        if quotas.get(key) is None:
+            quotas.pop(key, None)
+        elif not _valid_number_quota(quotas[key]):
+            _warn_invalid_quota(tenant_id, key, quotas[key])
             quotas[key] = 0
     return quotas
 
@@ -503,8 +534,6 @@ class ControlPlane:
         client_key = request.get("idempotency_key")
         if client_key is not None and (not isinstance(client_key, str) or len(client_key) > 200):
             raise DistError("invalid idempotency_key")
-        budget = request.get("budget") or {}
-        deadline_s = request.get("deadline_seconds")
         priority = int(request.get("priority", 2))
         workflow_id = new_id("wf")
         partition = partition_for(workflow_id, self.config.partitions)
@@ -525,7 +554,24 @@ class ControlPlane:
             if not tenant:
                 raise NotFound("tenant not found")
             quotas = stored_quotas(tenant_id, tenant["quotas_json"])
+            wf_limits = workflow_limits(request, quotas, len(steps) if isinstance(steps, list) else 0)
+            budget, deadline_s = wf_limits["budget"], wf_limits["deadline_seconds"]
             max_active = quotas.get("max_active_workflows")
+            max_active_cost = quotas.get("max_active_cost")
+            if max_active is not None or max_active_cost is not None:
+                self._lock_tenant_admission(tx, tenant_id)
+            if max_active_cost is not None:
+                if budget.get("max_cost") is None:
+                    raise LimitExceeded("tenant has an active-cost budget; the workflow needs budget.max_cost",
+                                        detail={"quota": "max_active_cost", "limit": max_active_cost})
+                committed = 0.0
+                for row in tx.query("SELECT budget_json FROM uao_workflows WHERE tenant_id=?"
+                                    " AND status IN ('RUNNING','COMPENSATING')", (tenant_id,)):
+                    committed += _committed_cost(loads(row["budget_json"], {}))
+                if committed + float(budget["max_cost"]) > float(max_active_cost):
+                    raise Overloaded("tenant active-cost budget exhausted",
+                                     detail={"quota": "max_active_cost", "limit": max_active_cost,
+                                             "committed": committed, "requested": budget["max_cost"]})
             if max_active is not None:
                 active = tx.scalar(
                     "SELECT COUNT(*) FROM uao_workflows WHERE tenant_id=? AND status IN ('RUNNING','COMPENSATING')",
@@ -577,10 +623,27 @@ class ControlPlane:
 
         return self.store.run_tx(_tx)
 
+    def _lock_tenant_admission(self, tx: Tx, tenant_id: str) -> None:
+        """Serialise tenant-wide submit admission (``max_active_workflows`` / ``max_active_cost``).
+
+        Under PostgreSQL READ COMMITTED two concurrent submits could both count the same
+        committed workflows and both be admitted past the limit. A transaction-scoped
+        advisory lock per tenant (single-bigint key, its own namespace, distinct from the
+        coordinator's ``uao.tenant_inflight:`` key) makes the count-then-insert atomic; the
+        COUNT runs after the lock, so it sees every workflow committed by the previous
+        holder. Only taken when the tenant has one of those quotas. SQLite serialises
+        writers already.
+        """
+        if self.store.dialect == "postgresql":
+            tx.execute("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", ("uao.tenant_submit:" + tenant_id,))
+
     def _validate_steps(self, tx: Tx, tenant_id: str, workflow_id: str, steps: list[dict], t0: float, *,
                         actor: Principal | None = None) -> list[dict]:
-        if not isinstance(steps, list) or not steps or len(steps) > 500:
-            raise DistError("steps must be a non-empty list (max 500)")
+        if not isinstance(steps, list) or not steps:
+            raise DistError("steps must be a non-empty list")
+        if len(steps) > MAX_STEPS_PER_WORKFLOW:
+            raise LimitExceeded(f"a workflow has at most {MAX_STEPS_PER_WORKFLOW} steps",
+                                detail={"limit": MAX_STEPS_PER_WORKFLOW, "steps": len(steps)})
         ids = [s.get("id") for s in steps]
         if any(not isinstance(i, str) or not i for i in ids) or len(ids) != len(set(ids)):
             raise DistError("step ids must be unique non-empty strings")
@@ -601,6 +664,12 @@ class ControlPlane:
             req.setdefault("trust", "standard")
             if req["trust"] not in TRUST_ORDER:
                 raise DistError("invalid trust requirement")
+            lim = step_limits(s, s["id"])
+            need = demand(lim["resources"])
+            if need:
+                req["resources"] = need        # node CPU/RAM reservation, checked at claim time
+            else:
+                req.pop("resources", None)
             offline = s.get("offline_policy", "safe_stop")
             if offline not in OFFLINE_POLICIES:
                 raise DistError("invalid offline_policy")
@@ -656,22 +725,22 @@ class ControlPlane:
                     raise Forbidden(f"step {s['id']}: domain writes need operator or steward role")
                 if actor is not None and actor.attrs.get("sites") is not None and not actor.is_admin:
                     raise Forbidden(f"step {s['id']}: site-restricted principals cannot submit domain steps")
-            deadline_s = s.get("deadline_seconds")
+            deadline_s = lim["deadline_seconds"]
             rows.append({
                 "task_id": new_id("task"), "workflow_id": workflow_id, "tenant_id": tenant_id,
                 "partition_id": partition_for(workflow_id, self.config.partitions), "step_id": s["id"],
                 "kind": kind, "capability_id": capability_id, "operation": operation, "status": "PENDING",
-                "max_attempts": max(1, min(int(s.get("max_attempts", 3)), 20)),
+                "max_attempts": lim["max_attempts"],
                 "priority": int(s.get("priority", 2)), "input_json": dumps(s.get("input") or {}),
                 "depends_on_json": dumps(graph[s["id"]]), "requirements_json": dumps(req),
-                "resources_json": dumps(s.get("resources") or {}), "idempotent": 1 if idempotent else 0,
+                "resources_json": dumps(lim["resources"]), "idempotent": 1 if idempotent else 0,
                 "idempotency_key": f"{tenant_id}:{workflow_id}:{s['id']}", "offline_policy": offline,
                 "compensation_json": dumps(compensation) if compensation else None,
                 "assignee_json": dumps({"assignee": s.get("assignee"), "requires_approval": requires_approval,
                                         "approvers": s.get("approvers") or ["approver"],
                                         "required_approvals": int(s.get("required_approvals", 1)),
                                         "offline_grace_seconds": float(s.get("offline_grace_seconds", 0)),
-                                        "timeout_seconds": int(s.get("timeout_seconds", 30)),
+                                        "timeout_seconds": lim["timeout_seconds"],
                                         "escalate_after_seconds": s.get("escalate_after_seconds"),
                                         "escalation": s.get("escalation") or [],
                                         "complete_within_seconds": s.get("complete_within_seconds"),
@@ -1098,6 +1167,14 @@ class ControlPlane:
             )
             labels = loads(node["labels_json"], {})
             caps = set(loads(node["capabilities_json"], []))
+            # node CPU/RAM reservations (UAO-P06-108/P06-103): the node row is locked above, so the
+            # leases counted here cannot change under us while this claim decides.
+            capacity = node_capacity(loads(node["resources_json"], {}))
+            used: dict[str, float] = {}
+            for row in tx.query("SELECT requirements_json FROM uao_dispatch WHERE node_id=? AND state='LEASED'",
+                                (node_id,)):
+                for key, amount in (loads(row["requirements_json"], {}).get("resources") or {}).items():
+                    used[key] = used.get(key, 0.0) + float(amount)
             out = []
             for d in candidates:
                 if len(out) >= free:
@@ -1112,6 +1189,9 @@ class ControlPlane:
                 payload = loads(d["payload_json"], {})
                 if caps and payload.get("capability_id") not in caps and "*" not in caps:
                     continue
+                need = req.get("resources") or {}
+                if need and not fits(need, capacity, used):
+                    continue  # stays QUEUED for a node with room; slots alone are not enough
                 token = new_token("lease")
                 lease_until = t + self.config.lease_ttl
                 n = tx.execute(
@@ -1121,6 +1201,8 @@ class ControlPlane:
                 )
                 if n != 1:
                     continue
+                for key, amount in need.items():
+                    used[key] = used.get(key, 0.0) + float(amount)
                 out.append({**payload, "dispatch_id": d["dispatch_id"], "lease_token": token,
                             "lease_ttl": self.config.lease_ttl, "attempt": d["attempt_no"], "kind": d["kind"],
                             "offline_grace": d["offline_grace"]})

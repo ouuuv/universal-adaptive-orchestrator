@@ -39,6 +39,7 @@ No broker is available in the build environment; a broker must remain optional.
   A dead-lettered message unblocks its key; replay re-enqueues it.
 - Back-pressure as implemented: global `UAO_MAX_QUEUE_DEPTH` plus per-tenant
   `max_active_workflows` (HTTP 429) and `max_inflight_tasks` (coordinator stops
-  enqueueing). Per-pool depth limits are **not implemented yet**.
+  enqueueing). Per-pool depth limits are **not implemented yet**. The full set of
+  quotas, budgets and resource limits is in ADR-0029.
 - Tests: `test_outbox_ordering_retry_and_dead_letter`, `test_inbox_deduplicates`,
   `test_outbox_webhook_retries_then_dlq_and_replay`, `test_backpressure_returns_429`.
