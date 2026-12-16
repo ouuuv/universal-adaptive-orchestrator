@@ -1,0 +1,649 @@
+{
+  "capability": {
+    "id": "uao.builtin.text-normalizer",
+    "manifest_sha256": "8662e349b0c99b4a74e08a235710f846bb9122cbb5c8c903f8d8781736511055",
+    "protocol": "builtin",
+    "version": "1.0.0"
+  },
+  "cases": [
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "status=succeeded",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got='a b c'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=5",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.23,
+          "output_sha256": "9dcf61dbc26595e23274f9546dece746228d4af91e225daebc24f9c5a9babcb9",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "status=succeeded",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got='a b c'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=5",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.052,
+          "output_sha256": "9dcf61dbc26595e23274f9546dece746228d4af91e225daebc24f9c5a9babcb9",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "status=succeeded",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got='a b c'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=5",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.03,
+          "output_sha256": "9dcf61dbc26595e23274f9546dece746228d4af91e225daebc24f9c5a9babcb9",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "collapse-spaces",
+      "operation": "normalize",
+      "output_sha256": [
+        "9dcf61dbc26595e23274f9546dece746228d4af91e225daebc24f9c5a9babcb9"
+      ],
+      "passed": true,
+      "tags": [
+        "whitespace"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got='Hello World'",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.026,
+          "output_sha256": "9b3e648a642f341aa68b923940475681de390f91e8a54cf9cc24cd614b5e6dc1",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got='Hello World'",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.022,
+          "output_sha256": "9b3e648a642f341aa68b923940475681de390f91e8a54cf9cc24cd614b5e6dc1",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got='Hello World'",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.019,
+          "output_sha256": "9b3e648a642f341aa68b923940475681de390f91e8a54cf9cc24cd614b5e6dc1",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "strip-and-collapse-mixed-whitespace",
+      "operation": "normalize",
+      "output_sha256": [
+        "9b3e648a642f341aa68b923940475681de390f91e8a54cf9cc24cd614b5e6dc1"
+      ],
+      "passed": true,
+      "tags": [
+        "whitespace"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got='mixed case'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=10",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.044,
+          "output_sha256": "9df8bb5d06cad5cef652036b43af68e9b3d5c5d141e482205092e2b046689b4c",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got='mixed case'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=10",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.02,
+          "output_sha256": "9df8bb5d06cad5cef652036b43af68e9b3d5c5d141e482205092e2b046689b4c",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got='mixed case'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=10",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.019,
+          "output_sha256": "9df8bb5d06cad5cef652036b43af68e9b3d5c5d141e482205092e2b046689b4c",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "lowercase-option",
+      "operation": "normalize",
+      "output_sha256": [
+        "9df8bb5d06cad5cef652036b43af68e9b3d5c5d141e482205092e2b046689b4c"
+      ],
+      "passed": true,
+      "tags": [
+        "case"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=' a  b '",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=6",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.019,
+          "output_sha256": "4c7af2ec85b85cc89d5ffd2687cd6f839f72571fea7d4a435cf8f169a54e328b",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=' a  b '",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=6",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.022,
+          "output_sha256": "4c7af2ec85b85cc89d5ffd2687cd6f839f72571fea7d4a435cf8f169a54e328b",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=' a  b '",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=6",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.031,
+          "output_sha256": "4c7af2ec85b85cc89d5ffd2687cd6f839f72571fea7d4a435cf8f169a54e328b",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "no-collapse-keeps-text",
+      "operation": "normalize",
+      "output_sha256": [
+        "4c7af2ec85b85cc89d5ffd2687cd6f839f72571fea7d4a435cf8f169a54e328b"
+      ],
+      "passed": true,
+      "tags": [
+        "whitespace",
+        "option"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got='\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=13",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.027,
+          "output_sha256": "555de52735f4a3096dd6f5e886e5c08f6a93df34601f06a4fdec31f03aa03501",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got='\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=13",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.022,
+          "output_sha256": "555de52735f4a3096dd6f5e886e5c08f6a93df34601f06a4fdec31f03aa03501",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got='\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645'",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=13",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.028,
+          "output_sha256": "555de52735f4a3096dd6f5e886e5c08f6a93df34601f06a4fdec31f03aa03501",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "arabic-text",
+      "operation": "normalize",
+      "output_sha256": [
+        "555de52735f4a3096dd6f5e886e5c08f6a93df34601f06a4fdec31f03aa03501"
+      ],
+      "passed": true,
+      "tags": [
+        "unicode"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=''",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=0",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.024,
+          "output_sha256": "8eec2aae2f2c0c26ad2e5f0641fd4a5edefdc97b3c3d2f636d05f718cd02163d",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=''",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=0",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.024,
+          "output_sha256": "8eec2aae2f2c0c26ad2e5f0641fd4a5edefdc97b3c3d2f636d05f718cd02163d",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=''",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=0",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.018,
+          "output_sha256": "8eec2aae2f2c0c26ad2e5f0641fd4a5edefdc97b3c3d2f636d05f718cd02163d",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "empty-input",
+      "operation": "normalize",
+      "output_sha256": [
+        "8eec2aae2f2c0c26ad2e5f0641fd4a5edefdc97b3c3d2f636d05f718cd02163d"
+      ],
+      "passed": true,
+      "tags": [
+        "edge"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=''",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.02,
+          "output_sha256": "8eec2aae2f2c0c26ad2e5f0641fd4a5edefdc97b3c3d2f636d05f718cd02163d",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=''",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.017,
+          "output_sha256": "8eec2aae2f2c0c26ad2e5f0641fd4a5edefdc97b3c3d2f636d05f718cd02163d",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=''",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.023,
+          "output_sha256": "8eec2aae2f2c0c26ad2e5f0641fd4a5edefdc97b3c3d2f636d05f718cd02163d",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "whitespace-only",
+      "operation": "normalize",
+      "output_sha256": [
+        "8eec2aae2f2c0c26ad2e5f0641fd4a5edefdc97b3c3d2f636d05f718cd02163d"
+      ],
+      "passed": true,
+      "tags": [
+        "edge"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "status=failed",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "category=UNSUPPORTED_OPERATION",
+              "passed": true,
+              "type": "error_category"
+            }
+          ],
+          "error_category": "UNSUPPORTED_OPERATION",
+          "latency_ms": 0.017,
+          "output_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+          "passed": true,
+          "status": "failed"
+        },
+        {
+          "checks": [
+            {
+              "detail": "status=failed",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "category=UNSUPPORTED_OPERATION",
+              "passed": true,
+              "type": "error_category"
+            }
+          ],
+          "error_category": "UNSUPPORTED_OPERATION",
+          "latency_ms": 0.006,
+          "output_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+          "passed": true,
+          "status": "failed"
+        },
+        {
+          "checks": [
+            {
+              "detail": "status=failed",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "category=UNSUPPORTED_OPERATION",
+              "passed": true,
+              "type": "error_category"
+            }
+          ],
+          "error_category": "UNSUPPORTED_OPERATION",
+          "latency_ms": 0.003,
+          "output_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+          "passed": true,
+          "status": "failed"
+        }
+      ],
+      "consistent": true,
+      "id": "unsupported-operation-is-rejected",
+      "operation": "denormalize",
+      "output_sha256": [
+        "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      ],
+      "passed": true,
+      "tags": [
+        "error"
+      ],
+      "weight": 1.0
+    }
+  ],
+  "environment": {
+    "git_sha": "76319e4fa668b3e160f6bc76ef8fc8c89677e1a2 (base; suite files uncommitted at run time)",
+    "platform": "Linux-6.1.155-x86_64-with-glibc2.43",
+    "python": "3.13.16",
+    "repeats": 3,
+    "started_at": "2026-12-16T19:41:14.209093+00:00",
+    "uao_version": "0.1.0"
+  },
+  "metrics": {
+    "attempts": 24,
+    "cases": 8,
+    "check_pass_rate": {
+      "equals": 1.0,
+      "error_category": 1.0,
+      "output_schema": 1.0,
+      "status": 1.0
+    },
+    "consistency_rate": 1.0,
+    "error_categories": {
+      "UNSUPPORTED_OPERATION": 3
+    },
+    "failed": 0,
+    "latency_ms": {
+      "max": 0.23,
+      "p50": 0.022,
+      "p95": 0.052
+    },
+    "non_success_rate": 0.125,
+    "pass_rate": 1.0,
+    "passed": 8,
+    "tag_pass_rate": {
+      "case": 1.0,
+      "edge": 1.0,
+      "error": 1.0,
+      "option": 1.0,
+      "unicode": 1.0,
+      "whitespace": 1.0
+    },
+    "weighted_score": 1.0
+  },
+  "result_digest": "ec396b158b80a2a3406d95db4489a81091125c501813bd3ce7773711b67707f0",
+  "review": {
+    "note": "self-checked by the implementing agent only; see evaluation/REVIEW_PROTOCOL.md",
+    "reviewer": null,
+    "status": "PENDING_INDEPENDENT_REVIEW"
+  },
+  "schema": "uao-eval-report/1",
+  "suite": {
+    "id": "builtin-text-normalizer",
+    "path": "evaluation/suites/builtin-text-normalizer.yaml",
+    "sha256": "ded6b783d7b07772a6328a1e4d63f39b0de93016b8cbffa12b39e3d0fedf3959",
+    "version": "1.0.0"
+  },
+  "verdict": {
+    "reasons": [],
+    "result": "PASS",
+    "thresholds": {
+      "max_p95_latency_ms": 250,
+      "min_consistency_rate": 1.0,
+      "min_pass_rate": 1.0
+    }
+  }
+}

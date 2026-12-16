@@ -1,0 +1,55 @@
+# Benchmark cases for uao.builtin.json-validator (UAO-P11-009): it must accept valid documents and
+# report every invalid one (false accept is the costly error, so it has a higher weight).
+schema: uao-eval-suite/1
+suite_id: builtin-json-validator
+version: 1.0.0
+capability_id: uao.builtin.json-validator
+description: JSON-Schema validation, true accepts and true rejects.
+repeats: 3
+acceptance: {min_pass_rate: 1.0, min_consistency_rate: 1.0, max_p95_latency_ms: 250}
+cases:
+  - id: valid-object
+    operation: validate
+    input:
+      document: {name: "pump-1", rpm: 1450}
+      schema: {type: object, required: [name, rpm], properties: {name: {type: string}, rpm: {type: integer}}}
+    tags: [accept]
+    checks:
+      - {type: output_schema}
+      - {type: equals, path: valid, value: true}
+      - {type: equals, path: errors, value: []}
+  - id: missing-required-field
+    operation: validate
+    input:
+      document: {name: "pump-1"}
+      schema: {type: object, required: [name, rpm]}
+    tags: [reject]
+    weight: 2
+    checks:
+      - {type: equals, path: valid, value: false}
+      - {type: regex, path: errors.0, pattern: "<root>: 'rpm' is a required property"}
+  - id: wrong-type-nested
+    operation: validate
+    input:
+      document: {limits: {max: "high"}}
+      schema: {type: object, properties: {limits: {type: object, properties: {max: {type: number}}}}}
+    tags: [reject]
+    weight: 2
+    checks:
+      - {type: equals, path: valid, value: false}
+      - {type: regex, path: errors.0, pattern: "limits/max: .*"}
+  - id: enum-violation
+    operation: validate
+    input:
+      document: {mode: "turbo"}
+      schema: {type: object, properties: {mode: {enum: [auto, manual]}}}
+    tags: [reject]
+    weight: 2
+    checks:
+      - {type: equals, path: valid, value: false}
+  - id: empty-schema-accepts
+    operation: validate
+    input: {document: [1, 2, 3]}
+    tags: [accept, edge]
+    checks:
+      - {type: equals, path: valid, value: true}

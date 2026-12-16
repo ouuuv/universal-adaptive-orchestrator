@@ -509,6 +509,21 @@ status_updates:
       - "tests/security/test_sandbox.py::test_quarantined_import_is_tested_only_in_isolation"
       - "CI installs bubblewrap and sets UAO_REQUIRE_SANDBOX=1 (no silent skip)"
       - "open (CR-0006 E10): hard dependency UAO-P08-005 (NOT_STARTED): no seccomp filter, no RLIMIT_NPROC (ADR-0021); the legacy ProcessConnector sandbox is opt-in"
+  - work_id: UAO-P11-009
+    change_id: ST-CR6-A-P11-009
+    status: IN_PROGRESS
+    percent_complete: 60
+    updated_at: "2026-12-16"
+    evidence:
+      - "owner authorisation to start: roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md (start only, not closure)"
+      - "benchmark cases: evaluation/suites/*.yaml, 26 cases, 6 capabilities, 3 protocols (builtin, process-json-stdio, mcp); schema schemas/eval-suite.schema.json (packaged copy identical)"
+      - "quality metrics: src/uao/evaluation.py, pass rate, weighted score, consistency over repeats, per-check/per-tag pass rate, error categories, latency p50/p95/max, acceptance verdict"
+      - "replayable evidence: result_digest over suite+manifest+outputs; tools/eval_suite.py runs each suite twice; evaluation/baseline_digests.json reproduced on Python 3.11.17, 3.13.16, 3.14.8; TEST_EVIDENCE/p11-009/"
+      - "tests/test_evaluation.py: discrimination tests (wrong implementation, accept-everything validator, off-by-one, non-determinism, crash, latency) and pinned-digest replay on every CI Python version"
+    blocked_by:
+      - "acceptance criterion 'independent review' not met: no review by anyone other than the implementing agent; protocol evaluation/REVIEW_PROTOCOL.md, reviews go to evaluation/reviews/"
+      - "no agent or model capability exists in the registry, so the suite has no agent/model cases and no graded or rubric checks for non-deterministic output (title: evaluation set for agents and models)"
+      - "soft link UAO-P07-006 (NOT_STARTED): feedback loop that consumes the evaluation set"
 
 # ---------------------------------------------------------------------------
 # Cascade exceptions (CR-0006, owner decisions D-5 and D-6, 2026-12-16). DONE items whose hard dependency

@@ -1,0 +1,56 @@
+manifest_version: '1.0'
+capability_id: uao.builtin.text-normalizer
+name: Text Normalizer
+description: Collapses whitespace and optionally lowercases text.
+kind: tool
+version: 1.0.0
+publisher: UAO Reference
+source:
+  type: internal
+  digest: sha256:builtin-reference-v1
+protocol: builtin
+operations:
+- name: normalize
+  input_schema:
+    type: object
+    required:
+    - text
+    properties:
+      text:
+        type: string
+      collapse_whitespace:
+        type: boolean
+      lowercase:
+        type: boolean
+  output_schema:
+    type: object
+    required:
+    - normalized_text
+    - length
+    properties:
+      normalized_text:
+        type: string
+      length:
+        type: integer
+  idempotent: true
+  timeout_seconds: 5
+permissions:
+  filesystem: []
+  network: deny
+  secrets: []
+resource_limits:
+  cpu: '1'
+  memory_mb: 128
+  max_output_bytes: 1048576
+risk_class: low
+license: Apache-2.0
+owner: uao-core
+provenance:
+  source_digest: sha256:builtin-reference-v1
+  builder: uao-bootstrap
+tags:
+- text
+- normalize
+- clean
+entrypoint:
+  builtin: uao.builtin.uppercase

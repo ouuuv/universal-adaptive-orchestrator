@@ -1,0 +1,209 @@
+{
+  "capability": {
+    "id": "uao.builtin.failing-tool",
+    "manifest_sha256": "f47806c0dc92edd08afa528d8a9fe5fa06b78cd211a1681c224d50c8719b1e5c",
+    "protocol": "builtin",
+    "version": "1.0.0"
+  },
+  "cases": [
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "status=failed",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "category=TRANSIENT_UNAVAILABLE",
+              "passed": true,
+              "type": "error_category"
+            }
+          ],
+          "error_category": "TRANSIENT_UNAVAILABLE",
+          "latency_ms": 0.02,
+          "output_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+          "passed": true,
+          "status": "failed"
+        },
+        {
+          "checks": [
+            {
+              "detail": "status=failed",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "category=TRANSIENT_UNAVAILABLE",
+              "passed": true,
+              "type": "error_category"
+            }
+          ],
+          "error_category": "TRANSIENT_UNAVAILABLE",
+          "latency_ms": 0.005,
+          "output_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+          "passed": true,
+          "status": "failed"
+        },
+        {
+          "checks": [
+            {
+              "detail": "status=failed",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "category=TRANSIENT_UNAVAILABLE",
+              "passed": true,
+              "type": "error_category"
+            }
+          ],
+          "error_category": "TRANSIENT_UNAVAILABLE",
+          "latency_ms": 0.003,
+          "output_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+          "passed": true,
+          "status": "failed"
+        }
+      ],
+      "consistent": true,
+      "id": "deliberate-failure-category",
+      "operation": "fail",
+      "output_sha256": [
+        "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      ],
+      "passed": true,
+      "tags": [
+        "error"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "status=failed",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "category=UNSUPPORTED_OPERATION",
+              "passed": true,
+              "type": "error_category"
+            }
+          ],
+          "error_category": "UNSUPPORTED_OPERATION",
+          "latency_ms": 0.004,
+          "output_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+          "passed": true,
+          "status": "failed"
+        },
+        {
+          "checks": [
+            {
+              "detail": "status=failed",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "category=UNSUPPORTED_OPERATION",
+              "passed": true,
+              "type": "error_category"
+            }
+          ],
+          "error_category": "UNSUPPORTED_OPERATION",
+          "latency_ms": 0.002,
+          "output_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+          "passed": true,
+          "status": "failed"
+        },
+        {
+          "checks": [
+            {
+              "detail": "status=failed",
+              "passed": true,
+              "type": "status"
+            },
+            {
+              "detail": "category=UNSUPPORTED_OPERATION",
+              "passed": true,
+              "type": "error_category"
+            }
+          ],
+          "error_category": "UNSUPPORTED_OPERATION",
+          "latency_ms": 0.002,
+          "output_sha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+          "passed": true,
+          "status": "failed"
+        }
+      ],
+      "consistent": true,
+      "id": "unknown-operation-category",
+      "operation": "explode",
+      "output_sha256": [
+        "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+      ],
+      "passed": true,
+      "tags": [
+        "error"
+      ],
+      "weight": 1.0
+    }
+  ],
+  "environment": {
+    "git_sha": "76319e4fa668b3e160f6bc76ef8fc8c89677e1a2 (base; suite files uncommitted at run time)",
+    "platform": "Linux-6.1.155-x86_64-with-glibc2.43",
+    "python": "3.13.16",
+    "repeats": 3,
+    "started_at": "2026-12-16T19:41:14.318687+00:00",
+    "uao_version": "0.1.0"
+  },
+  "metrics": {
+    "attempts": 6,
+    "cases": 2,
+    "check_pass_rate": {
+      "error_category": 1.0,
+      "status": 1.0
+    },
+    "consistency_rate": 1.0,
+    "error_categories": {
+      "TRANSIENT_UNAVAILABLE": 3,
+      "UNSUPPORTED_OPERATION": 3
+    },
+    "failed": 0,
+    "latency_ms": {
+      "max": 0.02,
+      "p50": 0.003,
+      "p95": 0.02
+    },
+    "non_success_rate": 1.0,
+    "pass_rate": 1.0,
+    "passed": 2,
+    "tag_pass_rate": {
+      "error": 1.0
+    },
+    "weighted_score": 1.0
+  },
+  "result_digest": "e01a4abdb43f568f5ae5b9e7cd95469e34eb9fdfbd6af7962964586b7c824fdf",
+  "review": {
+    "note": "self-checked by the implementing agent only; see evaluation/REVIEW_PROTOCOL.md",
+    "reviewer": null,
+    "status": "PENDING_INDEPENDENT_REVIEW"
+  },
+  "schema": "uao-eval-report/1",
+  "suite": {
+    "id": "builtin-failure-semantics",
+    "path": "evaluation/suites/builtin-failure-semantics.yaml",
+    "sha256": "fc92fb5e782c23695133aef93a0cbb9767af9edbb4d821ccbf5821ea54909e4f",
+    "version": "1.0.0"
+  },
+  "verdict": {
+    "reasons": [],
+    "result": "PASS",
+    "thresholds": {
+      "min_consistency_rate": 1.0,
+      "min_pass_rate": 1.0
+    }
+  }
+}

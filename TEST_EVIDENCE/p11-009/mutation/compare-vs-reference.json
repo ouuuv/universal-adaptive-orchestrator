@@ -1,0 +1,15 @@
+{
+  "same": false,
+  "digest_a": "ec396b158b80a2a3406d95db4489a81091125c501813bd3ce7773711b67707f0",
+  "digest_b": "331993aed85858176fd18f3f2a1736fee975b31976544e396e8f2e41e40592a7",
+  "differences": [
+    "manifest sha256 differs",
+    "collapse-spaces: passed True->False, outputs ['9dcf61dbc26595e23274f9546dece746228d4af91e225daebc24f9c5a9babcb9']->['74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b']",
+    "strip-and-collapse-mixed-whitespace: passed True->False, outputs ['9b3e648a642f341aa68b923940475681de390f91e8a54cf9cc24cd614b5e6dc1']->['74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b']",
+    "lowercase-option: passed True->False, outputs ['9df8bb5d06cad5cef652036b43af68e9b3d5c5d141e482205092e2b046689b4c']->['74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b']",
+    "no-collapse-keeps-text: passed True->False, outputs ['4c7af2ec85b85cc89d5ffd2687cd6f839f72571fea7d4a435cf8f169a54e328b']->['74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b']",
+    "arabic-text: passed True->False, outputs ['555de52735f4a3096dd6f5e886e5c08f6a93df34601f06a4fdec31f03aa03501']->['74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b']",
+    "empty-input: passed True->False, outputs ['8eec2aae2f2c0c26ad2e5f0641fd4a5edefdc97b3c3d2f636d05f718cd02163d']->['74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b']",
+    "whitespace-only: passed True->False, outputs ['8eec2aae2f2c0c26ad2e5f0641fd4a5edefdc97b3c3d2f636d05f718cd02163d']->['74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b']"
+  ]
+}
