@@ -1,0 +1,37 @@
+"""TEMPORARY reproduction on unmodified code (not committed)."""
+import threading, time, uuid
+import pytest
+from test_core_inproc import submit, env  # noqa: F401
+from uao.distributed import control as control_module
+from uao.distributed.common import partition_for
+from uao.distributed.coordinator import Coordinator
+
+def test_repro_tenant_inflight_race(env, monkeypatch):
+    if env.store.dialect != "postgresql":
+        pytest.skip("pg only")
+    env.cp.set_quotas(env.admin, "acme", {"max_inflight_tasks": 1})
+    parts = sorted({partition_for(f"x{i}", env.config.partitions) for i in range(20)})[:2]
+    def pick(pid):
+        while True:
+            c = f"wf_r_{uuid.uuid4().hex[:8]}"
+            if partition_for(c, env.config.partitions) == pid: return c
+    ids = [pick(p) for p in parts]; it = iter(ids); orig = control_module.new_id
+    monkeypatch.setattr(control_module, "new_id", lambda p: next(it) if p == "wf" else orig(p))
+    for _ in range(2):
+        submit(env, [{"id": "u", "capability": "uao.builtin.uppercase", "operation": "transform", "input": {"text": "r"}}])
+    monkeypatch.setattr(control_module, "new_id", orig)
+    coords = [env.coordinator("A"), env.coordinator("B")]
+    for c, pid in zip(coords, parts):
+        env.store.execute("UPDATE uao_partitions SET owner_id=?, epoch=1, lease_until=? WHERE partition_id=?",
+                          (c.replica_id, time.time() + 60, pid))
+        c.owned[pid] = 1; c.local_deadline[pid] = time.monotonic() + 60
+    bar = threading.Barrier(2, timeout=10); oe = Coordinator._enqueue
+    def gated(self, tx, wf, task, t, *, kind, tasks=None):
+        if kind == "execute": bar.wait()   # both passed the tenant check before either inserts
+        return oe(self, tx, wf, task, t, kind=kind, tasks=tasks)
+    monkeypatch.setattr(Coordinator, "_enqueue", gated)
+    th = [threading.Thread(target=c.process_partition_once, args=(p,)) for c, p in zip(coords, parts)]
+    [t.start() for t in th]; [t.join(20) for t in th]
+    n = env.store.scalar("SELECT COUNT(*) FROM uao_dispatch WHERE tenant_id='acme' AND state IN ('QUEUED','LEASED')")
+    print("TENANT_INFLIGHT_AFTER_RACE", n, "limit=1")
+    assert n == 1

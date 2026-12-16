@@ -515,10 +515,12 @@ class Coordinator:
         for task in all_tasks:
             by_wf.setdefault(task["workflow_id"], []).append(task)
         inflight_cache: dict[str, int] = {}
+        quota_cache: dict[str, dict] = {}
         for wf in wfs:
-            self._advance_one(tx, wf, by_wf.get(wf["workflow_id"], []), t, inflight_cache)
+            self._advance_one(tx, wf, by_wf.get(wf["workflow_id"], []), t, inflight_cache, quota_cache)
 
-    def _advance_one(self, tx: Tx, wf: dict, tasks: list[dict], t: float, inflight_cache: dict[str, int]) -> None:
+    def _advance_one(self, tx: Tx, wf: dict, tasks: list[dict], t: float, inflight_cache: dict[str, int],
+                     quota_cache: dict[str, dict]) -> None:
         if wf["deadline"] and t > wf["deadline"]:
             self._fail_workflow(tx, wf, t, {"code": "DEADLINE_EXCEEDED", "retryable": False})
             return
@@ -544,10 +546,10 @@ class Coordinator:
                     changed = True
                     continue
                 if all(dep["status"] in ("SUCCEEDED", "COMPENSATED") for dep in deps):
-                    self._start_task(tx, wf, task, tasks, t, inflight_cache)
+                    self._start_task(tx, wf, task, tasks, t, inflight_cache, quota_cache)
                     changed = True
             elif status == "RETRY_SCHEDULED" and task["next_run_at"] <= t:
-                self._start_task(tx, wf, task, tasks, t, inflight_cache, retry=True)
+                self._start_task(tx, wf, task, tasks, t, inflight_cache, quota_cache, retry=True)
                 changed = True
         if changed:
             tasks = tx.query("SELECT * FROM uao_tasks WHERE workflow_id=?", (wf["workflow_id"],))
@@ -555,7 +557,8 @@ class Coordinator:
             self._finalize(tx, wf, tasks, t)
 
     def _start_task(self, tx: Tx, wf: dict, task: dict, tasks: list[dict], t: float,
-                    inflight_cache: dict[str, int], *, retry: bool = False) -> None:
+                    inflight_cache: dict[str, int], quota_cache: dict[str, dict], *,
+                    retry: bool = False) -> None:
         meta = loads(task["assignee_json"], {})
         if task["kind"] == "domain":
             self._run_domain_step(tx, wf, task, tasks, t)
@@ -590,13 +593,30 @@ class Coordinator:
             return
         # quotas / back-pressure: tenant in-flight limit
         tenant_id = task["tenant_id"]
+        if tenant_id not in quota_cache:
+            quota_cache[tenant_id] = loads(
+                tx.scalar("SELECT quotas_json FROM uao_tenants WHERE tenant_id=?", (tenant_id,)), {})
+        quotas = quota_cache[tenant_id]
         if tenant_id not in inflight_cache:
-            quotas = loads(tx.scalar("SELECT quotas_json FROM uao_tenants WHERE tenant_id=?", (tenant_id,)), {})
             limit = quotas.get("max_inflight_tasks")
-            inflight_cache[tenant_id] = -1 if limit is None else int(limit) - int(tx.scalar(
-                "SELECT COUNT(*) FROM uao_dispatch WHERE tenant_id=? AND state IN ('QUEUED','LEASED')", (tenant_id,)))
+            inflight_cache[tenant_id] = -1 if limit is None else self._tenant_remaining(tx, tenant_id, int(limit))
         if inflight_cache[tenant_id] == 0:
             return  # back-pressure: stays PENDING/RETRY_SCHEDULED until capacity frees up
+        # per-workflow in-flight limit: one large DAG cannot occupy all tenant capacity.
+        # A workflow belongs to one partition, and the fenced transaction guarantees a
+        # single coordinator owner, so this count needs no cross-partition lock.
+        wf_limit = quotas.get("max_inflight_tasks_per_workflow")
+        if wf_limit is not None:
+            wf_inflight = int(tx.scalar(
+                "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks x ON x.task_id=d.task_id"
+                " WHERE x.workflow_id=? AND d.state IN ('QUEUED','LEASED')",
+                (task["workflow_id"],)))
+            if wf_inflight >= int(wf_limit):
+                return  # back-pressure: other workflows keep progressing
+        # per-capability in-flight limit: a noisy capability cannot occupy the tenant's whole capacity
+        cap_limit = quotas.get("max_inflight_tasks_per_capability")
+        if cap_limit is not None and not self._capability_admits(tx, tenant_id, task["capability_id"], int(cap_limit)):
+            return  # back-pressure: other capabilities of the tenant keep progressing
         # circuit breaker
         stats = tx.query_one("SELECT circuit_open_until FROM uao_capability_stats WHERE capability_id=?",
                              (task["capability_id"],))
@@ -616,6 +636,48 @@ class Coordinator:
         if inflight_cache[tenant_id] > 0:
             inflight_cache[tenant_id] -= 1
         self._enqueue(tx, wf, task, t, kind="execute", tasks=tasks)
+
+    def _tenant_remaining(self, tx: Tx, tenant_id: str, limit: int) -> int:
+        """Remaining tenant-wide in-flight capacity (``max_inflight_tasks``, UAO-P06-108).
+
+        Called at most once per tenant per partition transaction; the caller then
+        decrements ``inflight_cache`` locally for the dispatches this transaction adds.
+        That cache is not a cross-coordinator mechanism: coordinators owning different
+        partitions run concurrent transactions, and under PostgreSQL READ COMMITTED
+        both could count the same committed rows and admit past the limit. A
+        transaction-scoped advisory lock per tenant serialises those admissions; the
+        COUNT is a later statement, so it sees every dispatch committed by the previous
+        holder. The single-bigint key form lives in a different lock space from the
+        two-int tenant+capability lock, so the two never alias. The lock is only taken
+        when the tenant has a ``max_inflight_tasks`` limit. Lock order is tenant, then
+        tenant+capability; two partition transactions touching several tenants in
+        different orders can still deadlock, which PostgreSQL detects and
+        ``SqlStore.run_tx`` retries as a transient error.
+        """
+        if self.store.dialect == "postgresql":
+            tx.execute("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", ("uao.tenant_inflight:" + tenant_id,))
+        inflight = int(tx.scalar(
+            "SELECT COUNT(*) FROM uao_dispatch WHERE tenant_id=? AND state IN ('QUEUED','LEASED')", (tenant_id,)))
+        return max(0, limit - inflight)
+
+    def _capability_admits(self, tx: Tx, tenant_id: str, capability_id: str | None, limit: int) -> bool:
+        """Per-capability in-flight admission (UAO-P06-108).
+
+        Admission is check-then-insert. SQLite's BEGIN IMMEDIATE serialises the
+        whole write transaction, but PostgreSQL READ COMMITTED does not: two
+        coordinators can both see capacity and enqueue into different partitions.
+        Serialise only admissions for the same tenant+capability; unrelated
+        capabilities remain concurrent. The advisory lock is transaction-scoped and
+        is held until the partition transaction commits, so a long tick delays other
+        admissions for the same tenant+capability (documented in the P06-108 evidence).
+        """
+        if self.store.dialect == "postgresql":
+            tx.execute("SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))", (tenant_id, capability_id or ""))
+        inflight = int(tx.scalar(
+            "SELECT COUNT(*) FROM uao_dispatch d JOIN uao_tasks x ON x.task_id=d.task_id"
+            " WHERE d.tenant_id=? AND d.state IN ('QUEUED','LEASED') AND x.capability_id=?",
+            (tenant_id, capability_id)))
+        return inflight < limit
 
     def _enqueue(self, tx: Tx, wf: dict, task: dict, t: float, *, kind: str, tasks: list[dict] | None = None) -> None:
         if tasks is None:

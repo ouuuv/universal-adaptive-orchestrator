@@ -1,0 +1,3 @@
+SKIPPED [1] tests/distributed/test_site_scope_consistency.py:143: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+SKIPPED [1] tests/distributed/test_site_scope_consistency.py:163: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+292 passed, 99 skipped, 1 warning in 151.04s (0:02:31)
