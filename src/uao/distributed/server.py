@@ -280,8 +280,11 @@ def create_app(replica: Replica) -> FastAPI:
         if authorization and authorization.lower().startswith("bearer "):
             credential = cp.authenticate(authorization[7:].strip(), client_ip=_peer(request),
                                          client_cert=_cert(request))
+        from ..security.workload_identity import peer_cert_names
+
         return cp.register_node(enrollment_token=body.get("enrollment_token"), credential=credential,
-                                info=body.get("info") or {}, client_cert=_cert(request))
+                                info=body.get("info") or {}, client_cert=_cert(request),
+                                client_cert_names=peer_cert_names(request.scope))
 
     @app.get("/v1/nodes")
     def nodes(p: Principal = Depends(principal)) -> list[dict]:

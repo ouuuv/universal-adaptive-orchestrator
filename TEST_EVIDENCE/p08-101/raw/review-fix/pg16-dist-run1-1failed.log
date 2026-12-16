@@ -1,0 +1,58 @@
+.s.s.s.s.s.s.s.s.s.s...............................s.s.s.s.s.s.......... [ 15%]
+...s.s..s.s.s.s.s.s.sssss.....ss..s.ss..s.s.s.s.s.ss..s.sFs.s.s.s.s.s.s. [ 30%]
+s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.ssssssss........s..s.s.s.s.s.s.s.s.s [ 46%]
+.s.s.s.s.s.s..s.s.s.s.s.s.s.s.s.s.s.s.......................s.ssssssssss [ 61%]
+sssssssss...................s..sssss.....s.s.s.sssss......s.s...s.s.s.s. [ 77%]
+s.s.s.s.s.s.s.s.s.s.s..s..s.s.s.s..s.................................... [ 92%]
+.s.s.s.s.s.s.s.s.s.s.s............                                       [100%]
+=================================== FAILURES ===================================
+_____ test_site_partition_store_and_forward_completes_offline[postgresql] ______
+
+make_cluster = <function make_cluster.<locals>._make at 0x7f9841037d80>
+store_url = 'postgresql://postgres:postgres@localhost:5432/uao_t_dd6b85ff5264'
+
+    def test_site_partition_store_and_forward_completes_offline(make_cluster, store_url):
+        cluster, proxy = _site_cluster(make_cluster)
+        try:
+            remote = cluster.start_worker("plant1-a", servers=[proxy.url], site="plant-1")
+            api = cluster.api()
+            wf_id = _submit(api, [_stepper(steps=30, step_seconds=0.1, offline_policy="store_and_forward",
+                                           offline_grace_seconds=20, requirements={"site": "plant-1"})])
+            wait_until(lambda: _checkpoint(store_url, wf_id) >= 3, 30, msg="progress before partition")
+            proxy.cut()
+            time.sleep(4.5)  # longer than the 2s lease TTL; the task keeps running locally
+            assert remote.alive
+            assert api.workflow(wf_id)["status"] == "RUNNING"
+            proxy.restore()
+            wf = api.wait_workflow(wf_id, timeout=40)
+            t = wf["tasks"][0]
+>           assert t["attempt"] == 1 and t["output"]["resumed_from"] == 0 and t["output"]["steps_done"] == 30
+E           assert (2 == 1)
+
+tests/distributed/test_cluster_processes.py:251: AssertionError
+--------------------------- Captured stdout teardown ---------------------------
+===== worker plant1-a
+2026-12-16 08:55:04,255 INFO uao.worker node node_d51213ed79a844f9a3dd5799883c0fd1 registered (pool=default site=plant-1)
+2026-12-16 08:55:13,520 INFO uao.worker shutdown requested: draining in-flight work
+2026-12-16 08:55:13,616 INFO uao.worker node drained; exiting
+
+===== replica r0 http://127.0.0.1:38097
+2026-12-16 08:55:03,884 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-user/pytest-244/test_site_partition_store_and_0/admin.tok
+2026-12-16 08:55:03,896 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+2026-12-16 08:55:03,897 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+2026-12-16 08:55:03,897 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+2026-12-16 08:55:03,898 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+2026-12-16 08:55:03,898 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+2026-12-16 08:55:03,898 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+2026-12-16 08:55:03,899 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+2026-12-16 08:55:03,899 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+
+=============================== warnings summary ===============================
+../../../../../opt/uao/v3.12/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /opt/uao/v3.12/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/distributed/test_cluster_processes.py::test_site_partition_store_and_forward_completes_offline[postgresql]
+1 failed, 293 passed, 172 skipped, 1 warning in 283.10s (0:04:43)
