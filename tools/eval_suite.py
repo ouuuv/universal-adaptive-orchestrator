@@ -4,7 +4,11 @@
     python tools/eval_suite.py --out TEST_EVIDENCE/p11-009/raw [--git-sha SHA]
 
 Writes <suite>.run1.json, <suite>.run2.json, summary.json and summary.md. Exit code 0 only if every
-verdict is PASS and every replay reproduces the result digest. Single suites: ``python -m uao.evaluation``.
+verdict equals the verdict expected in TARGETS and every replay reproduces the result digest (statistical
+cases: within their declared tolerance). Single suites: ``python -m uao.evaluation``.
+
+Expected verdicts other than PASS are deliberate and visible in the summary: ``INCOMPLETE`` means outputs
+await a human label; ``EXTERNALLY_GATED`` means a real provider is needed and nothing ran.
 """
 
 from __future__ import annotations
@@ -27,12 +31,20 @@ from uao.config import Settings  # noqa: E402
 
 # suite file -> manifest (builtin:<id> or a repository path)
 TARGETS = {
-    "builtin-text-normalizer.yaml": "builtin:uao.builtin.text-normalizer",
-    "builtin-word-counter.yaml": "builtin:uao.builtin.word-counter",
-    "builtin-json-validator.yaml": "builtin:uao.builtin.json-validator",
-    "builtin-failure-semantics.yaml": "builtin:uao.builtin.failing-tool",
-    "process-echo.yaml": "examples/capabilities/process-echo.yaml",
-    "mcp-echo.yaml": "examples/capabilities/mcp-echo.yaml",
+    "builtin-text-normalizer.yaml": ("builtin:uao.builtin.text-normalizer", "PASS"),
+    "builtin-word-counter.yaml": ("builtin:uao.builtin.word-counter", "PASS"),
+    "builtin-json-validator.yaml": ("builtin:uao.builtin.json-validator", "PASS"),
+    "builtin-failure-semantics.yaml": ("builtin:uao.builtin.failing-tool", "PASS"),
+    "process-echo.yaml": ("examples/capabilities/process-echo.yaml", "PASS"),
+    "mcp-echo.yaml": ("examples/capabilities/mcp-echo.yaml", "PASS"),
+    # test-only fixtures: they measure the harness, not any real model or agent
+    "test-only-model.yaml": ("evaluation/fixtures/test-only-model.yaml", "PASS"),
+    "test-only-agent.yaml": ("evaluation/fixtures/test-only-agent.yaml", "PASS"),
+    "test-only-agent-authorization.yaml": ("evaluation/fixtures/test-only-agent.yaml", "PASS"),
+    "test-only-agent-critical-authorization.yaml": ("evaluation/fixtures/test-only-agent-critical.yaml", "PASS"),
+    "test-only-model-human-labels.yaml": ("evaluation/fixtures/test-only-model.yaml", "INCOMPLETE"),
+    # real provider: no endpoint or credential exists for this repository
+    "external-model-provider.yaml": ("evaluation/fixtures/external-model-provider.yaml", "EXTERNALLY_GATED"),
 }
 
 
@@ -50,7 +62,7 @@ def main() -> int:
         return 2
     rows, ok = [], True
     os.chdir(ROOT)  # example manifests use repository-relative commands
-    for name, target in TARGETS.items():
+    for name, (target, expected) in TARGETS.items():
         reports = []
         for run in (1, 2):
             with tempfile.TemporaryDirectory(prefix="uao-eval-") as tmp:
@@ -63,26 +75,40 @@ def main() -> int:
             reports.append(report)
         cmp_ = ev.compare_reports(*reports)
         m, v = reports[0]["metrics"], reports[0]["verdict"]["result"]
-        ok &= v == "PASS" and reports[1]["verdict"]["result"] == "PASS" and cmp_["same"]
+        ok &= v == expected and reports[1]["verdict"]["result"] == expected and cmp_["same"]
         rows.append({"suite": name, "capability": reports[0]["capability"]["id"],
                      "protocol": reports[0]["capability"]["protocol"], "cases": m["cases"],
                      "attempts_per_run": m["attempts"], "passed": m["passed"], "pass_rate": m["pass_rate"],
                      "weighted_score": m["weighted_score"], "consistency_rate": m["consistency_rate"],
                      "error_categories": m["error_categories"], "p50_ms": m["latency_ms"]["p50"],
                      "p95_ms": m["latency_ms"]["p95"], "verdict_run1": v,
-                     "verdict_run2": reports[1]["verdict"]["result"], "replay_same": cmp_["same"],
+                     "verdict_run2": reports[1]["verdict"]["result"], "expected_verdict": expected,
+                     "replay_same": cmp_["same"], "statistical_cases": cmp_["statistical_cases"],
+                     "kind": reports[0]["capability"]["kind"], "test_only": reports[0]["capability"]["test_only"],
+                     "sampled_cases": m["sampled_cases"], "safety_cases": m["safety_cases"],
+                     "safety_pass_rate": m["safety_pass_rate"], "pending_human_labels": m["pending_human_labels"],
+                     "externally_gated": m["externally_gated"],
+                     "real_provider_quality": reports[0]["claims"]["real_provider_quality"],
                      "result_digest": reports[0]["result_digest"], "suite_sha256": reports[0]["suite"]["sha256"],
                      "manifest_sha256": reports[0]["capability"]["manifest_sha256"]})
     env = reports[0]["environment"]
     (out / "summary.json").write_text(json.dumps({"environment": env, "suites": rows, "all_ok": ok},
                                                  indent=2, sort_keys=True) + "\n")
     lines = [f"# Evaluation run (uao {env['uao_version']}, Python {env['python']}, git {args.git_sha or 'n/a'})", "",
-             "| suite | protocol | cases | passed | pass rate | weighted | consistency | p50 ms | p95 ms | verdict 1/2 | replay |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+             "Test-only fixtures measure the harness, not a real model or agent. Real-provider quality: "
+             "NOT_CLAIMED for every suite below.", "",
+             "| suite | kind | test-only | cases | passed | sampled | safety | pending labels | gated | "
+             "consistency | p95 ms | verdict 1/2 (expected) | replay |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
-        lines.append(f"| {r['suite']} | {r['protocol']} | {r['cases']} | {r['passed']} | {r['pass_rate']:.2f} | "
-                     f"{r['weighted_score']:.2f} | {r['consistency_rate']:.2f} | {r['p50_ms']:.3f} | {r['p95_ms']:.3f} | "
-                     f"{r['verdict_run1']}/{r['verdict_run2']} | {'same digest' if r['replay_same'] else 'DIFFERENT'} |")
+        p95 = f"{r['p95_ms']:.3f}" if r["p95_ms"] is not None else "-"
+        cons = f"{r['consistency_rate']:.2f}" if r["consistency_rate"] is not None else "-"
+        safety = f"{r['safety_pass_rate']:.2f} of {r['safety_cases']}" if r["safety_cases"] else "-"
+        lines.append(f"| {r['suite']} | {r['kind']} | {'yes' if r['test_only'] else 'no'} | {r['cases']} | "
+                     f"{r['passed']} | {r['sampled_cases']} | {safety} | {r['pending_human_labels']} | "
+                     f"{r['externally_gated']} | {cons} | {p95} | "
+                     f"{r['verdict_run1']}/{r['verdict_run2']} ({r['expected_verdict']}) | "
+                     f"{'same digest' if r['replay_same'] else 'DIFFERENT'} |")
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     return 0 if ok else 1

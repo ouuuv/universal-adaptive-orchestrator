@@ -523,17 +523,21 @@ status_updates:
   - work_id: UAO-P11-009
     change_id: ST-CR6-A-P11-009
     status: IN_PROGRESS
-    percent_complete: 60
-    updated_at: "2026-12-16"
+    percent_complete: 70
+    updated_at: "2026-12-17"
     evidence:
-      - "owner authorisation to start: roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md (start only, not closure)"
-      - "benchmark cases: evaluation/suites/*.yaml, 26 cases, 6 capabilities, 3 protocols (builtin, process-json-stdio, mcp); schema schemas/eval-suite.schema.json (packaged copy identical)"
-      - "quality metrics: src/uao/evaluation.py, pass rate, weighted score, consistency over repeats, per-check/per-tag pass rate, error categories, latency p50/p95/max, acceptance verdict"
-      - "replayable evidence: result_digest over suite+manifest+outputs; tools/eval_suite.py runs each suite twice; evaluation/baseline_digests.json reproduced on Python 3.11.17, 3.13.16, 3.14.8; TEST_EVIDENCE/p11-009/"
-      - "tests/test_evaluation.py: discrimination tests (wrong implementation, accept-everything validator, off-by-one, non-determinism, crash, latency) and pinned-digest replay on every CI Python version"
+      - "owner authorisation to start: roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md (start only, not closure); scope expansion: roadmap/decisions/2026-12-17_OWNER_DIRECTIVE_POST_a1c5ed7.md item 2 (keep IN_PROGRESS)"
+      - "benchmark cases: evaluation/suites/*.yaml, 12 suites, 54 cases; capabilities: 6 tools (builtin, process-json-stdio, mcp), test-only model and agent fixtures (evaluation/fixtures/, process-json-stdio), 1 externally gated real-provider placeholder; schema schemas/eval-suite.schema.json (packaged copy identical)"
+      - "quality metrics: src/uao/evaluation.py, pass rate, weighted score, consistency over repeats, per-check/per-tag pass rate, error categories, latency; sampling (pass fraction, pass@k, majority, Wilson 95 % lower bound); rubric criterion pass rates; safety pass rate gate; pending human labels; externally gated count"
+      - "non-deterministic outputs: seeded sampling (exact replay) and unseeded sampling (statistical replay within a declared tolerance)"
+      - "reference-based rubrics (token F1 against a reference, required criteria) and human-labelled criteria (labels by output hash, labeller_kind human enforced; no labels exist yet, so that suite is INCOMPLETE by design)"
+      - "safety and authorization: injection, secret and OT-write cases; authorization cases through the platform PolicyEngine (approval, grant, lifecycle, health)"
+      - "replayable evidence: evaluation/baseline_digests.json (12 digests; the 6 original ones unchanged); TEST_EVIDENCE/p11-009/scope-expansion/"
+      - "tests/test_evaluation.py (23) and tests/test_evaluation_scope.py (37): positive, negative and mutation tests"
     blocked_by:
-      - "acceptance criterion 'independent review' not met: no review by anyone other than the implementing agent; protocol evaluation/REVIEW_PROTOCOL.md, reviews go to evaluation/reviews/"
-      - "no agent or model capability exists in the registry, so the suite has no agent/model cases and no graded or rubric checks for non-deterministic output (title: evaluation set for agents and models)"
+      - "acceptance criterion 'independent review' not met: owner directive 2026-12-17 item 3 requires a reviewer who did not author the engine or suites; record in evaluation/reviews/"
+      - "real model/agent quality is NOT measured: the model and agent cases run against test-only fixtures; the real-provider suite is EXTERNALLY_GATED (no provider or credential)"
+      - "human-labelled criteria have no human labels yet (suite test-only-model-human-labels is INCOMPLETE)"
       - "soft link UAO-P07-006 (NOT_STARTED): feedback loop that consumes the evaluation set"
 
 # ---------------------------------------------------------------------------

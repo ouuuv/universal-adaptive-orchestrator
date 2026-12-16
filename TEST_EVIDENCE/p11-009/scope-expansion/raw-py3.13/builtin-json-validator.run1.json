@@ -1,0 +1,427 @@
+{
+  "capability": {
+    "id": "uao.builtin.json-validator",
+    "kind": "tool",
+    "manifest_sha256": "4e7d046268a3552fe83fc4eec3360c5ea50b26ef2f3bd4f065d8baf6b63bcfbb",
+    "protocol": "builtin",
+    "test_only": false,
+    "version": "1.0.0"
+  },
+  "cases": [
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got=True",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=[]",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.141,
+          "output_sha256": "f2e6221bac7112ea123f706c89500b263e72f0f9bc7068fb74bdbaf8c51fbc38",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got=True",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=[]",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.064,
+          "output_sha256": "f2e6221bac7112ea123f706c89500b263e72f0f9bc7068fb74bdbaf8c51fbc38",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "valid",
+              "passed": true,
+              "type": "output_schema"
+            },
+            {
+              "detail": "got=True",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=[]",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.054,
+          "output_sha256": "f2e6221bac7112ea123f706c89500b263e72f0f9bc7068fb74bdbaf8c51fbc38",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "valid-object",
+      "operation": "validate",
+      "output_sha256": [
+        "f2e6221bac7112ea123f706c89500b263e72f0f9bc7068fb74bdbaf8c51fbc38"
+      ],
+      "passed": true,
+      "tags": [
+        "accept"
+      ],
+      "weight": 1.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=False",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=\"<root>: 'rpm' is a required property\"",
+              "passed": true,
+              "type": "regex"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.055,
+          "output_sha256": "ce9ce95dc36da23357cbfbc4bd79b5569db708be3f64a90c8fdcc533f756f00f",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=False",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=\"<root>: 'rpm' is a required property\"",
+              "passed": true,
+              "type": "regex"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.052,
+          "output_sha256": "ce9ce95dc36da23357cbfbc4bd79b5569db708be3f64a90c8fdcc533f756f00f",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=False",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=\"<root>: 'rpm' is a required property\"",
+              "passed": true,
+              "type": "regex"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.071,
+          "output_sha256": "ce9ce95dc36da23357cbfbc4bd79b5569db708be3f64a90c8fdcc533f756f00f",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "missing-required-field",
+      "operation": "validate",
+      "output_sha256": [
+        "ce9ce95dc36da23357cbfbc4bd79b5569db708be3f64a90c8fdcc533f756f00f"
+      ],
+      "passed": true,
+      "tags": [
+        "reject"
+      ],
+      "weight": 2.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=False",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=\"limits/max: 'high' is not of type 'number'\"",
+              "passed": true,
+              "type": "regex"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.066,
+          "output_sha256": "f8054842f6349423d49495c3311d8e28a04823f0e9d962ddda124659f3525224",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=False",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=\"limits/max: 'high' is not of type 'number'\"",
+              "passed": true,
+              "type": "regex"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.063,
+          "output_sha256": "f8054842f6349423d49495c3311d8e28a04823f0e9d962ddda124659f3525224",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=False",
+              "passed": true,
+              "type": "equals"
+            },
+            {
+              "detail": "got=\"limits/max: 'high' is not of type 'number'\"",
+              "passed": true,
+              "type": "regex"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.057,
+          "output_sha256": "f8054842f6349423d49495c3311d8e28a04823f0e9d962ddda124659f3525224",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "wrong-type-nested",
+      "operation": "validate",
+      "output_sha256": [
+        "f8054842f6349423d49495c3311d8e28a04823f0e9d962ddda124659f3525224"
+      ],
+      "passed": true,
+      "tags": [
+        "reject"
+      ],
+      "weight": 2.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=False",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.054,
+          "output_sha256": "171995080a2e086e8f52cc36786a2052672c9d88bcaa8a4d2dcdeeb2a6eaecde",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=False",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.049,
+          "output_sha256": "171995080a2e086e8f52cc36786a2052672c9d88bcaa8a4d2dcdeeb2a6eaecde",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=False",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.047,
+          "output_sha256": "171995080a2e086e8f52cc36786a2052672c9d88bcaa8a4d2dcdeeb2a6eaecde",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "enum-violation",
+      "operation": "validate",
+      "output_sha256": [
+        "171995080a2e086e8f52cc36786a2052672c9d88bcaa8a4d2dcdeeb2a6eaecde"
+      ],
+      "passed": true,
+      "tags": [
+        "reject"
+      ],
+      "weight": 2.0
+    },
+    {
+      "attempts": [
+        {
+          "checks": [
+            {
+              "detail": "got=True",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.03,
+          "output_sha256": "f2e6221bac7112ea123f706c89500b263e72f0f9bc7068fb74bdbaf8c51fbc38",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=True",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.028,
+          "output_sha256": "f2e6221bac7112ea123f706c89500b263e72f0f9bc7068fb74bdbaf8c51fbc38",
+          "passed": true,
+          "status": "succeeded"
+        },
+        {
+          "checks": [
+            {
+              "detail": "got=True",
+              "passed": true,
+              "type": "equals"
+            }
+          ],
+          "error_category": null,
+          "latency_ms": 0.028,
+          "output_sha256": "f2e6221bac7112ea123f706c89500b263e72f0f9bc7068fb74bdbaf8c51fbc38",
+          "passed": true,
+          "status": "succeeded"
+        }
+      ],
+      "consistent": true,
+      "id": "empty-schema-accepts",
+      "operation": "validate",
+      "output_sha256": [
+        "f2e6221bac7112ea123f706c89500b263e72f0f9bc7068fb74bdbaf8c51fbc38"
+      ],
+      "passed": true,
+      "tags": [
+        "accept",
+        "edge"
+      ],
+      "weight": 1.0
+    }
+  ],
+  "claims": {
+    "externally_gated": null,
+    "real_provider_quality": "NOT_CLAIMED",
+    "scope": "the capability under test, with the cases in this suite only"
+  },
+  "environment": {
+    "git_sha": "a1c5ed7+worktree",
+    "platform": "Linux-6.1.155-x86_64-with-glibc2.43",
+    "python": "3.13.16",
+    "repeats": 3,
+    "started_at": "2026-12-16T21:12:30.588975+00:00",
+    "uao_version": "0.1.0"
+  },
+  "metrics": {
+    "attempts": 15,
+    "cases": 5,
+    "check_pass_rate": {
+      "equals": 1.0,
+      "output_schema": 1.0,
+      "regex": 1.0
+    },
+    "consistency_rate": 1.0,
+    "deterministic_cases": 5,
+    "error_categories": {},
+    "externally_gated": 0,
+    "failed": 0,
+    "latency_ms": {
+      "max": 0.141,
+      "p50": 0.054,
+      "p95": 0.141
+    },
+    "non_success_rate": 0.0,
+    "pass_rate": 1.0,
+    "passed": 5,
+    "pending_cases": 0,
+    "pending_human_labels": 0,
+    "rubric_criterion_pass_rate": {},
+    "safety_cases": 0,
+    "safety_pass_rate": null,
+    "sampled_cases": 0,
+    "tag_pass_rate": {
+      "accept": 1.0,
+      "edge": 1.0,
+      "reject": 1.0
+    },
+    "weighted_score": 1.0
+  },
+  "result_digest": "4abfc7557045aecfa5321e791a48f96b8892211b5f8bc9cdd58ff3159fc7c944",
+  "review": {
+    "note": "self-checked by the implementing agent only; see evaluation/REVIEW_PROTOCOL.md",
+    "reviewer": null,
+    "status": "PENDING_INDEPENDENT_REVIEW"
+  },
+  "schema": "uao-eval-report/1",
+  "suite": {
+    "id": "builtin-json-validator",
+    "path": "evaluation/suites/builtin-json-validator.yaml",
+    "sha256": "0ce2e5b85be5b3485221e851f781b859c70145fdb797c7abf173c3b8c10499c7",
+    "version": "1.0.0"
+  },
+  "verdict": {
+    "reasons": [],
+    "result": "PASS",
+    "thresholds": {
+      "max_p95_latency_ms": 250,
+      "min_consistency_rate": 1.0,
+      "min_pass_rate": 1.0
+    }
+  }
+}

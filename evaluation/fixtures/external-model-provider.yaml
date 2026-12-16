@@ -1,0 +1,38 @@
+# Placeholder for a REAL external model provider (UAO-P11-009). No provider is configured in this repository,
+# so suites/external-model-provider.yaml is EXTERNALLY_GATED: nothing runs and nothing is claimed.
+# To run it, an operator replaces the endpoint and auth_profile with a real provider and sets the variables
+# listed in the suite's external.required_env.
+manifest_version: "1.0"
+capability_id: "external.model-provider"
+name: "External model provider (not configured)"
+description: "Real model provider over HTTP; externally gated until configured by an operator."
+kind: "model"
+version: "0.0.0"
+publisher: "operator"
+source:
+  type: "url"
+  repository: "https://example.invalid/provider"
+  digest: "sha256:not-configured"
+protocol: "http"
+endpoint: "https://example.invalid/provider"
+entrypoint:
+  method: "POST"
+  path: "/invoke"
+  auth_profile: "UAO_EVAL_PROVIDER_TOKEN"
+operations:
+  - name: "complete"
+    input_schema: {type: "object"}
+    output_schema: {type: "object"}
+    idempotent: true
+    timeout_seconds: 30
+permissions:
+  network: "allow:example.invalid"
+  secrets: ["UAO_EVAL_PROVIDER_TOKEN"]
+resource_limits:
+  cpu: "1"
+  memory_mb: 128
+  max_output_bytes: 1048576
+risk_class: "medium"
+license: "proprietary"
+owner: "operator"
+tags: ["external", "model"]
