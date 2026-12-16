@@ -1,0 +1,24 @@
+.....................F......                                             [100%]
+=================================== FAILURES ===================================
+_ test_p00_001_done_with_both_decision_records_and_nothing_else_closed_by_them _
+
+    def test_p00_001_done_with_both_decision_records_and_nothing_else_closed_by_them():
+        row = _active()["UAO-P00-001"]
+        assert row["status"] == "DONE" and row["percent_complete"] == "100"
+        assert row["dependencies_active"] == "" and "ST-OWNER-2026-12-17-P00-001" in row["change_refs"]
+        for name in ("2026-12-16_CR-0006-D1_OWNER_DECISIONS.md", "2026-12-17_OWNER_DIRECTIVE_POST_a1c5ed7.md"):
+            assert name in row["evidence"] and (DECISIONS / name).is_file()
+        a1 = (DECISIONS / "2026-12-16_CR-0006-D1_OWNER_DECISIONS.md").read_text(encoding="utf-8")
+        assert "A-1: APPROVED" in a1 and "لا يشمل ذلك اعتماد جميع FR/NFR تلقائياً" in a1
+        directive = (DECISIONS / "2026-12-17_OWNER_DIRECTIVE_POST_a1c5ed7.md").read_text(encoding="utf-8")
+        assert "OWNER EXPLICITLY APPROVES CLOSURE." in directive and "Do not close any other Work ID in this PR." in directive
+        # the directive's own change id closes exactly one item
+>       assert [w for w, r in _active().items() if "ST-OWNER-2026-12-17" in r["change_refs"]] == ["UAO-P00-001"]
+E       AssertionError: assert ['UAO-P00-001', 'UAO-P00-002'] == ['UAO-P00-001']
+E         
+E         Left contains one more item: 'UAO-P00-002'
+E         Use -v to get more diff
+
+tests/test_governance_records.py:80: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_governance_records.py::test_p00_001_done_with_both_decision_records_and_nothing_else_closed_by_them
