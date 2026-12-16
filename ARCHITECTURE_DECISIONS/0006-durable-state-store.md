@@ -2,6 +2,7 @@
 
 - **Status:** accepted (2026-12-13). Amends ADR-0001/0002 (they remain valid for local/legacy mode).
 - **Work IDs:** UAO-P03-101, UAO-P03-005, UAO-P06-005.
+- **Owner approval:** pending. "accepted" above was recorded by the implementing agent, not by the owner. CR-0006 decision D-2 (2026-12-16) makes the soft dependency `UAO-P03-101 → UAO-P02-101` conditional on the owner approving this ADR explicitly; that approval is not recorded yet, so the condition in `roadmap/active_changes.yaml` (`CR-0006-E2`) stays open.
 
 ## Context
 Mandate A-6(ج) forbids process memory or a local SQLite file as the only state

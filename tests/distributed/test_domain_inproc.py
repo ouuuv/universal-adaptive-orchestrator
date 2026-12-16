@@ -433,3 +433,46 @@ def test_domain_step_failure_rolls_back_partial_writes(env):
     inv = env.dom.get(env.admin, "Inventory:steel.plant1", tenant_id="acme")["entity"]
     assert inv["attrs"]["quantity"] == 6.0  # the earlier successful step committed exactly once
     assert state["status"] == "FAILED"
+
+
+SIX = ("source", "source_version", "owner", "observed_at", "scope", "trust")
+
+
+def test_six_provenance_fields_on_entities_relations_facts_and_export(env):
+    """UAO-P07-102 (CR-0006 E9): every knowledge-plane record, not only facts, carries source, version, owner,
+    date, scope and trust; supplied values survive storage, read-back and export, defaults are explicit, and
+    malformed provenance is rejected for entities and relations as it is for facts."""
+    steward = env.user("acme", ["steward"])
+    prov = {"source": "erp:sim", "source_version": "v7", "owner": "team-data", "observed_at": 1_700_000_000.0,
+            "scope": "site:plant1", "trust": "verified"}
+    ent(env, "Org", "acme-co")
+    e = env.dom.upsert(steward, {"type": "Material", "key": "steel", "name": "steel", "attrs": {"unit": "kg"},
+                                 "provenance": prov})
+    assert {k: e["provenance"][k] for k in SIX} == prov
+    assert {k: env.dom.get(steward, "Material:steel")["entity"]["provenance"][k] for k in SIX} == prov
+    r = env.dom.link(steward, {"type": "depends_on", "src": "Org:acme-co", "dst": "Material:steel",
+                               "provenance": {**prov, "source": "mdm"}})
+    assert {k: r["provenance"][k] for k in SIX} == {**prov, "source": "mdm"}
+    env.dom.record_fact(steward, {"subject": "Material:steel", "predicate": "price", "value": 50,
+                                  "provenance": {**prov, "source": "pricing"}})
+    # defaults are explicit values, never missing keys
+    plain = ent(env, "Site", "plant1", "Org:acme-co")
+    assert set(SIX) <= set(plain["provenance"])
+    assert plain["provenance"]["source"].startswith("manual:") and plain["provenance"]["scope"] == "tenant"
+    assert plain["provenance"]["trust"] == "internal" and plain["provenance"]["source_version"] == ""
+    bundle = env.dom.export(env.admin, tenant_id="acme")
+    records = bundle["entities"] + bundle["relations"] + bundle["facts"]
+    assert {"entities", "relations", "facts"} == {k for k in ("entities", "relations", "facts") if bundle[k]}
+    for rec in records:
+        assert set(SIX) <= set(rec["provenance"]), rec
+    by_key = {x["key"]: x for x in bundle["entities"]}
+    assert {k: by_key["steel"]["provenance"][k] for k in SIX} == prov
+    assert bundle["relations"][0]["provenance"]["source"] == "mdm"
+    assert bundle["facts"][0]["provenance"]["source"] == "pricing"
+    for bad in ({"trust": "super"}, {"observed_at": "yesterday"}, {"source_version": 7}):
+        with pytest.raises(DistError):
+            env.dom.upsert(steward, {"type": "Material", "key": "copper", "name": "copper",
+                                     "attrs": {"unit": "kg"}, "provenance": bad})
+        with pytest.raises(DistError):
+            env.dom.link(steward, {"type": "depends_on", "src": "Org:acme-co", "dst": "Material:steel",
+                                   "provenance": bad})

@@ -32,7 +32,7 @@ uao = "uao.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-uao = ["web/*"]
+uao = ["web/*", "schemas/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

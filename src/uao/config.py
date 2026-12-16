@@ -11,6 +11,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+# JSON Schemas shipped inside the package (CR-0006 D-8): an installed wheel validates manifests without a
+# repository checkout. tests/test_packaged_schemas.py keeps them byte-identical to schemas/.
+PACKAGED_SCHEMA_DIR = Path(__file__).resolve().parent / "schemas"
+
+
 def _env(name: str, default: str) -> str:
     value = os.environ.get(name)
     return value if value not in (None, "") else default
@@ -38,7 +43,7 @@ class Settings:
     db_path: Path = field(default_factory=lambda: Path("./data/uao.db"))
     store_root: Path = field(default_factory=lambda: Path("./data/store"))
     roadmap_path: Path = field(default_factory=lambda: Path("./roadmap/ROADMAP.csv"))
-    schema_dir: Path = field(default_factory=lambda: Path("./schemas"))
+    schema_dir: Path = field(default_factory=lambda: PACKAGED_SCHEMA_DIR)
     max_parallel: int = 4
     max_attempts: int = 3
     task_timeout_seconds: int = 30
@@ -55,7 +60,7 @@ class Settings:
             db_path=Path(_env("UAO_DB_PATH", "./data/uao.db")),
             store_root=Path(_env("UAO_STORE_ROOT", "./data/store")),
             roadmap_path=Path(_env("UAO_ROADMAP_PATH", "./roadmap/ROADMAP.csv")),
-            schema_dir=Path(_env("UAO_SCHEMA_DIR", "./schemas")),
+            schema_dir=Path(_env("UAO_SCHEMA_DIR", str(PACKAGED_SCHEMA_DIR))),
             max_parallel=_env_int("UAO_MAX_PARALLEL", 4),
             max_attempts=_env_int("UAO_MAX_ATTEMPTS", 3),
             task_timeout_seconds=_env_int("UAO_TASK_TIMEOUT_SECONDS", 30),
