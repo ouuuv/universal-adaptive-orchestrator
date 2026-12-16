@@ -1,0 +1,173 @@
+# UAO-P00-002: decision owners, responsibilities and escalation paths (RACI).
+# STATUS: DRAFT, awaiting the project owner's approval. Approval is recorded in roadmap/decisions/; until then
+# this matrix is proposed, not approved, and UAO-P00-002 stays IN_PROGRESS.
+# R = responsible (does the work), A = accountable (decides; exactly one per area), C = consulted, I = informed.
+# A person is named only if one is known. Unassigned roles are held by the project owner until assigned;
+# that is recorded, not hidden (see holder_until_assigned).
+schema: uao-responsibility-matrix/1
+work_id: UAO-P00-002
+status: DRAFT_AWAITING_OWNER_APPROVAL
+roles:
+  project_owner:
+    title: "مالك المشروع / مالك المنصة"
+    holder: "owner of the ouuuv GitHub organization (personal account unconfirmed, see open_questions Q1)"
+    platform_roles: [admin]
+  product_owner:
+    title: "مالك المنتج"
+    holder: null
+    holder_until_assigned: project_owner
+    platform_roles: [admin]
+  program_manager:
+    title: "مدير البرنامج"
+    holder: null
+    holder_until_assigned: project_owner
+    platform_roles: [viewer, auditor]
+  implementing_agent:
+    title: "المنفذ (وكيل التنفيذ)"
+    holder: "implementing agent, commits as uooouy"
+    platform_roles: []
+    limits: "cannot approve its own work, cannot close a Work ID on its own, cannot merge with a failing or running check"
+  independent_reviewer:
+    title: "مراجع مستقل"
+    holder: null
+    holder_until_assigned: null
+    platform_roles: [auditor]
+    limits: "must not have authored the change under review"
+  security_officer:
+    title: "مسؤول الأمن"
+    holder: null
+    holder_until_assigned: project_owner
+    platform_roles: [auditor, safety_officer]
+  site_owner:
+    title: "مالك الموقع (OT)"
+    holder: null
+    holder_until_assigned: null
+    platform_roles: [site_owner]
+  sre_operator:
+    title: "مشغل SRE"
+    holder: null
+    holder_until_assigned: project_owner
+    platform_roles: [operator, monitor]
+  quality_reviewer:
+    title: "مراجع الجودة"
+    holder: null
+    holder_until_assigned: project_owner
+    platform_roles: [auditor]
+decisions:
+  - area: charter_and_scope
+    title: "الميثاق والنطاق (docs/02 §1–§6)"
+    A: project_owner
+    R: [product_owner]
+    C: [program_manager, security_officer]
+    I: [implementing_agent]
+    record: "roadmap/decisions/"
+  - area: roadmap_change_request
+    title: "طلب تغيير خارطة الطريق وتصحيح التبعيات (CR)"
+    A: project_owner
+    R: [program_manager]
+    C: [product_owner, implementing_agent]
+    I: [quality_reviewer]
+    record: "roadmap/DEPENDENCY_CORRECTIONS.md, roadmap/active_changes.yaml"
+  - area: start_work_item
+    title: "بدء عنصر عمل (READY -> IN_PROGRESS)"
+    A: program_manager
+    R: [implementing_agent]
+    C: [product_owner]
+    I: [project_owner]
+    record: "roadmap/active_changes.yaml status_updates"
+  - area: close_work_item
+    title: "إغلاق عنصر عمل (DONE)"
+    A: project_owner
+    R: [quality_reviewer]
+    C: [independent_reviewer]
+    I: [implementing_agent, program_manager]
+    record: "roadmap/active_changes.yaml (evidence, percent 100); a PR, green CI or a self-review alone is not enough"
+  - area: merge_to_main
+    title: "الدمج في main"
+    A: project_owner
+    R: [implementing_agent]
+    C: [quality_reviewer]
+    I: [program_manager]
+    record: "§15.2 audit comment on the exact HEAD; all required checks green; no open security finding"
+    note: "the owner delegated the merge act to the implementing agent under directive v5.0 §15.4 conditions; the owner stays accountable and can revoke the delegation"
+  - area: required_ci_checks
+    title: "تغيير الفحوص الإلزامية (إضافة/إزالة)"
+    A: project_owner
+    R: [sre_operator]
+    C: [quality_reviewer, security_officer]
+    I: [implementing_agent]
+    record: "roadmap/decisions/; a removal or weakening needs an explicit owner decision"
+  - area: independent_review
+    title: "المراجعة المستقلة لعمل مؤثر"
+    A: quality_reviewer
+    R: [independent_reviewer]
+    C: [implementing_agent]
+    I: [project_owner]
+    record: "review file in the PR, with classification self_review_by_implementing_agent | independent_agent_review | independent_human_review"
+  - area: security_finding
+    title: "نتيجة أمنية (code/secret scanning) أو استثناء أمني"
+    A: security_officer
+    R: [implementing_agent]
+    C: [project_owner]
+    I: [quality_reviewer]
+    record: "alert resolution with reason; no merge while a finding is open"
+  - area: ot_write_approval
+    title: "اعتماد كتابة على معدات OT"
+    A: site_owner
+    R: [site_owner, security_officer]
+    C: [sre_operator]
+    I: [project_owner]
+    record: "approval record: 2 approvals, each of roles site_owner and safety_officer, requester cannot approve (src/uao/distributed/control.py OT_WRITE_APPROVERS)"
+    note: "no real PLC/OT write is authorised in this repository or its CI"
+  - area: production_release
+    title: "الإصدار الإنتاجي"
+    A: project_owner
+    R: [sre_operator]
+    C: [security_officer, quality_reviewer]
+    I: [program_manager]
+    record: "docs/05 §16 production gate; not authorised at present"
+  - area: emergency_exception
+    title: "استثناء الطوارئ من قاعدة Work ID"
+    A: project_owner
+    R: [sre_operator]
+    C: [security_officer]
+    I: [program_manager]
+    record: "roadmap/emergency_exceptions.yaml (UAO-P00-003 policy); link to a Work ID within 1 business day"
+  - area: incident_response
+    title: "الاستجابة للحوادث والإيقاف الطارئ"
+    A: security_officer
+    R: [sre_operator]
+    C: [project_owner]
+    I: [program_manager, quality_reviewer]
+    record: "incident record; kill switch may be used by R or A without prior approval"
+escalation:
+  - id: E1
+    trigger: "blocker on a Work ID (dependency, missing decision, failing check not caused by the change)"
+    path: [implementing_agent, program_manager, project_owner]
+    time_limit: "record the blocker in blocked_by at once; escalate to the next level after 1 business day without resolution"
+  - id: E2
+    trigger: "disagreement between implementer and reviewer"
+    path: [independent_reviewer, quality_reviewer, project_owner]
+    time_limit: "2 business days per level; the change is not merged while the disagreement is open"
+  - id: E3
+    trigger: "security finding, leaked secret or suspected compromise"
+    path: [security_officer, project_owner]
+    time_limit: "immediately; contain first (revoke, rotate, stop), then inform the owner the same day"
+  - id: E4
+    trigger: "risk to people, equipment or production (OT)"
+    path: [site_owner, security_officer, project_owner]
+    time_limit: "immediately; stop the action (kill switch); no approval needed to stop, approval needed to resume"
+  - id: E5
+    trigger: "work without a Work ID discovered"
+    path: [program_manager, project_owner]
+    time_limit: "stop the work; register or reject it within 1 business day"
+separation_of_duties:
+  - "the author of a change is never its independent reviewer"
+  - "the requester of an approval cannot approve it (enforced in code)"
+  - "OT writes need two approvals from two different roles (enforced in code)"
+  - "a role held by the project owner until assigned is still a separate role: holding it is recorded, and the owner cannot be the independent reviewer of work the owner authored"
+open_questions:
+  - id: Q1
+    question: "Which personal account holds the project owner role? GOVERNANCE.md and .github/CODEOWNERS name @uooouy, which is also the account the implementing agent commits from; EXECUTION_STATUS.md records xuuux-voox as the owner's account. ouuuv is an organization, not a person."
+    impact: "if @uooouy is both owner and implementer, an approval from @uooouy cannot count as separation of duties; CODEOWNERS review by @uooouy is not independent"
+    decided_by: project_owner
