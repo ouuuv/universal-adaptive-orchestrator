@@ -547,8 +547,9 @@ status_updates:
       - "safety and authorization: injection, secret and OT-write cases; authorization cases through the platform PolicyEngine (approval, grant, lifecycle, health)"
       - "replayable evidence: evaluation/baseline_digests.json (12 digests; the 6 original ones unchanged); TEST_EVIDENCE/p11-009/scope-expansion/"
       - "tests/test_evaluation.py (23) and tests/test_evaluation_scope.py (37): positive, negative and mutation tests"
+      - "independent agent review recorded verbatim: evaluation/reviews/2026-12-17_evaluation_reviewer.md (sha256 in TEST_EVIDENCE/p11-009/independent-review/SHA256SUMS)"
     blocked_by:
-      - "acceptance criterion 'independent review' not met: owner directive 2026-12-17 item 3 requires a reviewer who did not author the engine or suites; record in evaluation/reviews/"
+      - "independent review: evaluation/reviews/2026-12-17_evaluation_reviewer.md (independent_agent_review of 81e57ce, ACCEPTED_WITH_FINDINGS); the reviewer asks that findings F1-F7 be fixed before DONE (F1 high: false real-provider claim with dummy credentials; F2-F7 medium: grant leak, pending safety, statistical replay, zero thresholds, authorization coverage, runner ignores baseline); F8-F18 open; an agent review is not a human review, and whether it satisfies the criterion is the owner's decision"
       - "real model/agent quality is NOT measured: the model and agent cases run against test-only fixtures; the real-provider suite is EXTERNALLY_GATED (no provider or credential)"
       - "human-labelled criteria have no human labels yet (suite test-only-model-human-labels is INCOMPLETE)"
       - "soft link UAO-P07-006 (NOT_STARTED): feedback loop that consumes the evaluation set"
