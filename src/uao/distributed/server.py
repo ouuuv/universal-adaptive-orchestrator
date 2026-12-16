@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from ..store import SqlStore
 from ..store.sqlite_fence import fence_from_env
 from .audit import Anchorer, read_anchors, verify_chain, verify_with_anchors
-from .common import DistError, Forbidden, Principal, parse_traceparent
+from .common import DistError, Forbidden, NotFound, Principal, parse_traceparent
 from .control import ControlPlane, RuntimeConfig
 from .coordinator import Coordinator
 from .outbox import OutboxPublisher
@@ -154,6 +154,14 @@ def create_app(replica: Replica) -> FastAPI:
     @app.post("/v1/admin/tenants")
     def create_tenant(body: dict = Body(...), p: Principal = Depends(principal)) -> dict:
         return cp.create_tenant(p, str(body.get("tenant_id", "")), str(body.get("name", "")), body.get("quotas"))
+
+    @app.get("/v1/admin/tenants")
+    def list_tenants(p: Principal = Depends(principal)) -> list[dict]:
+        return cp.list_tenants(p)
+
+    @app.get("/v1/admin/tenants/{tenant_id}/usage")
+    def tenant_usage(tenant_id: str, p: Principal = Depends(principal)) -> dict:
+        return cp.tenant_usage(p, tenant_id)
 
     @app.put("/v1/admin/tenants/{tenant_id}/quotas")
     def set_quotas(tenant_id: str, body: dict = Body(...), p: Principal = Depends(principal)) -> dict:
@@ -393,9 +401,28 @@ def create_app(replica: Replica) -> FastAPI:
         raise DistError("unknown human-task action")
 
     # ------------------------------------------------------------------ admin UI
+    # Static, same-origin, no inline code (ADR-0031). The page holds no secrets; the bearer token lives in the
+    # browser tab's sessionStorage and every action is authorised by the API above.
+    admin_headers = {
+        "Content-Security-Policy": ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self';"
+                                    " img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"),
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+        "X-Frame-Options": "DENY",
+        "Cache-Control": "no-store",
+        "Cross-Origin-Opener-Policy": "same-origin",
+    }
+    admin_assets = {"admin.js": "text/javascript; charset=utf-8", "admin.css": "text/css; charset=utf-8"}
+
     @app.get("/admin")
     def admin_ui() -> FileResponse:
-        return FileResponse(WEB / "admin.html")
+        return FileResponse(WEB / "admin.html", media_type="text/html; charset=utf-8", headers=admin_headers)
+
+    @app.get("/admin/{asset}")
+    def admin_asset(asset: str) -> FileResponse:
+        if asset not in admin_assets:   # fixed allow-list: no path is ever built from the request
+            raise NotFound("not found")
+        return FileResponse(WEB / asset, media_type=admin_assets[asset], headers=admin_headers)
 
     return app
 

@@ -31,7 +31,7 @@
 | حماية SSRF للاتصالات الصادرة، منع تتبع إعادة التوجيه | `src/uao/security/egress.py` | `tests/distributed/test_egress.py` | DNS rebinding خطر متبقٍ موثق؛ موصل HTTP وموصل بوابة OT مربوطان في المرحلة 2 (`UAO_EGRESS_ENFORCE=1` افتراضياً في العمال) |
 | سجل تدقيق بسلسلة بصمات منفصل عن السجلات | `audit.py` | كشف التعديل | التثبيت الخارجي أُضيف في المرحلة 3أ (ADR-0022) |
 | نسخ احتياطي/استعادة منطقية عبر المحركين | `backup.py` | `test_backup_restore_roundtrip` | **RPO/RTO لم يُقس بعد** |
-| API + CLI (`uao server|worker|dist`) | `server.py`، `ctl.py` | `test_cli_against_live_cluster` | الواجهة الإدارية `/admin` ما زالت placeholder |
+| API + CLI (`uao server|worker|dist`) | `server.py`، `ctl.py` | `test_cli_against_live_cluster` | الواجهة الإدارية `/admin` تعمل على API الحقيقي (ADR-0031، `test_admin_console_browser.py`)؛ الدخول بلصق token دون OIDC |
 
 ## ما أُنجز في المرحلة 2 (مع حدوده)
 

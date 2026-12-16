@@ -323,6 +323,54 @@ class ControlPlane:
 
         return self.store.run_tx(_tx)
 
+    _TENANT_READERS = ("admin", "operator", "viewer", "auditor")
+
+    def list_tenants(self, actor: Principal) -> list[dict]:
+        """Tenants visible to ``actor`` with their quotas (admin console, UAO-P09-101).
+
+        Platform principals see every tenant, tenant principals only their own.
+        """
+        if not actor.has(*self._TENANT_READERS):
+            raise Forbidden("forbidden")
+        if actor.tenant_id == "*":
+            rows = self.store.query("SELECT tenant_id, name, quotas_json, created_at FROM uao_tenants"
+                                    " ORDER BY tenant_id")
+        else:
+            rows = self.store.query("SELECT tenant_id, name, quotas_json, created_at FROM uao_tenants"
+                                    " WHERE tenant_id=?", (actor.tenant_id,))
+        return [{"tenant_id": r["tenant_id"], "name": r["name"], "quotas": loads(r["quotas_json"], {}),
+                 "created_at": r["created_at"]} for r in rows]
+
+    def tenant_usage(self, actor: Principal, tenant_id: str) -> dict:
+        """Cost and admission view of one tenant against its quotas (UAO-P06-108 / UAO-P09-101).
+
+        ``committed_cost`` is what active workflows hold against ``max_active_cost``
+        (their ``budget.max_cost``, the same rule as admission); ``consumed_cost``
+        is the cost actually charged to workflows (``usage.cost``).
+        """
+        # same visibility as list_workflows: platform principals read every tenant, others their own
+        if not (actor.has(*self._TENANT_READERS) and actor.tenant_id in ("*", tenant_id)):
+            raise Forbidden("forbidden")
+        row = self.store.query_one("SELECT tenant_id, quotas_json FROM uao_tenants WHERE tenant_id=?", (tenant_id,))
+        if not row:
+            raise NotFound("tenant not found")
+        by_status: dict[str, int] = {}
+        committed = consumed = active_consumed = 0.0
+        active = 0
+        for wf in self.store.query("SELECT status, budget_json, usage_json FROM uao_workflows WHERE tenant_id=?",
+                                   (tenant_id,)):
+            by_status[wf["status"]] = by_status.get(wf["status"], 0) + 1
+            cost = float(loads(wf["usage_json"], {}).get("cost", 0) or 0)
+            consumed += cost
+            if wf["status"] in ("RUNNING", "COMPENSATING"):
+                active += 1
+                active_consumed += cost
+                committed += _committed_cost(loads(wf["budget_json"], {}))
+        return {"tenant_id": tenant_id, "quotas": loads(row["quotas_json"], {}),
+                "workflows": {"active": active, "by_status": by_status},
+                "cost": {"committed_active": committed, "consumed_active": active_consumed,
+                         "consumed_total": consumed}}
+
     def _insert_principal(self, tx: Tx, *, tenant_id: str, kind: str, name: str, roles: list[str],
                           attrs: dict | None = None, principal_id: str | None = None) -> tuple[str, str]:
         token = new_token("uaot")

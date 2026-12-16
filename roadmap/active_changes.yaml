@@ -227,14 +227,15 @@ status_updates:
   # ---------------------------------------------------------------- Phase 2 (enterprise/factory, OT)
   - work_id: UAO-P07-101
     change_id: ST-P2-P07-101
-    status: IN_PROGRESS
-    percent_complete: 85
-    updated_at: "2026-12-13"
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-16"
     evidence:
       - "tests/distributed/test_domain_inproc.py::test_model_covers_every_mandated_entity_type"
       - "tests/distributed/test_domain_inproc.py::test_entity_validation_versioning_state_machines_and_archive"
       - "tests/distributed/test_domain_inproc.py::test_export_import_roundtrip_is_all_or_nothing"
-      - "API + CLI done; admin UI for the domain model pending (UAO-P09-101, Phase 3)"
+      - "UI: tests/distributed/test_admin_console_browser.py::test_admin_console_smoke_on_the_real_api (enterprise model view: create, state transition, history, HTML payload rendered as text)"
+      - "ARCHITECTURE_DECISIONS/0031-admin-console.md; TEST_EVIDENCE/p09-101/admin-console.md"
   - work_id: UAO-P07-102
     change_id: ST-P2-P07-102
     status: DONE
@@ -312,6 +313,17 @@ status_updates:
       - "TEST_EVIDENCE/p08-101/escalation-and-mtls.md"
       - "SQLite + PostgreSQL 16"
       - "not covered: CRL/OCSP, automatic certificate rotation; baseline rows UAO-P08-001/UAO-P08-004 are still NOT_STARTED"
+  - work_id: UAO-P09-101
+    change_id: ST-P3-P09-101
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-16"
+    evidence:
+      - "tests/distributed/test_admin_console_browser.py::test_admin_console_smoke_on_the_real_api (headless Chromium, real control-plane and worker processes, SQLite + PostgreSQL 16)"
+      - "tests/distributed/test_admin_console.py (CSP and headers, asset allow-list, no unsafe DOM sinks, route contract, tenant list/usage boundaries and costs)"
+      - "CI job admin-ui-smoke with UAO_REQUIRE_BROWSER=1 (fails instead of skipping)"
+      - "ARCHITECTURE_DECISIONS/0031-admin-console.md; TEST_EVIDENCE/p09-101/admin-console.md"
+      - "not covered: OIDC/SSO login (token paste), localisation; baseline rows UAO-P09-001..007 (incl. dependency UAO-P09-005) are still NOT_STARTED"
   - work_id: UAO-P08-103
     change_id: ST-P3-P08-103
     status: DONE

@@ -128,3 +128,54 @@ jobs:
         with:
           name: pytest-distributed
           path: pytest-distributed.xml
+
+  admin-ui-smoke:
+    # UAO-P09-101 / ADR-0031: headless Chromium drives /admin against a real control plane and worker,
+    # on SQLite and PostgreSQL 16. A missing browser fails the job (UAO_REQUIRE_BROWSER=1), never skips.
+    name: admin-ui-smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      UAO_TEST_PG_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      UAO_REQUIRE_PG: "1"
+      UAO_REQUIRE_BROWSER: "1"
+      UAO_UI_SCREENSHOTS: ui-screenshots
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt "psycopg[binary]>=3.2" -r requirements-ui-test.txt
+      - name: Install headless Chromium
+        run: |
+          # system libraries; a failing third-party apt list must not stop the job (the launch check below decides)
+          python -m playwright install-deps chromium || echo "::warning::playwright install-deps reported an error"
+          python -m playwright install --only-shell chromium
+          python -c "from playwright.sync_api import sync_playwright as s; p=s().start(); p.chromium.launch().close(); p.stop()"
+      - name: Admin console browser smoke test (SQLite and PostgreSQL)
+        run: python -m pytest tests/distributed/test_admin_console_browser.py tests/distributed/test_admin_console.py -rA -p no:cacheprovider --junitxml=pytest-admin-ui.xml
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pytest-admin-ui
+          path: |
+            pytest-admin-ui.xml
+            ui-screenshots/

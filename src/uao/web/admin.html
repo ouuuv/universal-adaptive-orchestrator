@@ -1,2 +1,41 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>UAO admin</title></head>
-<body><p>UAO distributed admin console — placeholder, replaced in Phase 3.</p></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UAO admin console</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script type="module" src="/admin/admin.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <span class="brand">UAO admin</span>
+    <nav id="nav" aria-label="Sections" hidden>
+      <a href="#overview" data-view="overview">Overview</a>
+      <a href="#tenants" data-view="tenants">Tenants &amp; costs</a>
+      <a href="#nodes" data-view="nodes">Nodes</a>
+      <a href="#workflows" data-view="workflows">Plans</a>
+      <a href="#approvals" data-view="approvals">Approvals</a>
+      <a href="#domain" data-view="domain">Enterprise model</a>
+      <a href="#humantasks" data-view="humantasks">Human tasks</a>
+      <a href="#audit" data-view="audit">Audit</a>
+    </nav>
+    <span id="who" class="who"></span>
+    <button id="logout" type="button" hidden>Sign out</button>
+  </header>
+
+  <section id="login" class="card narrow">
+    <h1>Sign in</h1>
+    <p class="muted">Paste a principal token. It is kept in this tab only (sessionStorage) and sent as a bearer token
+      to this control plane; every permission is enforced by the API.</p>
+    <form id="login-form">
+      <label for="token">Token</label>
+      <input id="token" name="token" type="password" autocomplete="off" required>
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <div id="status" role="status" aria-live="polite"></div>
+  <main id="view" hidden></main>
+</body>
+</html>
