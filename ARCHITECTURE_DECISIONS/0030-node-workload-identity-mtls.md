@@ -43,20 +43,31 @@ While writing the negative escalation tests for this item, a privilege escalatio
     (`client_certificate_required`) or with a different certificate (`client_certificate_mismatch`).
   - A malformed stored binding fails closed.
   - Denials are audited and rate-limited, as in ADR-0028.
-- **Legacy nodes:** a node enrolled without a certificate is bound on its first re-registration over mTLS,
-  audited as `node.certificate_bound`.
+- **Legacy nodes:** a node enrolled without a certificate is bound on a re-registration over mTLS
+  **only if the certificate names the node**: its subject CN, a SAN DNS name or a SAN URI must equal the
+  `node_id`. The binding is audited as `node.certificate_bound`.
+  - Otherwise the re-registration is refused with 403 (`certificate_does_not_name_node`), audited as
+    `node.certificate_bind_refused`, and the credential stays unbound.
+  - Reason (review finding on PR #26): with trust-on-first-use, anyone holding a stolen unbound token and
+    any certificate from the same CA could bind the credential to their own certificate and lock the
+    real node out.
+  - The names are read from the TLS layer (`SSLObject.getpeercert()` of the verified certificate), never
+    from headers.
 - **Existing bindings** are never replaced by re-registration. Rotation means draining, deregistering and
   re-enrolling with the new certificate.
 - **`UAO_NODE_REQUIRE_CLIENT_CERT=1`:**
   - Enrolment without a client certificate is refused with 401.
   - Unbound node credentials are refused, so deployments can turn bearer-only nodes off completely.
-  - Migration order: enable `--ssl-client-ca` first and let the nodes re-register, which binds them. Only then
+  - Migration order: enable `--ssl-client-ca` first and let the nodes re-register with certificates that name their `node_id`, which binds them. Only then
     set `UAO_NODE_REQUIRE_CLIENT_CERT=1`. With the flag already on, an unbound node is refused before it can
     bind.
 - **Worker:** `--client-cert` / `--client-key` (`UAO_TLS_CLIENT_CERT` / `UAO_TLS_CLIENT_KEY`), together with
   the existing `--ca-bundle`.
 
 ## Consequences
+- **Breaking (legacy migration):** re-registering an unbound node over mTLS with a certificate that does
+  not name its `node_id` now returns 403 instead of binding. Issue the node a certificate with CN = `node_id`,
+  or re-enrol it over mTLS.
 - **Breaking:** `POST /v1/admin/principals` with `kind` other than `user`/`service`, or with `attrs.node_id`
   or `attrs.cert_sha256`, now returns 400.
 - mTLS is terminated by the control plane itself. A TLS-terminating proxy in front of it would hide the

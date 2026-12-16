@@ -155,6 +155,10 @@ PRINCIPAL_KINDS = frozenset({"user", "service"})
 RESERVED_PRINCIPAL_ATTRS = frozenset({"node_id", "cert_sha256"})
 
 
+class _BindRefused(Exception):
+    """Internal: roll back a re-registration whose certificate does not name the node (ADR-0030)."""
+
+
 @dataclass
 class RuntimeConfig:
     partitions: int = 16
@@ -1028,7 +1032,7 @@ class ControlPlane:
         return self.store.run_tx(_tx)
 
     def register_node(self, *, enrollment_token: str | None, credential: Principal | None, info: dict,
-                      client_cert: str | None = None) -> dict:
+                      client_cert: str | None = None, client_cert_names: tuple[str, ...] = ()) -> dict:
         """Enroll a new node (single-use token) or re-register an existing node (its credential).
 
         Pool, site, trust and tenant come from the enrollment token, never from
@@ -1037,9 +1041,15 @@ class ControlPlane:
 
         ADR-0030: when the enrolment arrives over mTLS (``client_cert`` is the verified certificate's
         fingerprint), the new node credential is bound to that certificate. A node credential that was
-        issued without a binding is bound on its first re-registration over mTLS. An existing binding is
-        never replaced here; rotation goes through re-enrolment.
+        issued without a binding is bound on a re-registration over mTLS **only if the certificate names
+        the node** (subject CN or SAN DNS/URI equal to ``node_id``); otherwise the call is refused with 403
+        and audited as ``node.certificate_bind_refused``, so a stolen unbound token plus any certificate
+        of the same CA cannot take the node over and lock the real node out. An existing binding is never
+        replaced here; rotation goes through re-enrolment.
         """
+        from ..security.workload_identity import names_node
+
+        refused: dict = {}
         facts = {
             "name": str(info.get("name", "node"))[:120], "arch": str(info.get("arch", ""))[:40],
             "version": str(info.get("version", ""))[:40],
@@ -1057,6 +1067,10 @@ class ControlPlane:
                 if not node or node["status"] == "DEREGISTERED":
                     raise Forbidden("node is deregistered")
                 labels = {**loads(node["labels_json"], {}), **facts["labels"]}
+                if client_cert and not credential.attrs.get("cert_sha256") \
+                        and not names_node(tuple(client_cert_names), node["node_id"]):
+                    refused.update(node_id=node["node_id"], tenant_id=node["tenant_id"])
+                    raise _BindRefused()
                 if client_cert and not credential.attrs.get("cert_sha256"):
                     row = tx.query_one("SELECT attrs_json FROM uao_principals WHERE principal_id=?"
                                        + self.store.for_update, (credential.principal_id,))
@@ -1114,7 +1128,21 @@ class ControlPlane:
             return {"node_id": node_id, "token": token, "pool": enr["pool"], "site": enr["site"],
                     "lease_ttl": self.config.lease_ttl}
 
-        return self.store.run_tx(_tx)
+        try:
+            return self.store.run_tx(_tx)
+        except _BindRefused:
+            pass
+
+        def _audit_refusal(tx: Tx) -> None:
+            audit(tx, actor=credential.principal_id, action="node.certificate_bind_refused", resource_type="node",
+                  resource_id=refused["node_id"], tenant_id=refused["tenant_id"], outcome="denied",
+                  detail={"cert_sha256": client_cert, "cert_names": list(client_cert_names)[:10],
+                          "reason": "certificate_does_not_name_node"})
+
+        self.store.run_tx(_audit_refusal)
+        raise Forbidden("client certificate does not name this node: an unbound node credential is only bound to "
+                        "a certificate whose subject CN or SAN equals the node_id; otherwise re-enrol",
+                        detail={"reason": "certificate_does_not_name_node"})
 
     @staticmethod
     def _node_event(tx: Tx, node_id: str, type_: str, actor: str, detail: dict) -> None:
