@@ -1,0 +1,6 @@
+
+tests/distributed/test_mtls_workload_identity.py:184: AssertionError
+=========================== short test summary info ============================
+FAILED tests/distributed/test_mtls_workload_identity.py::test_node_token_is_bound_to_the_enrolment_certificate[sqlite]
+FAILED tests/distributed/test_mtls_workload_identity.py::test_unbound_legacy_node_is_bound_on_first_mtls_reregistration[sqlite]
+2 failed, 6 passed, 5 skipped in 44.07s

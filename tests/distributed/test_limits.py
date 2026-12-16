@@ -407,3 +407,56 @@ def test_legacy_active_workflow_without_cap_counts_as_maximum(env):
         submit(env, [_step()], budget={"max_cost": 1})
     assert exc.value.detail["quota"] == "max_active_cost"
     env.cp.set_quotas(env.admin, "acme", {})
+
+
+def test_sandbox_memory_cap_takes_the_smaller_of_manifest_and_declared_demand():
+    from uao.connectors.process import sandbox_memory_mb
+
+    assert sandbox_memory_mb({"memory_mb": 256}, None) == 256
+    assert sandbox_memory_mb({}, {}) == 512
+    assert sandbox_memory_mb({"memory_mb": 256}, {"memory_mb": 128}) == 128
+    assert sandbox_memory_mb({"memory_mb": 256}, {"memory_mb": 4096}) == 256
+    assert sandbox_memory_mb({"memory_mb": 256}, {"memory_mb": 8}) == 64
+    for bad in (True, "128", -5, 0, float("nan")):
+        assert sandbox_memory_mb({"memory_mb": 256}, {"memory_mb": bad}) == 256
+    assert sandbox_memory_mb({"memory_mb": "x"}, None) == 512
+
+
+def test_leased_dispatch_carries_its_resource_reservation(env):
+    """The lease tells the worker what was reserved, so the sandbox can enforce it (UAO-P06-103)."""
+    env.coordinator("A")
+    nid, node = env.node(slots=4, resources={"cpu": 4, "memory_mb": 4096})
+    with_demand = submit(env, [_step(resources={"cpu": 2, "memory_mb": 512})])
+    without = submit(env, [_step()])
+    env.tick(2)
+    items = {i["workflow_id"]: i for i in env.cp.claim(node, nid, 4)}
+    assert items[with_demand]["resources"] == {"cpu": 2, "memory_mb": 512}
+    assert "resources" not in items[without]
+
+
+def test_worker_passes_the_leased_reservation_to_the_connector():
+    """Worker wiring for UAO-P06-103: InvocationContext.metadata['resources'] mirrors the lease."""
+    from uao.distributed import worker as wmod
+    from uao.distributed.builtin_manifests import effect_manifest
+
+    seen: dict = {}
+
+    class _Conn:
+        def invoke(self, operation, payload, ctx):
+            seen["resources"] = ctx.metadata.get("resources")
+            raise RuntimeError("stop here")  # the report path is not under test
+
+    w = object.__new__(wmod.Worker)
+    w.node_id, w.fault, w.completed = "n1", None, 0
+    w.connectors = type("R", (), {"create": staticmethod(lambda m: _Conn())})()
+    w._report = lambda *a, **k: None
+    w._should_stop = lambda lease: False
+    manifest = effect_manifest("test.effect.wiring", "http://127.0.0.1:9")
+    item = {"dispatch_id": "d1", "task_id": "t1", "workflow_id": "w1", "tenant_id": "acme", "idempotent": True,
+            "kind": "execute", "idempotency_key": "k", "capability_id": "x", "operation": "transform",
+            "manifest": manifest, "resources": {"cpu": 1, "memory_mb": 128}}
+    w._execute(wmod.Lease(item=item, token="tok"))
+    assert seen["resources"] == {"cpu": 1, "memory_mb": 128}
+    seen.clear()
+    w._execute(wmod.Lease(item={**item, "resources": None}, token="tok"))
+    assert seen["resources"] == {}

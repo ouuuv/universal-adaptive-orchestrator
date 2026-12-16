@@ -1,0 +1,25 @@
+Fs                                                                       [100%]
+=================================== FAILURES ===================================
+__ test_unbound_legacy_node_is_bound_only_to_a_certificate_naming_it[sqlite] ___
+
+tls_server = <function tls_server.<locals>.start at 0x7f561624f380>
+pki = {'ca': '/tmp/pytest-of-user/pytest-238/test_unbound_legacy_node_is_bo0/pki/ca.crt', 'server': ('/tmp/pytest-of-user/py...e_is_bo0/pki/node_a.key'), 'node_a_fp': 'sha256:3c84f81073f38cbbe2d4ef75fac4466084184b43324851db2c5124c90ed41714', ...}
+
+    def test_unbound_legacy_node_is_bound_only_to_a_certificate_naming_it(tls_server, pki):
+        url, admin = tls_server()
+        node = _register(pki, url, _enroll(pki, url, admin), None).json()   # TLS without a client cert
+        assert _heartbeat(pki, url, node, None).status_code == 200            # unbound: token alone still works
+    
+        # Review finding on #26: a stolen unbound token plus *any* certificate from the node CA used to bind
+        # the credential to the thief's certificate and lock the real node out. Now refused.
+        hijack = _call(pki, url, "POST", "/v1/nodes/register", token=node["token"], cert=pki["node_a"],
+                       body={"info": {"name": "n"}})
+>       assert hijack.status_code == 403, hijack.text
+E       AssertionError: {"node_id":"node_b0602cbdebea4c7ebdaf85d52cccd4e3","token":null,"pool":"default","site":"*","lease_ttl":2.0}
+E       assert 200 == 403
+E        +  where 200 = <Response [200]>.status_code
+
+tests/distributed/test_mtls_workload_identity.py:198: AssertionError
+=========================== short test summary info ============================
+FAILED tests/distributed/test_mtls_workload_identity.py::test_unbound_legacy_node_is_bound_only_to_a_certificate_naming_it[sqlite]
+mutation exit 1

@@ -149,6 +149,16 @@ def _warn_invalid_quota(tenant_id: str, key: str, value: Any) -> None:
         log.warning("tenant %s has invalid stored quota %s=%r; enforcing it as 0 (fail closed)",
                     tenant_id, key, value)
 
+# kinds an admin may create; "node" principals come only from enrolment (register_node)
+PRINCIPAL_KINDS = frozenset({"user", "service"})
+# attributes the platform owns: node identity and its mTLS binding (ADR-0030)
+RESERVED_PRINCIPAL_ATTRS = frozenset({"node_id", "cert_sha256"})
+
+
+class _BindRefused(Exception):
+    """Internal: roll back a re-registration whose certificate does not name the node (ADR-0030)."""
+
+
 @dataclass
 class RuntimeConfig:
     partitions: int = 16
@@ -164,6 +174,8 @@ class RuntimeConfig:
     # executors that require grants, such as an advisory-write OT gateway, then refuse the effect).
     approval_signing_key_file: str | None = None
     approval_grant_ttl: float = 900.0
+    # ADR-0030: refuse node credentials that are not bound to an mTLS client certificate
+    require_node_client_cert: bool = False
 
     @classmethod
     def from_env(cls) -> "RuntimeConfig":
@@ -184,6 +196,7 @@ class RuntimeConfig:
             retry_cap=f("UAO_RETRY_CAP", 30.0),
             approval_signing_key_file=os.environ.get("UAO_APPROVAL_SIGNING_KEY_FILE") or None,
             approval_grant_ttl=f("UAO_APPROVAL_GRANT_TTL", 900.0),
+            require_node_client_cert=os.environ.get("UAO_NODE_REQUIRE_CLIENT_CERT") == "1",
         )
 
 
@@ -349,6 +362,13 @@ class ControlPlane:
         bad = set(roles) - ROLES
         if bad or "node" in roles:
             raise DistError(f"invalid roles: {sorted(bad or {'node'})}")
+        # node identities are only issued by enrolment (register_node); an admin must not be able to mint a
+        # principal that the node API accepts (UAO-P08-101 escalation fix)
+        if kind not in PRINCIPAL_KINDS:
+            raise DistError(f"kind must be one of {sorted(PRINCIPAL_KINDS)}; nodes are created by enrolment")
+        reserved = RESERVED_PRINCIPAL_ATTRS & set(attrs or {})
+        if reserved:
+            raise DistError(f"attrs {sorted(reserved)} are set by the platform, not by admins")
         if "admin" in roles and actor.tenant_id != "*" and tenant_id != actor.tenant_id:
             raise Forbidden("cannot grant admin outside own tenant")
         from ..security import abac
@@ -389,11 +409,15 @@ class ControlPlane:
 
         self.store.run_tx(_tx)
 
-    def authenticate(self, token: str | None, *, client_ip: str | None = None, at: float | None = None) -> Principal:
-        """Resolve a bearer token, then apply the principal's context/time rules (ADR-0028).
+    def authenticate(self, token: str | None, *, client_ip: str | None = None, at: float | None = None,
+                     client_cert: str | None = None) -> Principal:
+        """Resolve a bearer token, then apply the principal's context/time rules (ADR-0028) and its
+        certificate binding (ADR-0030).
 
         ``client_ip`` is the socket peer address of the HTTP request (never a forwarding header). Callers
         that cannot supply it pass ``None``, which denies principals restricted by ``source_networks``.
+        ``client_cert`` is the ``sha256:`` fingerprint of the TLS-verified client certificate of the
+        connection, or ``None``. A bound credential is refused without it.
         """
         if not token:
             raise Unauthorized("missing bearer token")
@@ -413,6 +437,13 @@ class ControlPlane:
         if not decision.allow:
             self._audit_context_denial(row["principal_id"], row["tenant_id"], decision.reason, client_ip)
             raise Forbidden("credential not usable in this context", detail={"reason": decision.reason})
+        from ..security.workload_identity import check_binding
+
+        binding = check_binding(attrs, row["kind"], client_cert,
+                                require_for_nodes=self.config.require_node_client_cert)
+        if not binding.allow:
+            self._audit_context_denial(row["principal_id"], row["tenant_id"], binding.reason, client_ip)
+            raise Forbidden("credential not usable on this connection", detail={"reason": binding.reason})
         return Principal(row["principal_id"], row["tenant_id"], row["kind"], row["name"],
                          set(loads(row["roles_json"], [])), attrs)
 
@@ -1000,13 +1031,25 @@ class ControlPlane:
 
         return self.store.run_tx(_tx)
 
-    def register_node(self, *, enrollment_token: str | None, credential: Principal | None, info: dict) -> dict:
+    def register_node(self, *, enrollment_token: str | None, credential: Principal | None, info: dict,
+                      client_cert: str | None = None, client_cert_names: tuple[str, ...] = ()) -> dict:
         """Enroll a new node (single-use token) or re-register an existing node (its credential).
 
         Pool, site, trust and tenant come from the enrollment token, never from
         the node's self-description; the node only reports facts (arch,
         version, capabilities, resources, slots).
+
+        ADR-0030: when the enrolment arrives over mTLS (``client_cert`` is the verified certificate's
+        fingerprint), the new node credential is bound to that certificate. A node credential that was
+        issued without a binding is bound on a re-registration over mTLS **only if the certificate names
+        the node** (subject CN or SAN DNS/URI equal to ``node_id``); otherwise the call is refused with 403
+        and audited as ``node.certificate_bind_refused``, so a stolen unbound token plus any certificate
+        of the same CA cannot take the node over and lock the real node out. An existing binding is never
+        replaced here; rotation goes through re-enrolment.
         """
+        from ..security.workload_identity import names_node
+
+        refused: dict = {}
         facts = {
             "name": str(info.get("name", "node"))[:120], "arch": str(info.get("arch", ""))[:40],
             "version": str(info.get("version", ""))[:40],
@@ -1024,6 +1067,21 @@ class ControlPlane:
                 if not node or node["status"] == "DEREGISTERED":
                     raise Forbidden("node is deregistered")
                 labels = {**loads(node["labels_json"], {}), **facts["labels"]}
+                if client_cert and not credential.attrs.get("cert_sha256") \
+                        and not names_node(tuple(client_cert_names), node["node_id"]):
+                    refused.update(node_id=node["node_id"], tenant_id=node["tenant_id"])
+                    raise _BindRefused()
+                if client_cert and not credential.attrs.get("cert_sha256"):
+                    row = tx.query_one("SELECT attrs_json FROM uao_principals WHERE principal_id=?"
+                                       + self.store.for_update, (credential.principal_id,))
+                    attrs = loads(row["attrs_json"], {}) if row else {}
+                    if not attrs.get("cert_sha256"):
+                        attrs["cert_sha256"] = client_cert
+                        tx.execute("UPDATE uao_principals SET attrs_json=? WHERE principal_id=?",
+                                   (dumps(attrs), credential.principal_id))
+                        audit(tx, actor=credential.principal_id, action="node.certificate_bound",
+                              resource_type="node", resource_id=node["node_id"], tenant_id=node["tenant_id"],
+                              detail={"cert_sha256": client_cert})
                 tx.execute(
                     "UPDATE uao_nodes SET arch=?, version=?, capabilities_json=?, resources_json=?, slots=?,"
                     " labels_json=?, status=CASE WHEN status='DRAINING' THEN 'DRAINING' ELSE 'ACTIVE' END,"
@@ -1040,13 +1098,17 @@ class ControlPlane:
                         "lease_ttl": self.config.lease_ttl}
             if not enrollment_token:
                 raise Unauthorized("enrollment token required")
+            if self.config.require_node_client_cert and not client_cert:
+                raise Unauthorized("node enrolment requires an mTLS client certificate")
             enr = tx.query_one("SELECT * FROM uao_enrollment_tokens WHERE token_hash=?" + self.store.for_update,
                                (token_lookup_hash(enrollment_token),))
             if not enr or enr["used_at"] is not None or enr["expires_at"] < t:
                 raise Unauthorized("invalid, used or expired enrollment token")
             node_id = new_id("node")
             pid, token = self._insert_principal(tx, tenant_id=enr["tenant_id"], kind="node", name=facts["name"],
-                                                roles=["node"], attrs={"node_id": node_id})
+                                                roles=["node"], attrs={"node_id": node_id,
+                                                                       **({"cert_sha256": client_cert}
+                                                                          if client_cert else {})})
             labels = {**facts["labels"], **loads(enr["labels_json"], {})}
             tx.execute(
                 "INSERT INTO uao_nodes(node_id, tenant_id, name, pool, site, labels_json, trust, arch, version,"
@@ -1061,11 +1123,26 @@ class ControlPlane:
             self._node_event(tx, node_id, "registered", enr["created_by"], {"pool": enr["pool"], "site": enr["site"]})
             audit(tx, actor=pid, action="node.register", resource_type="node", resource_id=node_id,
                   tenant_id=enr["tenant_id"], detail={"pool": enr["pool"], "site": enr["site"],
-                                                       "trust": enr["trust"], "version": facts["version"]})
+                                                       "trust": enr["trust"], "version": facts["version"],
+                                                       "cert_sha256": client_cert})
             return {"node_id": node_id, "token": token, "pool": enr["pool"], "site": enr["site"],
                     "lease_ttl": self.config.lease_ttl}
 
-        return self.store.run_tx(_tx)
+        try:
+            return self.store.run_tx(_tx)
+        except _BindRefused:
+            pass
+
+        def _audit_refusal(tx: Tx) -> None:
+            audit(tx, actor=credential.principal_id, action="node.certificate_bind_refused", resource_type="node",
+                  resource_id=refused["node_id"], tenant_id=refused["tenant_id"], outcome="denied",
+                  detail={"cert_sha256": client_cert, "cert_names": list(client_cert_names)[:10],
+                          "reason": "certificate_does_not_name_node"})
+
+        self.store.run_tx(_audit_refusal)
+        raise Forbidden("client certificate does not name this node: an unbound node credential is only bound to "
+                        "a certificate whose subject CN or SAN equals the node_id; otherwise re-enrol",
+                        detail={"reason": "certificate_does_not_name_node"})
 
     @staticmethod
     def _node_event(tx: Tx, node_id: str, type_: str, actor: str, detail: dict) -> None:
@@ -1079,6 +1156,10 @@ class ControlPlane:
                             (node_id,))
         if not node:
             raise NotFound("node not found")
+        # the credential must be the one enrolment issued for this node row; this also neutralises any
+        # node-kind principal that was minted before create_principal refused them
+        if node["principal_id"] != principal.principal_id or node["tenant_id"] != principal.tenant_id:
+            raise Forbidden("node credential does not match node id")
         if node["status"] == "DEREGISTERED":
             raise Forbidden("node is deregistered")
         return node
@@ -1203,6 +1284,8 @@ class ControlPlane:
                     continue
                 for key, amount in need.items():
                     used[key] = used.get(key, 0.0) + float(amount)
+                if need:
+                    payload = {**payload, "resources": dict(need)}
                 out.append({**payload, "dispatch_id": d["dispatch_id"], "lease_token": token,
                             "lease_ttl": self.config.lease_ttl, "attempt": d["attempt_no"], "kind": d["kind"],
                             "offline_grace": d["offline_grace"]})

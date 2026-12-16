@@ -105,11 +105,17 @@ def create_app(replica: Replica) -> FastAPI:
         # socket peer only; X-Forwarded-For and similar headers are deliberately ignored (ADR-0028)
         return request.client.host if request.client else None
 
+    def _cert(request: Request) -> str | None:
+        # TLS layer only (ADR-0030): set by PeerCertH11Protocol, never read from headers
+        from ..security.workload_identity import peer_fingerprint
+
+        return peer_fingerprint(request.scope)
+
     def principal(request: Request, authorization: str | None = Header(default=None)) -> Principal:
         token = None
         if authorization and authorization.lower().startswith("bearer "):
             token = authorization[7:].strip()
-        return cp.authenticate(token, client_ip=_peer(request))
+        return cp.authenticate(token, client_ip=_peer(request), client_cert=_cert(request))
 
     # ------------------------------------------------------------------ health
     @app.get("/v1/health")
@@ -264,9 +270,13 @@ def create_app(replica: Replica) -> FastAPI:
     def register(request: Request, body: dict = Body(...), authorization: str | None = Header(default=None)) -> dict:
         credential = None
         if authorization and authorization.lower().startswith("bearer "):
-            credential = cp.authenticate(authorization[7:].strip(), client_ip=_peer(request))
+            credential = cp.authenticate(authorization[7:].strip(), client_ip=_peer(request),
+                                         client_cert=_cert(request))
+        from ..security.workload_identity import peer_cert_names
+
         return cp.register_node(enrollment_token=body.get("enrollment_token"), credential=credential,
-                                info=body.get("info") or {})
+                                info=body.get("info") or {}, client_cert=_cert(request),
+                                client_cert_names=peer_cert_names(request.scope))
 
     @app.get("/v1/nodes")
     def nodes(p: Principal = Depends(principal)) -> list[dict]:
@@ -406,11 +416,26 @@ def main_server(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-coordinator", action="store_true", help="API-only replica")
     parser.add_argument("--ssl-certfile", default=os.environ.get("UAO_TLS_CERT"))
     parser.add_argument("--ssl-keyfile", default=os.environ.get("UAO_TLS_KEY"))
+    parser.add_argument("--ssl-client-ca", default=os.environ.get("UAO_TLS_CLIENT_CA"),
+                        help="CA bundle for node client certificates (enables mTLS, ADR-0030)")
+    parser.add_argument("--ssl-client-cert-required", action="store_true",
+                        default=os.environ.get("UAO_TLS_CLIENT_CERT_REQUIRED") == "1",
+                        help="refuse TLS connections without a client certificate (default: optional)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.environ.get("UAO_LOG_LEVEL", "INFO").upper(),
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
     replica = Replica(args.store, replica_id=args.replica_id, run_coordinator=not args.no_coordinator)
     app = create_app(replica)
+    tls: dict = {}
+    if args.ssl_client_ca:
+        import ssl
+
+        from ..security.workload_identity import protocol_class
+
+        if not args.ssl_certfile:
+            parser.error("--ssl-client-ca needs --ssl-certfile/--ssl-keyfile")
+        tls = {"ssl_ca_certs": args.ssl_client_ca, "http": protocol_class(),
+               "ssl_cert_reqs": ssl.CERT_REQUIRED if args.ssl_client_cert_required else ssl.CERT_OPTIONAL}
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning",
-                ssl_certfile=args.ssl_certfile, ssl_keyfile=args.ssl_keyfile)
+                ssl_certfile=args.ssl_certfile, ssl_keyfile=args.ssl_keyfile, **tls)
     return 0

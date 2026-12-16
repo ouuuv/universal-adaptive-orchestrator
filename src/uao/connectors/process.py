@@ -21,6 +21,27 @@ from ..observability import redact
 from .base import Connector, InvocationContext
 
 
+SANDBOX_MIN_MEMORY_MB = 64
+
+
+def sandbox_memory_mb(limits: dict | None, resources: dict | None) -> int:
+    """Address-space cap for a sandboxed run (UAO-P06-103 / ADR-0029).
+
+    The manifest's ``resource_limits.memory_mb`` (default 512) is the ceiling. A task that declared
+    ``resources.memory_mb`` (and was scheduled against that reservation) is capped at the smaller
+    of the two, so the reservation is also an OS limit. The floor is 64 MB. Malformed values
+    fall back to the manifest value, never above it.
+    """
+    try:
+        cap = int((limits or {}).get("memory_mb", 512))
+    except (TypeError, ValueError):
+        cap = 512
+    declared = (resources or {}).get("memory_mb")
+    if isinstance(declared, (int, float)) and not isinstance(declared, bool) and declared > 0:
+        cap = min(cap, int(declared))
+    return max(SANDBOX_MIN_MEMORY_MB, cap)
+
+
 class ProcessConnector(Connector):
     protocol = "process-json-stdio"
 
@@ -63,7 +84,8 @@ class ProcessConnector(Connector):
             or context.timeout_seconds,
         )
         if self._sandbox_required():
-            return self._invoke_sandboxed(command, request, timeout, operation)
+            return self._invoke_sandboxed(command, request, timeout, operation,
+                                          resources=(context.metadata or {}).get("resources"))
         started = time.perf_counter()
         with tempfile.TemporaryDirectory(prefix="uao-proc-") as workdir:
             env = {
@@ -121,7 +143,7 @@ class ProcessConnector(Connector):
                 or bool((self.manifest.permissions or {}).get("sandbox")))
 
     def _invoke_sandboxed(self, command: list[str], request: dict[str, Any], timeout: float,
-                          operation: str) -> Envelope:
+                          operation: str, resources: dict | None = None) -> Envelope:
         from ..security.sandbox import SandboxPolicy, SandboxUnavailable, run_sandboxed
 
         perms = self.manifest.permissions or {}
@@ -136,7 +158,7 @@ class ProcessConnector(Connector):
         ro_paths += [p for p in (perms.get("filesystem") or []) if isinstance(p, str) and os.path.isabs(p)]
         policy = SandboxPolicy(
             cpu_seconds=int(limits.get("cpu_seconds", 10)),
-            memory_mb=max(64, int(limits.get("memory_mb", 512))),
+            memory_mb=sandbox_memory_mb(limits, resources),
             wall_timeout_seconds=float(timeout),
             ro_paths=ro_paths)
         try:

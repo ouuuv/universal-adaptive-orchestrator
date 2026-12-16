@@ -1,0 +1,2 @@
+    raise DistError(f"kind must be one of {sorted(PRINCIPAL_KINDS)}; nodes are created by enrolment")
+uao.distributed.common.DistError: kind must be one of ['service', 'user']; nodes are created by enrolment

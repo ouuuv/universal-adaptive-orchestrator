@@ -281,6 +281,15 @@ def test_node_drain_upgrade_and_deregister(make_cluster, store_url):
     assert resp.status_code in (401, 403)
     history = [h["type"] for h in api.get(f"/v1/nodes/{node_id}/history")]
     assert history[:2] == ["registered", "drain"] and "re-registered" in history and history[-1] == "deregister"
+    # UAO-P06-103 acceptance "with audit": every lifecycle step is in the hash-chained audit log, which verifies
+    rows, after = [], 0
+    while batch := api.get(f"/v1/audit?after={after}"):
+        rows += batch
+        after = batch[-1]["seq"]
+    node_actions = [r["action"] for r in rows if r["resource_type"] == "node" and r["resource_id"] == node_id]
+    assert node_actions[:3] == ["node.register", "node.drain", "node.undrain"]
+    assert "node.reregister" in node_actions and node_actions[-1] == "node.deregister"
+    assert api.get("/v1/audit/verify")["ok"] is True
 
 
 def test_outbox_webhook_retries_then_dlq_and_replay(make_cluster, sink):

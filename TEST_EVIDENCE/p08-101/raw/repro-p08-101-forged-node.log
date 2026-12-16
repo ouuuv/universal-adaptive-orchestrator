@@ -1,0 +1,4 @@
+forged principal tenant: beta kind: node
+claimed: [('acme', True, ['text'])]
+lease token received: True
+acme task output after forged report: [{'text': 'FORGED BY BETA'}]

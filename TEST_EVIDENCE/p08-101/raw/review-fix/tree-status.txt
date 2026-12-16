@@ -1,0 +1,5 @@
+ M ARCHITECTURE_DECISIONS/0030-node-workload-identity-mtls.md
+ M src/uao/distributed/control.py
+ M src/uao/distributed/server.py
+ M src/uao/security/workload_identity.py
+ M tests/distributed/test_mtls_workload_identity.py

@@ -1,0 +1,188 @@
+..s.s.s.s.s.s.s.s.s.s...............................s.s.s.s.s.s......... [ 12%]
+....s.s..s.s.s.s.s.s.....sssss..ss.s..ss.s.s.s.s.s..ss.s.s.s.s.s.s.s.s.s [ 25%]
+.s.s.s.s.s.s.s.s.s.s.s.s.sssssssss.s........ssssssss.s..s.s.s.s.s.s.s.s. [ 38%]
+s.s.s.s.s.s.s..s.s.s.s.s.s.s.s.s.s.s.s.......................s.......... [ 51%]
+.........sssssssssssssssssss.s......sssss.s.s.s.....sssss..s.s...s.s.s.s [ 64%]
+.s.s.s.sssssss.s.s.s.s..s.FsFsFsFsFs.................................... [ 77%]
+.s.s.s.s.s.s.s.s.s.s.s.................................................. [ 90%]
+....................................................                     [100%]
+=================================== FAILURES ===================================
+________ test_node_token_is_bound_to_the_enrolment_certificate[sqlite] _________
+
+tls_server = <function tls_server.<locals>.start at 0x7f0369576b90>
+pki = {'ca': '/tmp/pytest-of-user/pytest-197/test_node_token_is_bound_to_th0/pki/ca.crt', 'server': ('/tmp/pytest-of-user/py...d_to_th0/pki/node_a.key'), 'node_a_fp': 'sha256:23fef0984269628a98422d6d234b8de72fef32ab9f56072200a5c8e6e0bac431', ...}
+
+    def test_node_token_is_bound_to_the_enrolment_certificate(tls_server, pki):
+>       url, admin = tls_server()
+                     ^^^^^^^^^^^^
+
+tests/distributed/test_mtls_workload_identity.py:136: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/distributed/test_mtls_workload_identity.py:96: in start
+    wait_until(lambda: requests.get(url + "/v1/health", verify=pki["ca"], timeout=1).ok, 30, msg="tls up")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function tls_server.<locals>.start.<locals>.<lambda> at 0x7f03695766c0>
+timeout = 30, interval = 0.1, msg = 'tls up'
+
+    def wait_until(fn: Callable[[], Any], timeout: float = 20.0, interval: float = 0.1, msg: str = "") -> Any:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            try:
+                last = fn()
+                if last:
+                    return last
+            except Exception as exc:  # noqa: BLE001 - polling
+                last = exc
+            time.sleep(interval)
+>       raise AssertionError(f"timeout waiting for {msg or fn}: last={last!r}")
+E       AssertionError: timeout waiting for tls up: last=SSLError(MaxRetryError("HTTPSConnectionPool(host='127.0.0.1', port=56127): Max retries exceeded with url: /v1/health (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Missing Authority Key Identifier (_ssl.c:1082)')))"))
+
+tests/distributed/harness.py:64: AssertionError
+_____ test_human_tokens_work_over_tls_without_a_client_certificate[sqlite] _____
+
+tls_server = <function tls_server.<locals>.start at 0x7f03695a0f60>
+pki = {'ca': '/tmp/pytest-of-user/pytest-197/test_human_tokens_work_over_tl0/pki/ca.crt', 'server': ('/tmp/pytest-of-user/py...over_tl0/pki/node_a.key'), 'node_a_fp': 'sha256:a6ecf765ef9d86c2ad04226eaabb1f58f5e819907e17d07628c8b26f3a754392', ...}
+
+    def test_human_tokens_work_over_tls_without_a_client_certificate(tls_server, pki):
+>       url, admin = tls_server()
+                     ^^^^^^^^^^^^
+
+tests/distributed/test_mtls_workload_identity.py:165: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/distributed/test_mtls_workload_identity.py:96: in start
+    wait_until(lambda: requests.get(url + "/v1/health", verify=pki["ca"], timeout=1).ok, 30, msg="tls up")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function tls_server.<locals>.start.<locals>.<lambda> at 0x7f03695a0670>
+timeout = 30, interval = 0.1, msg = 'tls up'
+
+    def wait_until(fn: Callable[[], Any], timeout: float = 20.0, interval: float = 0.1, msg: str = "") -> Any:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            try:
+                last = fn()
+                if last:
+                    return last
+            except Exception as exc:  # noqa: BLE001 - polling
+                last = exc
+            time.sleep(interval)
+>       raise AssertionError(f"timeout waiting for {msg or fn}: last={last!r}")
+E       AssertionError: timeout waiting for tls up: last=SSLError(MaxRetryError("HTTPSConnectionPool(host='127.0.0.1', port=36509): Max retries exceeded with url: /v1/health (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Missing Authority Key Identifier (_ssl.c:1082)')))"))
+
+tests/distributed/harness.py:64: AssertionError
+___ test_required_client_certificates_refuse_unbound_node_enrolment[sqlite] ____
+
+tls_server = <function tls_server.<locals>.start at 0x7f03695a21f0>
+pki = {'ca': '/tmp/pytest-of-user/pytest-197/test_required_client_certifica0/pki/ca.crt', 'server': ('/tmp/pytest-of-user/py...rtifica0/pki/node_a.key'), 'node_a_fp': 'sha256:d5e57143ada88e252b66b260462fc3cdd8e7dcbf6ff30ac71652eda28e5d2f97', ...}
+
+    def test_required_client_certificates_refuse_unbound_node_enrolment(tls_server, pki):
+>       url, admin = tls_server(UAO_NODE_REQUIRE_CLIENT_CERT="1")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/distributed/test_mtls_workload_identity.py:170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/distributed/test_mtls_workload_identity.py:96: in start
+    wait_until(lambda: requests.get(url + "/v1/health", verify=pki["ca"], timeout=1).ok, 30, msg="tls up")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function tls_server.<locals>.start.<locals>.<lambda> at 0x7f03695a2350>
+timeout = 30, interval = 0.1, msg = 'tls up'
+
+    def wait_until(fn: Callable[[], Any], timeout: float = 20.0, interval: float = 0.1, msg: str = "") -> Any:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            try:
+                last = fn()
+                if last:
+                    return last
+            except Exception as exc:  # noqa: BLE001 - polling
+                last = exc
+            time.sleep(interval)
+>       raise AssertionError(f"timeout waiting for {msg or fn}: last={last!r}")
+E       AssertionError: timeout waiting for tls up: last=SSLError(MaxRetryError("HTTPSConnectionPool(host='127.0.0.1', port=36179): Max retries exceeded with url: /v1/health (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Missing Authority Key Identifier (_ssl.c:1082)')))"))
+
+tests/distributed/harness.py:64: AssertionError
+____ test_unbound_legacy_node_is_bound_on_first_mtls_reregistration[sqlite] ____
+
+tls_server = <function tls_server.<locals>.start at 0x7f03695a2c40>
+pki = {'ca': '/tmp/pytest-of-user/pytest-197/test_unbound_legacy_node_is_bo0/pki/ca.crt', 'server': ('/tmp/pytest-of-user/py...e_is_bo0/pki/node_a.key'), 'node_a_fp': 'sha256:d595e074bcfab6fa0c80a7ecac3cf622bca325495350bb782cb18618012d333f', ...}
+
+    def test_unbound_legacy_node_is_bound_on_first_mtls_reregistration(tls_server, pki):
+>       url, admin = tls_server()
+                     ^^^^^^^^^^^^
+
+tests/distributed/test_mtls_workload_identity.py:178: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/distributed/test_mtls_workload_identity.py:96: in start
+    wait_until(lambda: requests.get(url + "/v1/health", verify=pki["ca"], timeout=1).ok, 30, msg="tls up")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function tls_server.<locals>.start.<locals>.<lambda> at 0x7f03695a17a0>
+timeout = 30, interval = 0.1, msg = 'tls up'
+
+    def wait_until(fn: Callable[[], Any], timeout: float = 20.0, interval: float = 0.1, msg: str = "") -> Any:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            try:
+                last = fn()
+                if last:
+                    return last
+            except Exception as exc:  # noqa: BLE001 - polling
+                last = exc
+            time.sleep(interval)
+>       raise AssertionError(f"timeout waiting for {msg or fn}: last={last!r}")
+E       AssertionError: timeout waiting for tls up: last=SSLError(MaxRetryError("HTTPSConnectionPool(host='127.0.0.1', port=42013): Max retries exceeded with url: /v1/health (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Missing Authority Key Identifier (_ssl.c:1082)')))"))
+
+tests/distributed/harness.py:64: AssertionError
+____________ test_worker_process_runs_a_workflow_over_mtls[sqlite] _____________
+
+tls_server = <function tls_server.<locals>.start at 0x7f03695a0880>
+pki = {'ca': '/tmp/pytest-of-user/pytest-197/test_worker_process_runs_a_wor0/pki/ca.crt', 'server': ('/tmp/pytest-of-user/py...s_a_wor0/pki/node_a.key'), 'node_a_fp': 'sha256:492ce04af6db5778512cbe4e6d3b2edce06896f2cd34f9cab0c9aac8387abe6b', ...}
+tmp_path = PosixPath('/tmp/pytest-of-user/pytest-197/test_worker_process_runs_a_wor0')
+
+    def test_worker_process_runs_a_workflow_over_mtls(tls_server, pki, tmp_path):
+>       url, admin = tls_server(UAO_NODE_REQUIRE_CLIENT_CERT="1")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/distributed/test_mtls_workload_identity.py:192: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/distributed/test_mtls_workload_identity.py:96: in start
+    wait_until(lambda: requests.get(url + "/v1/health", verify=pki["ca"], timeout=1).ok, 30, msg="tls up")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fn = <function tls_server.<locals>.start.<locals>.<lambda> at 0x7f03695a1900>
+timeout = 30, interval = 0.1, msg = 'tls up'
+
+    def wait_until(fn: Callable[[], Any], timeout: float = 20.0, interval: float = 0.1, msg: str = "") -> Any:
+        deadline = time.monotonic() + timeout
+        last: Any = None
+        while time.monotonic() < deadline:
+            try:
+                last = fn()
+                if last:
+                    return last
+            except Exception as exc:  # noqa: BLE001 - polling
+                last = exc
+            time.sleep(interval)
+>       raise AssertionError(f"timeout waiting for {msg or fn}: last={last!r}")
+E       AssertionError: timeout waiting for tls up: last=SSLError(MaxRetryError("HTTPSConnectionPool(host='127.0.0.1', port=34217): Max retries exceeded with url: /v1/health (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Missing Authority Key Identifier (_ssl.c:1082)')))"))
+
+tests/distributed/harness.py:64: AssertionError
+=============================== warnings summary ===============================
+../../../../../opt/uao/v3.14/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /opt/uao/v3.14/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/distributed/test_mtls_workload_identity.py::test_node_token_is_bound_to_the_enrolment_certificate[sqlite]
+FAILED tests/distributed/test_mtls_workload_identity.py::test_human_tokens_work_over_tls_without_a_client_certificate[sqlite]
+FAILED tests/distributed/test_mtls_workload_identity.py::test_required_client_certificates_refuse_unbound_node_enrolment[sqlite]
+FAILED tests/distributed/test_mtls_workload_identity.py::test_unbound_legacy_node_is_bound_on_first_mtls_reregistration[sqlite]
+FAILED tests/distributed/test_mtls_workload_identity.py::test_worker_process_runs_a_workflow_over_mtls[sqlite]
+5 failed, 372 passed, 179 skipped, 1 warning in 307.71s (0:05:07)

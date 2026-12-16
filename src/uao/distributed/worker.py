@@ -86,7 +86,7 @@ class Client:
     """HTTP client with fail-over across control-plane replicas."""
 
     def __init__(self, servers: list[str], token: str | None = None, timeout: float = 5.0,
-                 verify: bool | str = True) -> None:
+                 verify: bool | str = True, cert: tuple[str, str] | None = None) -> None:
         if not servers:
             raise ValueError("at least one server URL is required")
         self.servers = [s.rstrip("/") for s in servers]
@@ -95,6 +95,8 @@ class Client:
         self.verify = verify
         self._i = 0
         self.session = requests.Session()
+        if cert:
+            self.session.cert = cert  # mTLS client certificate (ADR-0030)
 
     def call(self, method: str, path: str, body: dict | None = None) -> Any:
         last: Exception | None = None
@@ -174,7 +176,8 @@ class Worker:
     def __init__(self, servers: list[str], *, credential_file: str, enrollment_token: str | None = None,
                  name: str | None = None, slots: int = 2, labels: dict | None = None,
                  capabilities: list[str] | None = None, spool_path: str | None = None, version: str = "0.2.0",
-                 exit_when_drained: bool = False, verify: bool | str = True) -> None:
+                 exit_when_drained: bool = False, verify: bool | str = True,
+                 client_cert: tuple[str, str] | None = None) -> None:
         self.servers = servers
         self.credential_file = credential_file
         self.enrollment_token = enrollment_token
@@ -184,7 +187,7 @@ class Worker:
         self.capabilities = capabilities or ["*"]
         self.version = version
         self.exit_when_drained = exit_when_drained
-        self.client = Client(servers, verify=verify)
+        self.client = Client(servers, verify=verify, cert=client_cert)
         self.spool = Spool(spool_path or (credential_file + ".spool.db"))
         self.node_id: str | None = None
         self.lease_ttl = 10.0
@@ -382,7 +385,8 @@ class Worker:
             timeout_seconds=int(item.get("timeout_seconds") or 30),
             metadata={"checkpoint": item.get("checkpoint"), "on_checkpoint": on_checkpoint,
                       "should_stop": lambda: self._should_stop(lease), "traceparent": item.get("traceparent", ""),
-                      "approval_id": item.get("approval_id"), "approval_grant": item.get("approval_grant")},
+                      "approval_id": item.get("approval_id"), "approval_grant": item.get("approval_grant"),
+                      "resources": item.get("resources") or {}},
         )
         try:
             envelope = connector.invoke(item["operation"], item.get("input") or {}, ctx)
@@ -442,6 +446,9 @@ def main_worker(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", default="0.2.0")
     parser.add_argument("--exit-when-drained", action="store_true")
     parser.add_argument("--ca-bundle", default=None)
+    parser.add_argument("--client-cert", default=os.environ.get("UAO_TLS_CLIENT_CERT"),
+                        help="PEM client certificate for mTLS (ADR-0030)")
+    parser.add_argument("--client-key", default=os.environ.get("UAO_TLS_CLIENT_KEY"))
     args = parser.parse_args(argv)
     logging.basicConfig(level=os.environ.get("UAO_LOG_LEVEL", "INFO").upper(),
                         format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -457,5 +464,6 @@ def main_worker(argv: list[str] | None = None) -> int:
     worker = Worker(servers, credential_file=args.credential_file, enrollment_token=token, name=args.name,
                     slots=args.slots, labels=labels, capabilities=args.capability or None, spool_path=args.spool,
                     version=args.version, exit_when_drained=args.exit_when_drained,
-                    verify=args.ca_bundle or True)
+                    verify=args.ca_bundle or True,
+                    client_cert=(args.client_cert, args.client_key) if args.client_cert else None)
     return worker.run()

@@ -274,3 +274,31 @@ def test_failing_isolation_test_keeps_state_and_is_audited(uao, tmp_path):
     assert result["status"] == "failed" and result["state"] == "INSPECTED"
     with pytest.raises(ValidationError):
         uao.importer.test_in_isolation("../../etc", "run", {})
+
+
+ALLOC_SCRIPT = """
+import json, sys
+req = json.load(sys.stdin)
+buf = bytearray(int(req["input"]["mb"]) * 1024 * 1024)
+print(json.dumps({"output": {"allocated_mb": len(buf) // (1024 * 1024)}}))
+"""
+
+
+def test_declared_task_memory_reservation_is_an_os_limit_in_the_sandbox(settings, tmp_path, monkeypatch):
+    """UAO-P06-103 / ADR-0029: a task's resources.memory_mb lowers the sandbox address-space cap."""
+    script = tmp_path / "alloc.py"
+    script.write_text(ALLOC_SCRIPT)
+    monkeypatch.setenv("UAO_PROCESS_SANDBOX", "1")
+    conn = ProcessConnector(_manifest(script), settings)  # manifest ceiling: 256 MB
+
+    def ctx(resources=None):
+        meta = {"resources": resources} if resources is not None else {}
+        return InvocationContext(task_id="t", workflow_id="w", trace_id="tr", timeout_seconds=20, metadata=meta)
+
+    assert conn.invoke("run", {"mb": 150}, ctx()).output == {"allocated_mb": 150}
+    with pytest.raises(ConnectorError) as err:
+        conn.invoke("run", {"mb": 150}, ctx({"memory_mb": 120}))
+    assert "MemoryError" in str(err.value.detail.get("stderr", ""))
+    # a declaration above the manifest ceiling cannot raise it
+    with pytest.raises(ConnectorError):
+        conn.invoke("run", {"mb": 300}, ctx({"memory_mb": 4096}))

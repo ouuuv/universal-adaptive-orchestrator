@@ -34,3 +34,11 @@
   the legacy single-process API is unchanged.
 - Tests: `test_tenant_isolation_and_role_checks`, `test_two_person_approval_with_scope_binding`,
   `test_claim_matching_pool_site_labels_trust_and_tenant`.
+
+## Implementation notes (2026-12-16, UAO-P08-101)
+- **Principal kinds.** Admins can only create `user` and `service` principals. `node` principals come only
+  from enrolment, and `attrs.node_id` / `attrs.cert_sha256` are platform-owned.
+- **Node API checks.** The node API checks that the caller is the credential recorded on the node row.
+- **Fixed escalation.** Before these changes, a tenant admin could mint a node credential for another
+  tenant's node: Reproduced → Fixed → Regression-tested (`test_authz_escalation.py`).
+- **Node workload identity.** Node tokens can be bound to an mTLS client certificate (ADR-0030).
