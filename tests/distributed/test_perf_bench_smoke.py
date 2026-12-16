@@ -54,6 +54,12 @@ def test_perf_bench_smoke_produces_complete_consistent_measurements(store_kind, 
     assert rr["inflight_not_succeeded"] == []
     wr = rep["recovery"]["worker"][0]
     assert wr["kill_to_node_reregistered_s"] is not None and wr["kill_to_new_workflow_succeeded_s"] is not None
+    # re-registration is produced by the NEW process, so it cannot precede its start-up (a Python process
+    # plus an HTTP round trip takes well over 50 ms); a value at the restart instant means a stale signal
+    assert wr["kill_to_node_reregistered_s"] - wr["kill_to_restart_issued_s"] > 0.05
+    # the node's task time comes from a store timestamp, the re-registration from polling (0.05 s): allow lag
+    assert wr["kill_to_restarted_node_completed_task_s"] is not None
+    assert wr["kill_to_node_reregistered_s"] <= wr["kill_to_restarted_node_completed_task_s"] + 0.25
     assert wr["inflight_not_succeeded"] == []
     md = (out / "report.md").read_text()
     assert "Single host only" in md and store_kind in md

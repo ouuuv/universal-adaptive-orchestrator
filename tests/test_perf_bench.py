@@ -155,3 +155,40 @@ def test_runtime_env_matches_runtime_defaults():
     assert float(d["UAO_TICK_INTERVAL"]) == cfg.tick_interval
     assert int(d["UAO_PARTITIONS"]) == cfg.partitions
     assert float(d["UAO_RETRY_BASE"]) == cfg.retry_base and float(d["UAO_RETRY_CAP"]) == cfg.retry_cap
+
+
+def test_stack_roles_measure_the_load_generator_without_its_children():
+    """The load generator is the parent of the replica and the workers; counting its tree would double count."""
+    class P:
+        def __init__(self, pid):
+            self.proc = type("X", (), {"pid": pid})()
+            self.alive = True
+
+    stub = type("S", (), {})()
+    stub.store_kind = "sqlite"
+    stub.replica_proc = lambda: P(111)
+    stub.cluster = type("C", (), {"workers": {"w0": P(222), "w1": P(333)}})()
+    roles = pb.Stack.roles(stub)
+    assert roles["client"] == [(os.getpid(), False, False)]
+    assert roles["replica"] == [(111, True, True)]
+    assert roles["workers"] == [(222, True, True), (333, True, True)]
+    assert "postgres" not in roles
+
+
+def test_window_counts_completions_inside_the_window_whatever_the_submit_time():
+    st = pb.LoadState()
+    W = pb.WfRecord
+    st.wfs = [W("warmup", 1.0, t_done=4.0, status="SUCCEEDED", workflow_id="a"),     # done before t0: warm-up
+              W("warmup", 4.0, t_done=6.0, status="SUCCEEDED", workflow_id="b"),     # submitted before t0, done inside
+              W("measure", 6.0, t_done=9.0, status="SUCCEEDED", workflow_id="c"),    # inside
+              W("measure", 9.0, t_done=12.0, status="SUCCEEDED", workflow_id="d"),   # done after t1
+              W("measure", 7.0, t_done=8.0, status="FAILED", workflow_id="e")]       # inside, not a success
+    st.reqs = [pb.ReqRecord("poll", 4.9, 5.1, 200), pb.ReqRecord("poll", 6.0, 6.1, 500),
+               pb.ReqRecord("submit", 9.9, 10.2, 200)]
+    m = pb._window_metrics(st, 5.0, 10.0, steps=3)
+    assert m["workflows"]["completed"] == 3 and m["workflows"]["succeeded"] == 2
+    assert m["workflows"]["failed_or_error"] == 1 and m["workflows"]["errors"] == ["FAILED"]
+    assert m["workflows"]["per_s"] == pytest.approx(0.4) and m["tasks_per_s"] == pytest.approx(1.2)
+    assert sorted(m["_ok_ids"]) == ["b", "c"]
+    assert m["requests"]["completed"] == 2 and m["requests"]["non_2xx"] == 1
+    assert m["latency_ms"]["workflow_e2e_client"]["max"] == pytest.approx(3000.0)
