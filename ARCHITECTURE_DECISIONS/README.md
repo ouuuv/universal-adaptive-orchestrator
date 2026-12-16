@@ -36,3 +36,4 @@ here. An ADR is never deleted; superseded ADRs are marked `superseded by`.
 | [0029](0029-limits-quotas-budgets.md) | Limits, quotas and budgets per tenant/workflow/task/capability/node; loop bounds | accepted | UAO-P06-108, UAO-P06-103 |
 | [0030](0030-node-workload-identity-mtls.md) | Node workload identity: mTLS certificate binding; node identities only from enrolment | accepted | UAO-P08-101, UAO-P06-103 |
 | [0031](0031-admin-console.md) | Admin console on the distributed API; tenant list and usage routes | accepted | UAO-P09-101, UAO-P07-101 |
+| [0032](0032-observability-scope-monitor-identity.md) | Observability scope: tenant-scoped metrics, platform-only cluster view, `monitor` identity | accepted | UAO-P08-004, UAO-P08-101 |

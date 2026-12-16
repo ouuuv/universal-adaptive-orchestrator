@@ -347,6 +347,25 @@ class ControlPlane:
         return self.store.run_tx(_tx)
 
     _TENANT_READERS = ("admin", "operator", "viewer", "auditor")
+    _OBSERVABILITY_READERS = ("admin", "operator", "viewer", "auditor", "monitor")
+
+    def observability_scope(self, actor: Principal) -> tuple[str, set[str] | None] | None:
+        """What ``actor`` may observe through metrics/cluster views (UAO-P08-004, ADR-0032).
+
+        ``None`` means installation-wide. That needs a platform principal (tenant ``*``) without site
+        restriction; a role inside a tenant, including a tenant admin, is never enough. Every other reader gets
+        ``(tenant_id, site_labels)``: counts of its own tenant, limited to the sites it may read.
+        """
+        if not actor.has(*self._OBSERVABILITY_READERS):
+            raise Forbidden("forbidden")
+        labels = self._site_labels(self.store, actor)
+        if actor.tenant_id == "*" and labels is None:
+            return None
+        return actor.tenant_id, labels
+
+    def require_platform_observer(self, actor: Principal) -> None:
+        if self.observability_scope(actor) is not None:
+            raise Forbidden("installation-wide view requires a platform principal without site restriction")
 
     def list_tenants(self, actor: Principal) -> list[dict]:
         """Tenants visible to ``actor`` with their quotas (admin console, UAO-P09-101).

@@ -174,7 +174,7 @@ const VIEWS = {
         h("dt", {}, "replica"), h("dd", {}, health.replica_id)))));
     const cluster = await call("cluster").catch((e) => e);
     if (cluster instanceof Error) {
-      root.append(card("Cluster", h("p", { class: "muted" }, cluster.message)));
+      root.append(card("Cluster", h("p", { class: "muted", "data-testid": "cluster-denied" }, cluster.message)));
       return;
     }
     root.append(h("div", { class: "grid" },

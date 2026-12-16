@@ -1,0 +1,28 @@
+.s.s.sFs.s                                                               [100%]
+=================================== FAILURES ===================================
+_____________ test_monitor_role_grants_observability_only[sqlite] ______________
+
+api = (<starlette.testclient.TestClient object at 0x7fc343e53820>, {'Authorization': 'Bearer uaot_X7njt0bP73CSs7kZx0CK-ov_mcq1uw8iM-kau98ibCE'}, <function api.<locals>.who at 0x7fc343f15380>)
+
+    def test_monitor_role_grants_observability_only(api):
+        client, _, who = api
+        for tenant in ("*", "acme"):
+            mon = who(tenant, ["monitor"])
+>           assert client.get("/v1/workflows?tenant_id=acme", headers=mon).status_code == 403
+E           AssertionError: assert 200 == 403
+E            +  where 200 = <Response [200 OK]>.status_code
+E            +    where <Response [200 OK]> = get('/v1/workflows?tenant_id=acme', headers={'Authorization': 'Bearer uaot_hTTj-yGWT2bTU9fxZWmWwLbyF1ro4Yh4hbE2j99H4aA'})
+E            +      where get = <starlette.testclient.TestClient object at 0x7fc343e53820>.get
+
+tests/distributed/test_observability_scope.py:108: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to {tmp}
+=============================== warnings summary ===============================
+../../../../tmp/v/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /tmp/v/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/distributed/test_observability_scope.py::test_monitor_role_grants_observability_only[sqlite]
+1 failed, 4 passed, 5 skipped, 1 warning in 1.26s

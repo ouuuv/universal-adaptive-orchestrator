@@ -1,0 +1,1095 @@
+tests (py3.14)	Test suite	﻿2026-12-16T12:49:31.8425793Z ##[group]Run python -m pytest -rA -p no:cacheprovider --junitxml=pytest-3.14.xml
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8426559Z ^[[36;1mpython -m pytest -rA -p no:cacheprovider --junitxml=pytest-3.14.xml^[[0m
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8464114Z shell: /usr/bin/bash -e {0}
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8464330Z env:
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8464559Z   pythonLocation: /opt/hostedtoolcache/Python/3.14.10/x64
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8465079Z   PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.14.10/x64/lib/pkgconfig
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8465421Z   Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.14.10/x64
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8465737Z   Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.14.10/x64
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8466049Z   Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.14.10/x64
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8466589Z   LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.14.10/x64/lib
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8466863Z   UAO_REQUIRE_SANDBOX: 1
+tests (py3.14)	Test suite	2026-12-16T12:49:31.8467063Z ##[endgroup]
+tests (py3.14)	Test suite	2026-12-16T12:49:35.3952918Z ..s.s.s.s.s.s.s.s.s.s.s...............................s.s.s.s.s.s.s.s.s. [ 12%]
+tests (py3.14)	Test suite	2026-12-16T12:50:38.7219248Z sss.............s.s..s.s.s.s.s.s.....sssss..ss.s..ss.s.s.s.s.s..ss.s.s.s [ 24%]
+tests (py3.14)	Test suite	2026-12-16T12:50:54.2228780Z .s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.s.sssssssss.s........ssssssss.s..s.s. [ 37%]
+tests (py3.14)	Test suite	2026-12-16T12:51:22.8935157Z s.s.s.s.s.s.s.s.s.s.s.s.s..s.s.s.s.s.s.s.s.s.s.s.s.s.................... [ 49%]
+tests (py3.14)	Test suite	2026-12-16T12:51:25.2442922Z ...s...................sssssssssssssssssss.s......sssss.s.s.s.....sssss. [ 61%]
+tests (py3.14)	Test suite	2026-12-16T12:52:10.9925477Z .s.s...s.s.s.s.s.s.s.sssssss.s.s.s.s..s..s.s.s.s..s....s.s.s.s.s........ [ 74%]
+tests (py3.14)	Test suite	2026-12-16T12:52:59.7176404Z ..........................s.s.s.s.s.s.s.s.s.s.s....F.................... [ 86%]
+tests (py3.14)	Test suite	2026-12-16T12:53:31.1180194Z ........................................................................ [ 99%]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2494957Z .....                                                                    [100%]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2495376Z =================================== FAILURES ===================================
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2495739Z _________________ test_heartbeating_holder_is_busy_not_frozen __________________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2496002Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2496383Z db = '/tmp/pytest-of-runner/pytest-0/test_heartbeating_holder_is_bu0/f.db'
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2496774Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2496952Z     def test_heartbeating_holder_is_busy_not_frozen(db):
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2497432Z         fence = StalledWriterFence(db, stall_seconds=1.0)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2497807Z         p = _hold(db, "run")
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2498102Z         try:
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2498393Z             deadline = time.monotonic() + 2.0
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2498785Z             while time.monotonic() < deadline:
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2499311Z                 _register(fence, p.pid, heartbeat=time.time())  # the child keeps heartbeating
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2499858Z >               assert fence.check_once() is None
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2500225Z E               assert 3393 is None
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2500556Z E                +  where 3393 = check_once()
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2501183Z E                +    where check_once = <uao.store.sqlite_fence.StalledWriterFence object at 0x7f1a432c3c50>.check_once
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2501696Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2501890Z tests/distributed/test_sqlite_fence.py:160: AssertionError
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2502348Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2503144Z WARNING  uao.store.fence:sqlite_fence.py:254 fenced stalled SQLite writer pid=3393 replica_id=child-3393 state=S: held the write lock for 5.1s without a heartbeat for 4.4s (stall=1.0s); its uncommitted transaction is rolled back
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2503873Z =============================== warnings summary ===============================
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2504300Z ../../../../../opt/hostedtoolcache/Python/3.14.10/x64/lib/python3.14/site-packages/fastapi/testclient.py:1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2505171Z   /opt/hostedtoolcache/Python/3.14.10/x64/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2506982Z     from starlette.testclient import TestClient as TestClient  # noqa
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2507336Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2507615Z -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2508347Z ==================================== PASSES ====================================
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2508886Z _____ test_http_routes_use_the_socket_peer_not_forwarding_headers[sqlite] ______
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2509492Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2510375Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_http_routes_use_the_socke0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2511236Z __________________ test_http_rejects_malformed_rules[sqlite] ___________________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2511826Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2512683Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_http_rejects_malformed_ru0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2513758Z ____ test_console_is_served_with_strict_headers_and_no_inline_code[sqlite] _____
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2514361Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2515215Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_console_is_served_with_st0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2516784Z _________ test_every_route_the_console_calls_exists_in_the_api[sqlite] _________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2517409Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2518294Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_every_route_the_console_c0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2519181Z _________ test_tenant_list_and_usage_respect_tenant_boundaries[sqlite] _________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2519791Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2520634Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_tenant_list_and_usage_res0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2521527Z _ test_tenant_usage_reports_committed_and_consumed_cost_against_quotas[sqlite] _
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2521941Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2522447Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_tenant_usage_reports_comm0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2522961Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2523248Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2523612Z 2026-12-16 12:49:41,210 INFO uao.worker node node_270200fa5a744aebb96e989d0a318a36 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2524089Z 2026-12-16 12:49:48,503 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2524435Z 2026-12-16 12:49:48,528 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2524624Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2524692Z ===== worker w2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2525019Z 2026-12-16 12:49:41,523 INFO uao.worker node node_659252715fec459d883ca82975322474 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2525482Z 2026-12-16 12:49:48,566 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2525825Z 2026-12-16 12:49:48,622 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2526003Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2526307Z ===== replica r0 http://127.0.0.1:33553
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2526849Z 2026-12-16 12:49:39,701 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_multi_replica_crash_and_p0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2527609Z 2026-12-16 12:49:39,713 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_multi_replica_crash_and_p0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2528350Z 2026-12-16 12:49:39,714 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2528738Z 2026-12-16 12:49:39,714 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2529107Z 2026-12-16 12:49:39,714 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2529585Z 2026-12-16 12:49:39,714 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2529955Z 2026-12-16 12:49:39,714 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2530320Z 2026-12-16 12:49:39,714 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2530687Z 2026-12-16 12:49:39,715 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2531055Z 2026-12-16 12:49:39,715 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2531279Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2531376Z ===== replica r1 http://127.0.0.1:46099
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2531883Z 2026-12-16 12:49:40,238 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_multi_replica_crash_and_p0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2532459Z 2026-12-16 12:49:40,340 INFO uao.coordinator replica r1 acquired partition 6 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2532902Z 2026-12-16 12:49:40,340 INFO uao.coordinator replica r1 acquired partition 7 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2533303Z 2026-12-16 12:49:40,340 INFO uao.coordinator replica r1 acquired partition 5 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2533670Z 2026-12-16 12:49:40,340 INFO uao.coordinator replica r1 acquired partition 4 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2534069Z 2026-12-16 12:49:46,717 WARNING uao.coordinator replica r1 lost partition 6: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2534481Z 2026-12-16 12:49:46,718 WARNING uao.coordinator replica r1 lost partition 5: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2534882Z 2026-12-16 12:49:46,718 WARNING uao.coordinator replica r1 lost partition 4: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2535277Z 2026-12-16 12:49:46,816 INFO uao.coordinator replica r1 acquired partition 4 epoch 4
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2535643Z 2026-12-16 12:49:46,816 INFO uao.coordinator replica r1 acquired partition 7 epoch 4
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2536008Z 2026-12-16 12:49:46,816 INFO uao.coordinator replica r1 acquired partition 6 epoch 4
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2536604Z 2026-12-16 12:49:46,816 INFO uao.coordinator replica r1 acquired partition 5 epoch 4
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2536833Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2536927Z ===== replica r2 http://127.0.0.1:33985
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2537427Z 2026-12-16 12:49:40,755 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_multi_replica_crash_and_p0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2537996Z 2026-12-16 12:49:40,858 INFO uao.coordinator replica r2 acquired partition 3 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2538359Z 2026-12-16 12:49:40,858 INFO uao.coordinator replica r2 acquired partition 7 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2538734Z 2026-12-16 12:49:44,161 INFO uao.coordinator replica r2 acquired partition 2 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2539213Z 2026-12-16 12:49:44,161 INFO uao.coordinator replica r2 acquired partition 6 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2539594Z 2026-12-16 12:49:44,161 INFO uao.coordinator replica r2 acquired partition 5 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2539973Z 2026-12-16 12:49:44,161 INFO uao.coordinator replica r2 acquired partition 0 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2540339Z 2026-12-16 12:49:44,161 INFO uao.coordinator replica r2 acquired partition 1 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2540705Z 2026-12-16 12:49:44,161 INFO uao.coordinator replica r2 acquired partition 4 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2541081Z 2026-12-16 12:49:48,867 INFO uao.coordinator replica r2 acquired partition 6 epoch 5
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2541450Z 2026-12-16 12:49:48,867 INFO uao.coordinator replica r2 acquired partition 5 epoch 5
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2541815Z 2026-12-16 12:49:48,867 INFO uao.coordinator replica r2 acquired partition 7 epoch 5
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2542302Z 2026-12-16 12:49:48,867 INFO uao.coordinator replica r2 acquired partition 4 epoch 5
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2542525Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2542703Z ____ test_replica_frozen_inside_write_tx_does_not_starve_survivors[sqlite] _____
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2543084Z ----------------------------- Captured stdout call -----------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2543587Z takeover after freeze: 5.50s (sqlite)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2543875Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2544154Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2544495Z 2026-12-16 12:49:50,467 INFO uao.worker node node_1028c653d0f54cbbbd9bc8a2468ffc68 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2544971Z 2026-12-16 12:49:59,735 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2545313Z 2026-12-16 12:49:59,748 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2545492Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2545587Z ===== replica r0 http://127.0.0.1:52135
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2546243Z 2026-12-16 12:49:49,488 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_replica_frozen_inside_wri0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2547012Z 2026-12-16 12:49:49,500 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_replica_frozen_inside_wri0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2547564Z 2026-12-16 12:49:49,501 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2547944Z 2026-12-16 12:49:49,501 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2548313Z 2026-12-16 12:49:49,502 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2548687Z 2026-12-16 12:49:49,502 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2549056Z 2026-12-16 12:49:49,502 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2549423Z 2026-12-16 12:49:49,502 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2549792Z 2026-12-16 12:49:49,502 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2550160Z 2026-12-16 12:49:49,502 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2550858Z 2026-12-16 12:49:56,041 WARNING uao.store.fence fenced stalled SQLite writer pid=2680 replica_id=r1 state=T: held the write lock for 5.0s without a heartbeat for 6.0s (stall=5.0s); its uncommitted transaction is rolled back
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2551565Z 2026-12-16 12:49:56,135 WARNING uao.coordinator replica r0 lost partition 3: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2551980Z 2026-12-16 12:49:56,136 WARNING uao.coordinator replica r0 lost partition 1: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2552375Z 2026-12-16 12:49:56,136 WARNING uao.coordinator replica r0 lost partition 2: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2552772Z 2026-12-16 12:49:56,136 WARNING uao.coordinator replica r0 lost partition 0: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2553157Z 2026-12-16 12:49:56,136 INFO uao.coordinator replica r0 acquired partition 3 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2553532Z 2026-12-16 12:49:56,136 INFO uao.coordinator replica r0 acquired partition 4 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2553901Z 2026-12-16 12:49:56,136 INFO uao.coordinator replica r0 acquired partition 6 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2554278Z 2026-12-16 12:49:56,136 INFO uao.coordinator replica r0 acquired partition 5 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2554651Z 2026-12-16 12:49:56,137 INFO uao.coordinator replica r0 acquired partition 2 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2555015Z 2026-12-16 12:49:56,137 INFO uao.coordinator replica r0 acquired partition 0 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2555379Z 2026-12-16 12:49:56,137 INFO uao.coordinator replica r0 acquired partition 7 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2555743Z 2026-12-16 12:49:56,137 INFO uao.coordinator replica r0 acquired partition 1 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2555965Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2556054Z ===== replica r1 http://127.0.0.1:50465
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2556699Z 2026-12-16 12:49:50,027 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_replica_frozen_inside_wri0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2557617Z 2026-12-16 12:49:50,130 INFO uao.coordinator replica r1 acquired partition 5 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2558006Z 2026-12-16 12:49:50,130 INFO uao.coordinator replica r1 acquired partition 7 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2558473Z 2026-12-16 12:49:50,130 INFO uao.coordinator replica r1 acquired partition 4 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2558842Z 2026-12-16 12:49:50,130 INFO uao.coordinator replica r1 acquired partition 6 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2559321Z 2026-12-16 12:49:50,630 ERROR uao.coordinator fault injection: SIGSTOP at stop_in_tx (replica r1 holds the store write lock)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2559652Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2559800Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2560089Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2560424Z 2026-12-16 12:50:00,752 INFO uao.worker node node_83af1ad2157f40a1a57d2878bffc84c1 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2560741Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2560814Z ===== worker w2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2561135Z 2026-12-16 12:50:01,921 INFO uao.worker node node_be0446c6e2ee4088b1c4d7a74f4bceca registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2561586Z 2026-12-16 12:50:06,912 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2561933Z 2026-12-16 12:50:06,975 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2562120Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2562207Z ===== replica r0 http://127.0.0.1:35691
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2562719Z 2026-12-16 12:50:00,400 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_worker_kill_reroutes_and_0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2563466Z 2026-12-16 12:50:00,412 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_worker_kill_reroutes_and_0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2564033Z 2026-12-16 12:50:00,413 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2564423Z 2026-12-16 12:50:00,414 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2564796Z 2026-12-16 12:50:00,414 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2565169Z 2026-12-16 12:50:00,414 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2565538Z 2026-12-16 12:50:00,414 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2565906Z 2026-12-16 12:50:00,414 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2566428Z 2026-12-16 12:50:00,414 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2566806Z 2026-12-16 12:50:00,414 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2567026Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2567180Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2567467Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2567805Z 2026-12-16 12:50:08,002 INFO uao.worker node node_d30f90480aa742479ff97b92742aeaf8 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2568273Z 2026-12-16 12:50:08,126 ERROR uao.worker fault injection: exiting at crash_after_effect
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2568513Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2568585Z ===== worker w2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2568913Z 2026-12-16 12:50:08,415 INFO uao.worker node node_331bac374e2d4d98a5e37a370fc6b1f2 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2569372Z 2026-12-16 12:50:10,739 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2569701Z 2026-12-16 12:50:10,769 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2569877Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2569975Z ===== replica r0 http://127.0.0.1:45775
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2570487Z 2026-12-16 12:50:07,671 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_side_effect_not_duplicate0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2571226Z 2026-12-16 12:50:07,682 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_side_effect_not_duplicate0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2571899Z 2026-12-16 12:50:07,684 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2572290Z 2026-12-16 12:50:07,684 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2572766Z 2026-12-16 12:50:07,684 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2573135Z 2026-12-16 12:50:07,684 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2573504Z 2026-12-16 12:50:07,684 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2573873Z 2026-12-16 12:50:07,684 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2574237Z 2026-12-16 12:50:07,684 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2574600Z 2026-12-16 12:50:07,684 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2574830Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2574975Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2575264Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2575593Z 2026-12-16 12:50:11,835 INFO uao.worker node node_e513810d027046939a3af48979b197d8 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2576065Z 2026-12-16 12:50:12,065 ERROR uao.worker fault injection: exiting at crash_after_begin
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2576518Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2576594Z ===== worker w2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2576914Z 2026-12-16 12:50:12,347 INFO uao.worker node node_bbdb2c36e2e641049467e5218465bc5f registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2577366Z 2026-12-16 12:50:14,689 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2577696Z 2026-12-16 12:50:14,715 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2577881Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2577967Z ===== replica r0 http://127.0.0.1:50205
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2578476Z 2026-12-16 12:50:11,446 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_side_effect_not_duplicate1/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2579224Z 2026-12-16 12:50:11,457 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_side_effect_not_duplicate1/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2579765Z 2026-12-16 12:50:11,458 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2580134Z 2026-12-16 12:50:11,459 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2580506Z 2026-12-16 12:50:11,459 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2580871Z 2026-12-16 12:50:11,459 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2581242Z 2026-12-16 12:50:11,459 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2581619Z 2026-12-16 12:50:11,459 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2582001Z 2026-12-16 12:50:11,459 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2582367Z 2026-12-16 12:50:11,459 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2582589Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2582729Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2583022Z ===== worker plant1-a
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2583392Z 2026-12-16 12:50:15,698 INFO uao.worker node node_29bb3de8c1aa445e8b33ec1ee57a21a6 registered (pool=default site=plant-1)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2584001Z 2026-12-16 12:50:17,345 WARNING uao.worker could not deliver report for dsp_67249b75c0a94bf29d1594190cd72db1; control plane will reclaim
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2584662Z 2026-12-16 12:50:19,356 WARNING uao.worker could not deliver report for dsp_67249b75c0a94bf29d1594190cd72db1; control plane will reclaim
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2585158Z 2026-12-16 12:50:26,444 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2585615Z 2026-12-16 12:50:26,500 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2585795Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2585866Z ===== worker plant1-b
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2586321Z 2026-12-16 12:50:16,521 INFO uao.worker node node_684ff4df1d684232b701e6f2dd412516 registered (pool=default site=plant-1)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2586908Z 2026-12-16 12:50:26,558 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2587236Z 2026-12-16 12:50:26,637 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2587414Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2587498Z ===== replica r0 http://127.0.0.1:60381
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2588066Z 2026-12-16 12:50:15,346 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_site_partition_safe_stop_0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2588812Z 2026-12-16 12:50:15,358 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_site_partition_safe_stop_0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2589355Z 2026-12-16 12:50:15,359 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2589740Z 2026-12-16 12:50:15,360 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2590108Z 2026-12-16 12:50:15,360 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2590482Z 2026-12-16 12:50:15,360 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2590847Z 2026-12-16 12:50:15,360 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2591215Z 2026-12-16 12:50:15,360 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2591584Z 2026-12-16 12:50:15,360 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2591958Z 2026-12-16 12:50:15,360 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2592175Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2592323Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2592617Z ===== worker plant1-a
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2592973Z 2026-12-16 12:50:27,717 INFO uao.worker node node_34ab463de0144eaf8a103ff53ba29895 registered (pool=default site=plant-1)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2593447Z 2026-12-16 12:50:34,463 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2593784Z 2026-12-16 12:50:34,563 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2593968Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2594053Z ===== replica r0 http://127.0.0.1:45531
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2594563Z 2026-12-16 12:50:27,369 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_site_partition_store_and_0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2595292Z 2026-12-16 12:50:27,407 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_site_partition_store_and_0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2595823Z 2026-12-16 12:50:27,408 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2596287Z 2026-12-16 12:50:27,409 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2596663Z 2026-12-16 12:50:27,409 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2597030Z 2026-12-16 12:50:27,409 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2597409Z 2026-12-16 12:50:27,409 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2597787Z 2026-12-16 12:50:27,409 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2598152Z 2026-12-16 12:50:27,409 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2598517Z 2026-12-16 12:50:27,409 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2598732Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2598884Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2599162Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2599493Z 2026-12-16 12:50:35,522 INFO uao.worker node node_2da555c90f194f12831aafc6d2e983a9 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2600020Z 2026-12-16 12:50:37,882 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2600442Z 2026-12-16 12:50:38,236 INFO uao.worker node node_2da555c90f194f12831aafc6d2e983a9 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2600929Z Traceback (most recent call last):
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2604705Z   File "<frozen runpy>", line 203, in _run_module_as_main
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2605075Z   File "<frozen runpy>", line 88, in _run_code
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2605597Z   File "/home/runner/work/universal-adaptive-orchestrator/universal-adaptive-orchestrator/src/uao/cli.py", line 426, in <module>
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2606200Z     sys.exit(main())
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2606380Z              ~~~~^^
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2606804Z   File "/home/runner/work/universal-adaptive-orchestrator/universal-adaptive-orchestrator/src/uao/cli.py", line 157, in main
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2607257Z     return main_worker(raw[1:])
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2607772Z   File "/home/runner/work/universal-adaptive-orchestrator/universal-adaptive-orchestrator/src/uao/distributed/worker.py", line 469, in main_worker
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2608279Z     return worker.run()
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2608467Z            ~~~~~~~~~~^^
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2608942Z   File "/home/runner/work/universal-adaptive-orchestrator/universal-adaptive-orchestrator/src/uao/distributed/worker.py", line 247, in run
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2609449Z     if not self._try_claim(free):
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2609660Z            ~~~~~~~~~~~~~~~^^^^^^
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2610158Z   File "/home/runner/work/universal-adaptive-orchestrator/universal-adaptive-orchestrator/src/uao/distributed/worker.py", line 254, in _try_claim
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2610756Z     items = self.client.call("POST", f"/v1/nodes/{self.node_id}/claim", {"max": free})
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2611366Z   File "/home/runner/work/universal-adaptive-orchestrator/universal-adaptive-orchestrator/src/uao/distributed/worker.py", line 118, in call
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2612013Z     raise RuntimeError(f"{method} {path} -> {resp.status_code}: {resp.text[:300]}")
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2612597Z RuntimeError: POST /v1/nodes/node_2da555c90f194f12831aafc6d2e983a9/claim -> 401: {"error":{"code":"UNAUTHORIZED","message":"invalid token","detail":{}}}
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2613006Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2613100Z ===== replica r0 http://127.0.0.1:33411
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2613628Z 2026-12-16 12:50:35,174 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_node_drain_upgrade_and_de0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2614387Z 2026-12-16 12:50:35,185 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_node_drain_upgrade_and_de0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2614929Z 2026-12-16 12:50:35,187 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2615314Z 2026-12-16 12:50:35,187 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2615688Z 2026-12-16 12:50:35,187 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2616057Z 2026-12-16 12:50:35,187 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2616558Z 2026-12-16 12:50:35,187 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2616940Z 2026-12-16 12:50:35,187 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2617316Z 2026-12-16 12:50:35,187 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2617679Z 2026-12-16 12:50:35,187 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2617914Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2618073Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2618360Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2618705Z 2026-12-16 12:50:39,501 INFO uao.worker node node_faaae1ddb8134039b80ea9b83b1833f4 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2619171Z 2026-12-16 12:50:42,569 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2619684Z 2026-12-16 12:50:42,614 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2619875Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2619972Z ===== replica r0 http://127.0.0.1:41857
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2620491Z 2026-12-16 12:50:39,151 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_outbox_webhook_retries_th0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2621352Z 2026-12-16 12:50:39,163 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_outbox_webhook_retries_th0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2621902Z 2026-12-16 12:50:39,164 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2622284Z 2026-12-16 12:50:39,164 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2622654Z 2026-12-16 12:50:39,164 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2623021Z 2026-12-16 12:50:39,165 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2623402Z 2026-12-16 12:50:39,165 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2623776Z 2026-12-16 12:50:39,165 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2624148Z 2026-12-16 12:50:39,165 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2624517Z 2026-12-16 12:50:39,165 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2624742Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2624892Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2625198Z ===== replica r0 http://127.0.0.1:48793
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2625708Z 2026-12-16 12:50:43,326 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_backpressure_returns_429_0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2626559Z 2026-12-16 12:50:43,337 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_backpressure_returns_429_0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2627105Z 2026-12-16 12:50:43,339 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2627477Z 2026-12-16 12:50:43,339 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2627849Z 2026-12-16 12:50:43,339 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2628217Z 2026-12-16 12:50:43,339 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2628588Z 2026-12-16 12:50:43,339 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2628967Z 2026-12-16 12:50:43,339 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2629349Z 2026-12-16 12:50:43,339 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2629719Z 2026-12-16 12:50:43,339 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2629936Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2630091Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2630376Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2630714Z 2026-12-16 12:50:45,849 INFO uao.worker node node_f2857633258a48f5b3047e6bad6cd3fe registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2631176Z 2026-12-16 12:50:46,949 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2631513Z 2026-12-16 12:50:47,033 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2631700Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2631786Z ===== replica r0 http://127.0.0.1:52747
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2632299Z 2026-12-16 12:50:44,095 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_cli_against_live_cluster_0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2633047Z 2026-12-16 12:50:44,106 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_cli_against_live_cluster_0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2633586Z 2026-12-16 12:50:44,108 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2634074Z 2026-12-16 12:50:44,108 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2634444Z 2026-12-16 12:50:44,108 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2634909Z 2026-12-16 12:50:44,108 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2635283Z 2026-12-16 12:50:44,108 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2635647Z 2026-12-16 12:50:44,108 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2636011Z 2026-12-16 12:50:44,108 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2636491Z 2026-12-16 12:50:44,108 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2636732Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2636900Z _______ test_partition_ownership_and_fencing_rejects_stale_owner[sqlite] _______
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2637284Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2637683Z WARNING  uao.coordinator:coordinator.py:207 replica A lost partition 3: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2638112Z WARNING  uao.coordinator:coordinator.py:207 replica A lost partition 0: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2638541Z WARNING  uao.coordinator:coordinator.py:207 replica A lost partition 2: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2638961Z WARNING  uao.coordinator:coordinator.py:207 replica A lost partition 1: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2639370Z ______ test_concurrent_coordinators_never_commit_with_two_owners[sqlite] _______
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2639737Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2640113Z WARNING  uao.coordinator:coordinator.py:207 replica B lost partition 1: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2640527Z WARNING  uao.coordinator:coordinator.py:207 replica B lost partition 0: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2640939Z WARNING  uao.coordinator:coordinator.py:207 replica A lost partition 3: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2641364Z WARNING  uao.coordinator:coordinator.py:207 replica A lost partition 2: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2641774Z WARNING  uao.coordinator:coordinator.py:207 replica C lost partition 1: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2642187Z WARNING  uao.coordinator:coordinator.py:207 replica C lost partition 0: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2642596Z WARNING  uao.coordinator:coordinator.py:207 replica B lost partition 3: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2643005Z WARNING  uao.coordinator:coordinator.py:207 replica A lost partition 2: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2643420Z WARNING  uao.coordinator:coordinator.py:207 replica C lost partition 1: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2643825Z WARNING  uao.coordinator:coordinator.py:207 replica C lost partition 0: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2644240Z WARNING  uao.coordinator:coordinator.py:207 replica B lost partition 3: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2644659Z WARNING  uao.coordinator:coordinator.py:207 replica A lost partition 2: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2645094Z WARNING  uao.coordinator:coordinator.py:207 replica C lost partition 1: renew failed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2645537Z _ test_invalid_stored_quota_fails_closed_at_admission[sqlite-{"max_inflight_tasks": "3"}] _
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2645950Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2646524Z WARNING  uao.control:control.py:168 tenant acme has invalid stored quota max_inflight_tasks='3'; enforcing it as 0 (fail closed)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2647111Z _ test_invalid_stored_quota_fails_closed_at_admission[sqlite-{"max_inflight_tasks_per_capability": "2"}] _
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2647555Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2648084Z WARNING  uao.control:control.py:168 tenant acme has invalid stored quota max_inflight_tasks_per_capability='2'; enforcing it as 0 (fail closed)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2648845Z _ test_invalid_stored_quota_fails_closed_at_admission[sqlite-{"max_inflight_tasks_per_workflow": false}] _
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2649282Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2649795Z WARNING  uao.control:control.py:168 tenant acme has invalid stored quota max_inflight_tasks_per_workflow=False; enforcing it as 0 (fail closed)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2650431Z ______ test_invalid_stored_quota_fails_closed_at_admission[sqlite-[1, 2]] ______
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2650796Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2651234Z WARNING  uao.control:control.py:168 tenant acme has invalid stored quota *=[1, 2]; enforcing it as 0 (fail closed)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2651707Z ___ test_invalid_stored_active_workflow_quota_fails_closed_at_submit[sqlite] ___
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2652076Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2652564Z WARNING  uao.control:control.py:168 tenant acme has invalid stored quota max_active_workflows='100'; enforcing it as 0 (fail closed)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2653056Z _______________________ test_stored_quotas_normalisation _______________________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2653398Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2653872Z WARNING  uao.control:control.py:168 tenant t has invalid stored quota max_inflight_tasks='4'; enforcing it as 0 (fail closed)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2654443Z WARNING  uao.control:control.py:168 tenant t has invalid stored quota *='{broken'; enforcing it as 0 (fail closed)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2654889Z _________________ test_dr_drill_backup_restore_rpo_rto[sqlite] _________________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2655239Z ----------------------------- Captured stdout call -----------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2658545Z DR-REPORT {"backup_interval_s": 3.0, "backups": [{"bytes": 104046, "file": "backup-0.jsonl.gz", "rows": 1325, "seconds": 0.338}, {"bytes": 205233, "file": "backup-1.jsonl.gz", "rows": 2622, "seconds": 0.375}, {"bytes": 311316, "file": "backup-2.jsonl.gz", "rows": 3945, "seconds": 0.418}], "integrity": {"all_restored_succeeded": true, "audit_verify": {"head": "cff75c74aab53a6afe54537980f40d7745ca6ced3fe1f92bdf0899ccf2daebd5", "ok": true, "records": 354, "seq": 354}, "backup_rows": 3945, "checksum_and_counts_verified_by_restore": true, "corrupt_backup_refused": true, "effect_keys": 171, "effect_keys_redelivered_after_restore": 37, "effect_states_at_restore": {"APPLIED": 125, "PENDING": 2}, "external_effects_without_record_after_restore": 0, "non_empty_target_refused": true, "open_at_restore_then_succeeded": 79, "restored_rows": 3945, "restored_workflows": 170}, "load": {"acknowledged": 223, "client_errors": 0, "submit_pause_s": 0.05}, "rpo": {"lost_acknowledged_workflows": 53, "lost_before_snapshot_start": 0, "newest_surviving_ack_before_failure_s": 3.193, "window_lower_bound_s": 3.0, "window_upper_bound_s": 3.418}, "rto": {"excludes": "failure detection / operator decision time", "restore_internal_s": 0.065, "restore_s": 0.367, "to_first_new_workflow_succeeded_s": 7.803, "to_ready_all_partitions_s": 0.929}, "store": "sqlite"}
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2661830Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2662181Z 2026-12-16 12:50:58,438 INFO uao.worker node node_6d19d54379f149949a058e8def9c18df registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2662720Z 2026-12-16 12:51:12,809 INFO uao.worker node node_6d19d54379f149949a058e8def9c18df registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2663177Z 2026-12-16 12:51:21,116 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2663521Z 2026-12-16 12:51:21,131 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2663712Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2663805Z ===== replica dr0 http://127.0.0.1:58035
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2664336Z 2026-12-16 12:51:12,471 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_dr_drill_backup_restore_r0/dr/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2665082Z 2026-12-16 12:51:12,475 INFO uao.coordinator replica dr0 acquired partition 1 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2665480Z 2026-12-16 12:51:12,475 INFO uao.coordinator replica dr0 acquired partition 5 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2665859Z 2026-12-16 12:51:12,475 INFO uao.coordinator replica dr0 acquired partition 2 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2666430Z 2026-12-16 12:51:12,475 INFO uao.coordinator replica dr0 acquired partition 7 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2666807Z 2026-12-16 12:51:12,475 INFO uao.coordinator replica dr0 acquired partition 4 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2667181Z 2026-12-16 12:51:12,475 INFO uao.coordinator replica dr0 acquired partition 6 epoch 3
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2667558Z 2026-12-16 12:51:12,475 INFO uao.coordinator replica dr0 acquired partition 0 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2667935Z 2026-12-16 12:51:12,476 INFO uao.coordinator replica dr0 acquired partition 3 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2668162Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2668237Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2668574Z 2026-12-16 12:50:58,438 INFO uao.worker node node_6d19d54379f149949a058e8def9c18df registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2669097Z 2026-12-16 12:51:12,809 INFO uao.worker node node_6d19d54379f149949a058e8def9c18df registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2669547Z 2026-12-16 12:51:21,116 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2669882Z 2026-12-16 12:51:21,131 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2670069Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2670159Z ===== replica p0 http://127.0.0.1:56627
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2670665Z 2026-12-16 12:50:57,530 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_dr_drill_backup_restore_r0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2671416Z 2026-12-16 12:50:57,541 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_dr_drill_backup_restore_r0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2671963Z 2026-12-16 12:50:57,543 INFO uao.coordinator replica p0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2672368Z 2026-12-16 12:50:57,543 INFO uao.coordinator replica p0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2672751Z 2026-12-16 12:50:57,543 INFO uao.coordinator replica p0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2673133Z 2026-12-16 12:50:57,543 INFO uao.coordinator replica p0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2673514Z 2026-12-16 12:50:57,543 INFO uao.coordinator replica p0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2673893Z 2026-12-16 12:50:57,543 INFO uao.coordinator replica p0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2674273Z 2026-12-16 12:50:57,543 INFO uao.coordinator replica p0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2674642Z 2026-12-16 12:50:57,543 INFO uao.coordinator replica p0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2674860Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2674959Z ===== replica p1 http://127.0.0.1:44805
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2675477Z 2026-12-16 12:50:58,050 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_dr_drill_backup_restore_r0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2676063Z 2026-12-16 12:50:58,152 INFO uao.coordinator replica p1 acquired partition 7 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2676517Z 2026-12-16 12:50:58,152 INFO uao.coordinator replica p1 acquired partition 4 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2676899Z 2026-12-16 12:50:58,152 INFO uao.coordinator replica p1 acquired partition 6 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2677277Z 2026-12-16 12:50:58,153 INFO uao.coordinator replica p1 acquired partition 5 epoch 2
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2677496Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2677662Z _____________ test_site_scope_on_workflow_and_audit_routes[sqlite] _____________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2678030Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2678553Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_site_scope_on_workflow_an0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2679102Z ___ test_tenant_readers_get_only_their_tenant_and_no_infrastructure[sqlite] ____
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2679691Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2680209Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_tenant_readers_get_only_t0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2680848Z ______ test_site_restricted_readers_count_only_readable_workflows[sqlite] ______
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2681220Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2681738Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_site_restricted_readers_c0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2682275Z _ test_installation_wide_view_needs_an_unrestricted_platform_principal[sqlite] _
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2682647Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2683154Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_installation_wide_view_ne0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2683683Z _____________ test_monitor_role_grants_observability_only[sqlite] ______________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2684038Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2684584Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_monitor_role_grants_obser0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2685112Z __________ test_other_roles_and_anonymous_callers_are_refused[sqlite] __________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2685486Z ------------------------------ Captured log setup ------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2685996Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_other_roles_and_anonymous0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2686600Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2686900Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2687254Z 2026-12-16 12:52:20,346 INFO uao.worker node node_669dee3f0363469185ee8a2f4d6bc83a registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2687729Z 2026-12-16 12:52:22,341 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2688073Z 2026-12-16 12:52:22,424 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2688266Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2688358Z ===== replica r0 http://127.0.0.1:59203
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2688879Z 2026-12-16 12:52:20,000 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_enterprise_procure_to_pay0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2689636Z 2026-12-16 12:52:20,011 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_enterprise_procure_to_pay0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2690192Z 2026-12-16 12:52:20,013 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2690575Z 2026-12-16 12:52:20,013 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2690958Z 2026-12-16 12:52:20,013 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2691334Z 2026-12-16 12:52:20,013 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2691711Z 2026-12-16 12:52:20,013 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2692093Z 2026-12-16 12:52:20,013 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2692466Z 2026-12-16 12:52:20,013 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2692836Z 2026-12-16 12:52:20,013 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2693062Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2693216Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2693501Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2693842Z 2026-12-16 12:52:23,450 INFO uao.worker node node_6b8e4c585e974bd893cc35de99914b51 registered (pool=default site=*)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2694549Z 2026-12-16 12:52:24,173 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2695011Z 2026-12-16 12:52:24,202 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2695280Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2695408Z ===== replica r0 http://127.0.0.1:56559
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2696546Z 2026-12-16 12:52:23,099 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_enterprise_budget_exceede0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2697558Z 2026-12-16 12:52:23,110 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_enterprise_budget_exceede0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2698240Z 2026-12-16 12:52:23,112 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2698796Z 2026-12-16 12:52:23,112 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2699262Z 2026-12-16 12:52:23,112 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2699813Z 2026-12-16 12:52:23,112 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2700334Z 2026-12-16 12:52:23,112 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2700847Z 2026-12-16 12:52:23,112 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2713139Z 2026-12-16 12:52:23,112 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2713816Z 2026-12-16 12:52:23,112 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2714126Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2714292Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2714590Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2714963Z 2026-12-16 12:52:25,232 INFO uao.worker node node_80930c7856f647909e78bfd5db8c0d70 registered (pool=ot-gateway site=plant1)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2715458Z 2026-12-16 12:52:27,584 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2715822Z 2026-12-16 12:52:27,608 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2716014Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2716270Z ===== replica r0 http://127.0.0.1:52519
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2716850Z 2026-12-16 12:52:24,894 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_factory_alarm_to_maintena0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2717620Z 2026-12-16 12:52:24,906 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_factory_alarm_to_maintena0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2718170Z 2026-12-16 12:52:24,907 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2718558Z 2026-12-16 12:52:24,908 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2718943Z 2026-12-16 12:52:24,908 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2719331Z 2026-12-16 12:52:24,908 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2719705Z 2026-12-16 12:52:24,908 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2720099Z 2026-12-16 12:52:24,908 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2720474Z 2026-12-16 12:52:24,908 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2720848Z 2026-12-16 12:52:24,908 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2721071Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2721222Z --------------------------- Captured stdout teardown ---------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2721513Z ===== worker w1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2721931Z 2026-12-16 12:52:28,641 INFO uao.worker node node_719fc981b45342318677d38aaa357d45 registered (pool=ot-gateway site=plant1)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2722421Z 2026-12-16 12:52:29,626 INFO uao.worker shutdown requested: draining in-flight work
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2722774Z 2026-12-16 12:52:29,716 INFO uao.worker node drained; exiting
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2723145Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2723243Z ===== replica r0 http://127.0.0.1:36957
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2723767Z 2026-12-16 12:52:28,309 INFO uao.store.fence SQLite stalled-writer fence active for /tmp/pytest-of-runner/pytest-0/test_factory_setpoint_refused_0/uao.db (stall=5.0s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2724517Z 2026-12-16 12:52:28,320 WARNING uao.server bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_factory_setpoint_refused_0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2725184Z 2026-12-16 12:52:28,322 INFO uao.coordinator replica r0 acquired partition 6 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2725569Z 2026-12-16 12:52:28,322 INFO uao.coordinator replica r0 acquired partition 3 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2725944Z 2026-12-16 12:52:28,322 INFO uao.coordinator replica r0 acquired partition 4 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2726462Z 2026-12-16 12:52:28,322 INFO uao.coordinator replica r0 acquired partition 0 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2726835Z 2026-12-16 12:52:28,322 INFO uao.coordinator replica r0 acquired partition 1 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2727211Z 2026-12-16 12:52:28,322 INFO uao.coordinator replica r0 acquired partition 5 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2727581Z 2026-12-16 12:52:28,322 INFO uao.coordinator replica r0 acquired partition 2 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2727948Z 2026-12-16 12:52:28,322 INFO uao.coordinator replica r0 acquired partition 7 epoch 1
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2728176Z 
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2728329Z ________________ test_http_routes_apply_the_same_scope[sqlite] _________________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2728691Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2729217Z WARNING  uao.server:server.py:67 bootstrap admin token written to /tmp/pytest-of-runner/pytest-0/test_http_routes_apply_the_sam0/admin.tok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2729750Z ________ test_frozen_registered_holder_is_fenced_and_its_tx_rolled_back ________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2730112Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2730832Z WARNING  uao.store.fence:sqlite_fence.py:254 fenced stalled SQLite writer pid=3390 replica_id=child-3390 state=T: held the write lock for 1.0s without a heartbeat for 11.2s (stall=1.0s); its uncommitted transaction is rolled back
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2731560Z ___________________ test_unregistered_holder_is_never_fenced ___________________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2731909Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2732378Z WARNING  uao.store.fence:sqlite_fence.py:232 SQLite write lock held for 1.0s by unregistered pid 3392 (state T); not fencing
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2732839Z __________________________ test_fence_disabled_by_env __________________________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2733179Z ------------------------------ Captured log call -------------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2733779Z WARNING  uao.store.fence:sqlite_fence.py:271 SQLite stalled-writer fence disabled (UAO_SQLITE_FENCE=0): a frozen replica holding the write lock will stall every other replica
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2734397Z ________ test_sbom_covers_every_requirement_with_version_purl_and_hash _________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2734760Z ----------------------------- Captured stdout call -----------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2735183Z wrote /tmp/pytest-of-runner/pytest-0/test_sbom_covers_every_require0/sbom.json (39 components)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2735534Z sbom ok
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2735772Z _________________ test_sbom_check_detects_a_missing_component __________________
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2736262Z ----------------------------- Captured stdout call -----------------------------
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2736709Z wrote /tmp/pytest-of-runner/pytest-0/test_sbom_check_detects_a_miss0/sbom.json (39 components)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2737087Z PROBLEM: requirement missing from SBOM: fastapi
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2737324Z 1 problem(s)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2737541Z =========================== short test summary info ============================
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2738010Z PASSED tests/distributed/test_abac.py::test_policy_function_is_deterministic
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2738595Z PASSED tests/distributed/test_abac.py::test_site_scope_applies_to_every_read_path[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2739041Z PASSED tests/distributed/test_abac.py::test_classification_vs_clearance[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2739474Z PASSED tests/distributed/test_abac.py::test_principal_attributes_are_validated[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2740109Z PASSED tests/distributed/test_abac.py::test_ot_steps_are_routed_to_the_gateway_site_and_approvals_are_site_scoped[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2740659Z PASSED tests/distributed/test_abac.py::test_workflow_reads_and_listings_are_site_scoped[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2741171Z PASSED tests/distributed/test_abac.py::test_site_restricted_principals_submit_only_to_their_sites[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2741703Z PASSED tests/distributed/test_abac.py::test_workflow_site_scope_is_recorded_from_resolved_routing[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2742223Z PASSED tests/distributed/test_abac.py::test_legacy_workflows_without_site_scope_fail_closed[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2742702Z PASSED tests/distributed/test_abac.py::test_approval_listing_is_site_scoped[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2743190Z PASSED tests/distributed/test_abac.py::test_audit_listing_is_site_scoped_for_restricted_auditors[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2743679Z PASSED tests/distributed/test_abac.py::test_tenant_usage_aggregates_are_site_scoped[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2744149Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs0]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2744605Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs1]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2745054Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs2]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2745508Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs3]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2745953Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs4]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2746596Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs5]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2747062Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs6]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2747510Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs7]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2747961Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs8]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2748406Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs9]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2748864Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs10]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2749328Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs11]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2749781Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs12]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2750268Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs13]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2750722Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs14]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2751175Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs15]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2751627Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs16]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2752127Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs17]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2752587Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs18]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2753037Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs19]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2753486Z PASSED tests/distributed/test_access_context.py::test_malformed_rules_are_rejected[attrs20]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2753912Z PASSED tests/distributed/test_access_context.py::test_well_formed_rules_validate
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2754362Z PASSED tests/distributed/test_access_context.py::test_principals_without_rules_are_unaffected
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2755032Z PASSED tests/distributed/test_access_context.py::test_validity_bounds_are_half_open
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2755511Z PASSED tests/distributed/test_access_context.py::test_window_uses_the_local_time_zone_and_exclusive_end
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2756226Z PASSED tests/distributed/test_access_context.py::test_overnight_window_belongs_to_the_day_it_starts
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2756728Z PASSED tests/distributed/test_access_context.py::test_window_follows_daylight_saving_changes
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2757263Z PASSED tests/distributed/test_access_context.py::test_any_matching_window_is_enough_and_24_00_covers_the_whole_day
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2757823Z PASSED tests/distributed/test_access_context.py::test_source_networks_use_the_peer_address_and_fail_closed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2758352Z PASSED tests/distributed/test_access_context.py::test_malformed_stored_rules_deny_instead_of_allowing
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2758892Z PASSED tests/distributed/test_access_context.py::test_control_plane_rejects_malformed_rules_at_creation[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2759512Z PASSED tests/distributed/test_access_context.py::test_authenticate_enforces_time_rules_and_audits_denials_without_flooding[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2760165Z PASSED tests/distributed/test_access_context.py::test_expiry_also_binds_admins_and_legacy_principals_are_unaffected[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2760794Z PASSED tests/distributed/test_access_context.py::test_network_restricted_principal_is_denied_when_the_peer_is_unknown[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2761401Z PASSED tests/distributed/test_access_context.py::test_http_routes_use_the_socket_peer_not_forwarding_headers[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2761928Z PASSED tests/distributed/test_access_context.py::test_http_rejects_malformed_rules[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2762449Z PASSED tests/distributed/test_admin_console.py::test_console_is_served_with_strict_headers_and_no_inline_code[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2763020Z PASSED tests/distributed/test_admin_console.py::test_every_route_the_console_calls_exists_in_the_api[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2763566Z PASSED tests/distributed/test_admin_console.py::test_tenant_list_and_usage_respect_tenant_boundaries[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2764141Z PASSED tests/distributed/test_admin_console.py::test_tenant_usage_reports_committed_and_consumed_cost_against_quotas[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2764729Z PASSED tests/distributed/test_approval_grants.py::test_verifier_accepts_a_valid_grant_and_rejects_tampering
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2765233Z PASSED tests/distributed/test_approval_grants.py::test_verifier_enforces_the_validity_window
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2765706Z PASSED tests/distributed/test_approval_grants.py::test_binding_compares_every_field_exactly
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2766280Z PASSED tests/distributed/test_approval_grants.py::test_signing_key_file_is_private_and_never_overwritten
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2766834Z PASSED tests/distributed/test_approval_grants.py::test_gateway_refuses_unsigned_or_forged_approval_references
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2767430Z PASSED tests/distributed/test_approval_grants.py::test_gateway_refuses_grants_bound_to_something_else[grant_kw0-write_kw0]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2768043Z PASSED tests/distributed/test_approval_grants.py::test_gateway_refuses_grants_bound_to_something_else[grant_kw1-write_kw1]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2768653Z PASSED tests/distributed/test_approval_grants.py::test_gateway_refuses_grants_bound_to_something_else[grant_kw2-write_kw2]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2769266Z PASSED tests/distributed/test_approval_grants.py::test_gateway_refuses_grants_bound_to_something_else[grant_kw3-write_kw3]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2769869Z PASSED tests/distributed/test_approval_grants.py::test_gateway_refuses_grants_bound_to_something_else[grant_kw4-write_kw4]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2770442Z PASSED tests/distributed/test_approval_grants.py::test_gateway_refuses_expired_grants_and_mismatching_refs
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2770991Z PASSED tests/distributed/test_approval_grants.py::test_one_approval_authorises_one_request_even_across_restarts
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2771694Z PASSED tests/distributed/test_approval_grants.py::test_control_plane_signs_a_grant_bound_to_the_approved_dispatch[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2772299Z PASSED tests/distributed/test_approval_grants.py::test_no_grant_without_a_signing_key_or_an_approved_approval[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2773007Z PASSED tests/distributed/test_approval_grants.py::test_keygen_cli_creates_a_key_the_gateway_config_accepts
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2773540Z PASSED tests/distributed/test_audit_anchor.py::test_anchor_only_when_head_moves_and_anchors_chain[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2774064Z PASSED tests/distributed/test_audit_anchor.py::test_tail_truncation_is_detected_only_with_anchors[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2774592Z PASSED tests/distributed/test_audit_anchor.py::test_tail_rewrite_with_recomputed_hashes_is_detected[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2775103Z PASSED tests/distributed/test_audit_anchor.py::test_edits_to_the_anchor_file_are_detected[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2775590Z PASSED tests/distributed/test_audit_anchor.py::test_replica_anchorer_and_offline_cli[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2776048Z PASSED tests/distributed/test_audit_anchor.py::test_short_anchor_key_is_rejected[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2776686Z PASSED tests/distributed/test_authz_escalation.py::test_admins_cannot_mint_node_or_unknown_principal_kinds[sqlite-node]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2777310Z PASSED tests/distributed/test_authz_escalation.py::test_admins_cannot_mint_node_or_unknown_principal_kinds[sqlite-Node]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2777911Z PASSED tests/distributed/test_authz_escalation.py::test_admins_cannot_mint_node_or_unknown_principal_kinds[sqlite-admin]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2778506Z PASSED tests/distributed/test_authz_escalation.py::test_admins_cannot_mint_node_or_unknown_principal_kinds[sqlite-]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2779094Z PASSED tests/distributed/test_authz_escalation.py::test_admins_cannot_mint_node_or_unknown_principal_kinds[sqlite-system]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2779702Z PASSED tests/distributed/test_authz_escalation.py::test_platform_owned_attributes_cannot_be_set_by_admins[sqlite-attrs0]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2780304Z PASSED tests/distributed/test_authz_escalation.py::test_platform_owned_attributes_cannot_be_set_by_admins[sqlite-attrs1]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2780887Z PASSED tests/distributed/test_authz_escalation.py::test_service_and_user_principals_are_still_creatable[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2781494Z PASSED tests/distributed/test_authz_escalation.py::test_a_pre_existing_forged_node_principal_cannot_act_as_the_node[sqlite-beta]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2782132Z PASSED tests/distributed/test_authz_escalation.py::test_a_pre_existing_forged_node_principal_cannot_act_as_the_node[sqlite-acme]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2782723Z PASSED tests/distributed/test_authz_escalation.py::test_a_node_credential_cannot_act_for_another_node[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2783260Z PASSED tests/distributed/test_authz_escalation.py::test_node_credentials_have_no_user_powers[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2783840Z PASSED tests/distributed/test_cluster_processes.py::test_multi_replica_crash_and_pause_failover_without_duplicates[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2784469Z PASSED tests/distributed/test_cluster_processes.py::test_replica_frozen_inside_write_tx_does_not_starve_survivors[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2785100Z PASSED tests/distributed/test_cluster_processes.py::test_worker_kill_reroutes_and_resumes_from_checkpoint[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2785723Z PASSED tests/distributed/test_cluster_processes.py::test_side_effect_not_duplicated_after_worker_crash[sqlite-crash_after_effect]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2786476Z PASSED tests/distributed/test_cluster_processes.py::test_side_effect_not_duplicated_after_worker_crash[sqlite-crash_after_begin]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2787066Z PASSED tests/distributed/test_cluster_processes.py::test_site_partition_safe_stop_then_reroute[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2787625Z PASSED tests/distributed/test_cluster_processes.py::test_site_partition_store_and_forward_completes_offline[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2788174Z PASSED tests/distributed/test_cluster_processes.py::test_node_drain_upgrade_and_deregister[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2788829Z PASSED tests/distributed/test_cluster_processes.py::test_outbox_webhook_retries_then_dlq_and_replay[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2789336Z PASSED tests/distributed/test_cluster_processes.py::test_backpressure_returns_429[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2789904Z PASSED tests/distributed/test_cluster_processes.py::test_cli_against_live_cluster[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2790425Z PASSED tests/distributed/test_core_inproc.py::test_migrations_are_versioned_reversible_and_non_destructive[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2790999Z PASSED tests/distributed/test_core_inproc.py::test_partition_ownership_and_fencing_rejects_stale_owner[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2791556Z PASSED tests/distributed/test_core_inproc.py::test_concurrent_coordinators_never_commit_with_two_owners[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2792117Z PASSED tests/distributed/test_core_inproc.py::test_stale_report_after_reclaim_is_stored_but_not_applied[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2792666Z PASSED tests/distributed/test_core_inproc.py::test_claim_matching_pool_site_labels_trust_and_tenant[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2793187Z PASSED tests/distributed/test_core_inproc.py::test_unknown_effect_is_reconciled_not_repeated[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2793731Z PASSED tests/distributed/test_core_inproc.py::test_unknown_effect_without_reconcile_needs_human_and_resumes[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2794241Z PASSED tests/distributed/test_core_inproc.py::test_retry_with_backoff_then_fail[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2794704Z PASSED tests/distributed/test_core_inproc.py::test_saga_compensation_runs_in_reverse[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2795149Z PASSED tests/distributed/test_core_inproc.py::test_pause_resume_cancel[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2795605Z PASSED tests/distributed/test_core_inproc.py::test_two_person_approval_with_scope_binding[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2796182Z PASSED tests/distributed/test_core_inproc.py::test_quotas_backpressure_deadline_and_budget[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2796726Z PASSED tests/distributed/test_core_inproc.py::test_capability_inflight_quota_limits_only_that_capability[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2797278Z PASSED tests/distributed/test_core_inproc.py::test_workflow_inflight_quota_limits_parallel_tasks[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2797787Z PASSED tests/distributed/test_core_inproc.py::test_zero_workflow_quota_blocks_then_releases[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2798320Z PASSED tests/distributed/test_core_inproc.py::test_quota_values_reject_negative_or_non_integer_values[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2798865Z PASSED tests/distributed/test_core_inproc.py::test_no_tenant_lock_is_taken_without_a_tenant_quota[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2799459Z PASSED tests/distributed/test_core_inproc.py::test_invalid_stored_quota_fails_closed_at_admission[sqlite-{"max_inflight_tasks": "3"}]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2800125Z PASSED tests/distributed/test_core_inproc.py::test_invalid_stored_quota_fails_closed_at_admission[sqlite-{"max_inflight_tasks": true}]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2800786Z PASSED tests/distributed/test_core_inproc.py::test_invalid_stored_quota_fails_closed_at_admission[sqlite-{"max_inflight_tasks": 1.5}]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2801444Z PASSED tests/distributed/test_core_inproc.py::test_invalid_stored_quota_fails_closed_at_admission[sqlite-{"max_inflight_tasks": -1}]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2802142Z PASSED tests/distributed/test_core_inproc.py::test_invalid_stored_quota_fails_closed_at_admission[sqlite-{"max_inflight_tasks_per_capability": "2"}]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2802882Z PASSED tests/distributed/test_core_inproc.py::test_invalid_stored_quota_fails_closed_at_admission[sqlite-{"max_inflight_tasks_per_workflow": false}]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2803519Z PASSED tests/distributed/test_core_inproc.py::test_invalid_stored_quota_fails_closed_at_admission[sqlite-[1, 2]]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2804086Z PASSED tests/distributed/test_core_inproc.py::test_invalid_stored_quota_fails_closed_at_admission[sqlite-{not json]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2804671Z PASSED tests/distributed/test_core_inproc.py::test_invalid_stored_active_workflow_quota_fails_closed_at_submit[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2805286Z PASSED tests/distributed/test_core_inproc.py::test_stored_quotas_normalisation
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2805786Z PASSED tests/distributed/test_core_inproc.py::test_lowered_tenant_quota_below_inflight_blocks_new_admissions[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2806519Z PASSED tests/distributed/test_core_inproc.py::test_tenant_workflow_and_capability_quotas_compose[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2807051Z PASSED tests/distributed/test_core_inproc.py::test_workflow_quota_does_not_block_other_workflows[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2807594Z PASSED tests/distributed/test_core_inproc.py::test_capability_quota_releases_after_lease_expiry_and_reclaim[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2808126Z PASSED tests/distributed/test_core_inproc.py::test_capability_quota_holds_across_retries[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2808609Z PASSED tests/distributed/test_core_inproc.py::test_capability_quota_releases_after_cancel[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2809116Z PASSED tests/distributed/test_core_inproc.py::test_capability_quota_releases_after_terminal_failure[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2809623Z PASSED tests/distributed/test_core_inproc.py::test_tenant_isolation_and_role_checks[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2810068Z PASSED tests/distributed/test_core_inproc.py::test_invalid_plans_rejected[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2810502Z PASSED tests/distributed/test_core_inproc.py::test_submission_idempotency_key[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2810943Z PASSED tests/distributed/test_core_inproc.py::test_node_drain_deregister_and_lost[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2811415Z PASSED tests/distributed/test_core_inproc.py::test_outbox_ordering_retry_and_dead_letter[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2811853Z PASSED tests/distributed/test_core_inproc.py::test_inbox_deduplicates[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2812280Z PASSED tests/distributed/test_core_inproc.py::test_audit_chain_detects_tampering[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2812736Z PASSED tests/distributed/test_core_inproc.py::test_backup_restore_roundtrip[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2813191Z PASSED tests/distributed/test_domain_inproc.py::test_model_covers_every_mandated_entity_type
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2813726Z PASSED tests/distributed/test_domain_inproc.py::test_entity_validation_versioning_state_machines_and_archive[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2814303Z PASSED tests/distributed/test_domain_inproc.py::test_relations_are_typed_and_dependency_cycles_rejected[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2814843Z PASSED tests/distributed/test_domain_inproc.py::test_provenance_trust_and_fact_supersession[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2815375Z PASSED tests/distributed/test_domain_inproc.py::test_impact_analysis_follows_hierarchy_and_dependencies[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2815912Z PASSED tests/distributed/test_domain_inproc.py::test_export_import_roundtrip_is_all_or_nothing[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2816499Z PASSED tests/distributed/test_domain_inproc.py::test_tenant_isolation_and_abac_site_scope[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2817070Z PASSED tests/distributed/test_domain_inproc.py::test_human_task_shift_assignment_refusal_escalation_and_completion[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2817697Z PASSED tests/distributed/test_domain_inproc.py::test_unaccepted_task_escalates_on_timeout_and_accept_is_exclusive[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2818292Z PASSED tests/distributed/test_domain_inproc.py::test_unassigned_task_picks_up_people_when_their_shift_starts[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2818859Z PASSED tests/distributed/test_domain_inproc.py::test_forbid_requester_and_cancel_closes_human_task[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2819398Z PASSED tests/distributed/test_domain_inproc.py::test_invalid_human_and_domain_step_specs_are_rejected[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2819929Z PASSED tests/distributed/test_domain_inproc.py::test_domain_step_failure_rolls_back_partial_writes[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2820413Z PASSED tests/distributed/test_dr_drill.py::test_dr_drill_backup_restore_rpo_rto[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2820882Z PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://127.0.0.1/x]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2821530Z PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://localhost:8080/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2822003Z PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://10.0.0.5/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2822468Z PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://192.168.1.1/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2823043Z PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://172.16.0.1/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2823569Z PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://169.254.169.254/latest/meta-data/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2824089Z PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://[::1]/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2824560Z PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://[fd00::1]/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2825016Z PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://0.0.0.0/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2825496Z PASSED tests/distributed/test_egress.py::test_internal_addresses_blocked[http://[::ffff:127.0.0.1]/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2826014Z PASSED tests/distributed/test_egress.py::test_bad_schemes_and_credentials_blocked[file:///etc/passwd]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2826634Z PASSED tests/distributed/test_egress.py::test_bad_schemes_and_credentials_blocked[gopher://x/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2827146Z PASSED tests/distributed/test_egress.py::test_bad_schemes_and_credentials_blocked[ftp://example.com/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2828220Z PASSED tests/distributed/test_egress.py::test_bad_schemes_and_credentials_blocked[***example.com/]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2828737Z PASSED tests/distributed/test_egress.py::test_hostname_resolving_to_private_address_blocked
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2829179Z PASSED tests/distributed/test_egress.py::test_public_and_allowlisted_allowed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2829617Z PASSED tests/distributed/test_egress.py::test_effect_connector_does_not_follow_redirects
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2830083Z PASSED tests/distributed/test_http_routes.py::test_routes_idempotency_and_reconcile_lookup
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2830547Z PASSED tests/distributed/test_http_routes.py::test_business_errors_are_not_retryable
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2830951Z PASSED tests/distributed/test_http_routes.py::test_auth_required
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2831378Z PASSED tests/distributed/test_http_routes.py::test_redirects_are_not_followed_and_egress_enforced
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2831853Z PASSED tests/distributed/test_http_routes.py::test_erp_fault_injection_needs_admin_token
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2832340Z PASSED tests/distributed/test_http_site_scope.py::test_site_scope_on_workflow_and_audit_routes[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2832900Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-max_attempts-0-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2833497Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-max_attempts-21-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2834073Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-max_attempts-3-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2834652Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-max_attempts-True-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2835220Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-max_attempts-2.5-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2835808Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-timeout_seconds-0-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2836500Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-timeout_seconds-86401-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2837102Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-timeout_seconds-30-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2837695Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-deadline_seconds-0-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2838313Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-deadline_seconds--1-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2839046Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-deadline_seconds-inf-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2839666Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-deadline_seconds-2678400-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2840397Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-resources-value12-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2840998Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-resources-value13-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2841578Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-resources-value14-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2842165Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-resources-value15-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2842780Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-resources-value16-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2843375Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-resources-value17-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2843952Z PASSED tests/distributed/test_limits.py::test_task_limits_are_rejected_at_submit[sqlite-resources-value18-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2844479Z PASSED tests/distributed/test_limits.py::test_task_limits_at_the_boundary_are_accepted[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2844944Z PASSED tests/distributed/test_limits.py::test_limit_exceeded_is_a_permanent_client_error
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2845457Z PASSED tests/distributed/test_limits.py::test_workflow_limits_are_rejected_at_submit[sqlite-extra0-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2846018Z PASSED tests/distributed/test_limits.py::test_workflow_limits_are_rejected_at_submit[sqlite-extra1-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2846673Z PASSED tests/distributed/test_limits.py::test_workflow_limits_are_rejected_at_submit[sqlite-extra2-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2847244Z PASSED tests/distributed/test_limits.py::test_workflow_limits_are_rejected_at_submit[sqlite-extra3-LimitExceeded]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2847808Z PASSED tests/distributed/test_limits.py::test_workflow_limits_are_rejected_at_submit[sqlite-extra4-DistError]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2848280Z PASSED tests/distributed/test_limits.py::test_platform_step_cap[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2848679Z PASSED tests/distributed/test_limits.py::test_tenant_max_steps_per_workflow[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2849173Z PASSED tests/distributed/test_limits.py::test_tenant_cost_cap_per_workflow_is_inherited_and_enforced[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2849677Z PASSED tests/distributed/test_limits.py::test_tenant_cost_cap_quota_is_validated[sqlite--1]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2850143Z PASSED tests/distributed/test_limits.py::test_tenant_cost_cap_quota_is_validated[sqlite-1]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2850609Z PASSED tests/distributed/test_limits.py::test_tenant_cost_cap_quota_is_validated[sqlite-True]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2851074Z PASSED tests/distributed/test_limits.py::test_tenant_cost_cap_quota_is_validated[sqlite-nan]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2851530Z PASSED tests/distributed/test_limits.py::test_tenant_cost_cap_quota_is_validated[sqlite-inf]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2851966Z PASSED tests/distributed/test_limits.py::test_workflow_limits_helper_without_quotas
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2852429Z PASSED tests/distributed/test_limits.py::test_negative_cost_cannot_refund_a_stored_budget[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2852972Z PASSED tests/distributed/test_limits.py::test_malformed_stored_budget_fails_closed_without_breaking_the_tick[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2853464Z PASSED tests/distributed/test_limits.py::test_budget_numbers_fail_closed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2853855Z PASSED tests/distributed/test_limits.py::test_node_capacity_and_fit_helpers
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2854300Z PASSED tests/distributed/test_limits.py::test_node_cpu_reservation_limits_concurrent_claims[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2854807Z PASSED tests/distributed/test_limits.py::test_node_memory_reservation_and_unplaceable_demand[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2855448Z PASSED tests/distributed/test_limits.py::test_tasks_without_resource_demand_still_use_slots_only[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2856062Z PASSED tests/distributed/test_limits.py::test_dependency_cycles_and_self_dependencies_are_rejected[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2856995Z PASSED tests/distributed/test_limits.py::test_retry_loop_is_bounded_by_max_attempts[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2857490Z PASSED tests/distributed/test_limits.py::test_lease_loss_loop_on_idempotent_task_is_bounded[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2858043Z PASSED tests/distributed/test_limits.py::test_lease_loss_loop_on_non_idempotent_task_with_absent_effect_is_bounded[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2858623Z PASSED tests/distributed/test_limits.py::test_lease_loss_loop_on_reconcile_dispatch_escalates_to_a_human[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2859145Z PASSED tests/distributed/test_limits.py::test_no_submit_lock_without_tenant_admission_quota[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2859609Z PASSED tests/distributed/test_limits.py::test_tenant_active_cost_budget[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2860054Z PASSED tests/distributed/test_limits.py::test_active_cost_inherits_the_per_workflow_cap[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2860567Z PASSED tests/distributed/test_limits.py::test_legacy_active_workflow_without_cap_counts_as_maximum[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2861131Z PASSED tests/distributed/test_limits.py::test_sandbox_memory_cap_takes_the_smaller_of_manifest_and_declared_demand
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2861680Z PASSED tests/distributed/test_limits.py::test_leased_dispatch_carries_its_resource_reservation[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2862185Z PASSED tests/distributed/test_limits.py::test_worker_passes_the_leased_reservation_to_the_connector
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2862740Z PASSED tests/distributed/test_mtls_workload_identity.py::test_node_token_is_bound_to_the_enrolment_certificate[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2863350Z PASSED tests/distributed/test_mtls_workload_identity.py::test_human_tokens_work_over_tls_without_a_client_certificate[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2863992Z PASSED tests/distributed/test_mtls_workload_identity.py::test_required_client_certificates_refuse_unbound_node_enrolment[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2864647Z PASSED tests/distributed/test_mtls_workload_identity.py::test_unbound_legacy_node_is_bound_only_to_a_certificate_naming_it[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2865241Z PASSED tests/distributed/test_mtls_workload_identity.py::test_cert_names_from_parsed_peer_certificate
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2865778Z PASSED tests/distributed/test_mtls_workload_identity.py::test_worker_process_runs_a_workflow_over_mtls[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2866435Z PASSED tests/distributed/test_mtls_workload_identity.py::test_binding_decisions
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2867197Z PASSED tests/distributed/test_mtls_workload_identity.py::test_connection_fingerprint_overrides_anything_already_in_the_scope[sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2868073Z PASSED tests/distributed/test_mtls_workload_identity.py::test_connection_fingerprint_overrides_anything_already_in_the_scope[None]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2868734Z PASSED tests/distributed/test_observability_scope.py::test_tenant_readers_get_only_their_tenant_and_no_infrastructure[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2869388Z PASSED tests/distributed/test_observability_scope.py::test_site_restricted_readers_count_only_readable_workflows[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2870046Z PASSED tests/distributed/test_observability_scope.py::test_installation_wide_view_needs_an_unrestricted_platform_principal[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2870654Z PASSED tests/distributed/test_observability_scope.py::test_monitor_role_grants_observability_only[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2871211Z PASSED tests/distributed/test_observability_scope.py::test_other_roles_and_anonymous_callers_are_refused[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2871755Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation0-safety tag]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2872289Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation1-safety tag]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2872931Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation2-exact tags]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2873451Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation3-only setpoint]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2874105Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation4-numeric min and max]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2874664Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation5-mode is read-only]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2875214Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation6-cannot be bypassed]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2875749Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation7-plaintext]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2876364Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation8-real-time]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2876899Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation9-deny by default]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2877435Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation10-mode must be]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2877967Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation11-digital-twin]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2878523Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation12-approval_public_keys]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2879079Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation13-invalid Ed25519]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2879608Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation14-does not match]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2880168Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation15-approval_max_ttl_seconds]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2880760Z PASSED tests/distributed/test_ot_gateway.py::test_config_rejects_unsafe_settings[mutation16-approval_clock_skew_seconds]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2881274Z PASSED tests/distributed/test_ot_gateway.py::test_default_mode_is_read_only
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2881698Z PASSED tests/distributed/test_ot_gateway.py::test_read_allowlist_auth_and_provenance
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2882096Z PASSED tests/distributed/test_ot_gateway.py::test_read_rate_limit
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2882480Z PASSED tests/distributed/test_ot_gateway.py::test_read_only_gateway_denies_writes
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2882868Z PASSED tests/distributed/test_ot_gateway.py::test_write_policy_chain
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2883272Z PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[estop]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2883710Z PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[reset]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2884137Z PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[start]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2884609Z PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[stop]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2885089Z PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[bypass_interlock]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2885567Z PASSED tests/distributed/test_ot_gateway.py::test_command_endpoints_do_not_exist[realtime]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2886025Z PASSED tests/distributed/test_ot_gateway.py::test_plant_interlocks_are_independent_of_uao
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2886588Z PASSED tests/distributed/test_ot_gateway.py::test_digital_twin_rejects_setpoints_that_would_trip
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2887062Z PASSED tests/distributed/test_ot_gateway.py::test_overtemp_fault_latches_until_local_reset
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2887502Z PASSED tests/distributed/test_ot_gateway.py::test_audit_chain_records_every_decision
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2887935Z PASSED tests/distributed/test_ot_gateway.py::test_gateway_runs_as_separate_process
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2888357Z PASSED tests/distributed/test_scenarios.py::test_enterprise_procure_to_pay[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2889011Z PASSED tests/distributed/test_scenarios.py::test_enterprise_budget_exceeded_stops_before_any_erp_call[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2889582Z PASSED tests/distributed/test_scenarios.py::test_factory_alarm_to_maintenance_quality_setpoint_delivery[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2890122Z PASSED tests/distributed/test_scenarios.py::test_factory_setpoint_refused_by_plant_interlock[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2890753Z PASSED tests/distributed/test_site_scope_consistency.py::test_mixed_tagged_and_untagged_workflows[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2891348Z PASSED tests/distributed/test_site_scope_consistency.py::test_approval_without_context_site_is_scoped_by_its_workflow[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2891952Z PASSED tests/distributed/test_site_scope_consistency.py::test_human_tasks_are_scoped_by_their_workflow[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2892509Z PASSED tests/distributed/test_site_scope_consistency.py::test_dead_letters_are_scoped_by_their_workflow[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2893040Z PASSED tests/distributed/test_site_scope_consistency.py::test_nodes_are_scoped_by_their_site[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2893617Z PASSED tests/distributed/test_site_scope_consistency.py::test_site_scope_survives_migration_rollback_and_roll_forward[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2894188Z PASSED tests/distributed/test_site_scope_consistency.py::test_http_routes_apply_the_same_scope[sqlite]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2894677Z PASSED tests/distributed/test_sqlite_fence.py::test_holder_is_reported_from_proc_locks
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2895160Z PASSED tests/distributed/test_sqlite_fence.py::test_probe_does_not_release_the_callers_own_sqlite_locks
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2895698Z PASSED tests/distributed/test_sqlite_fence.py::test_frozen_registered_holder_is_fenced_and_its_tx_rolled_back
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2896272Z PASSED tests/distributed/test_sqlite_fence.py::test_unregistered_holder_is_never_fenced
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2896749Z PASSED tests/distributed/test_sqlite_fence.py::test_identity_mismatch_is_never_fenced[start_ticks]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2897245Z PASSED tests/distributed/test_sqlite_fence.py::test_identity_mismatch_is_never_fenced[boot_id]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2897720Z PASSED tests/distributed/test_sqlite_fence.py::test_identity_mismatch_is_never_fenced[pidns]
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2898194Z PASSED tests/distributed/test_sqlite_fence.py::test_lock_must_be_held_for_the_whole_stall_window
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2898673Z PASSED tests/distributed/test_sqlite_fence.py::test_own_lock_is_ignored_and_fence_lifecycle
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2899102Z PASSED tests/distributed/test_sqlite_fence.py::test_fence_disabled_by_env
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2899495Z PASSED tests/security/test_sandbox.py::test_no_network_even_to_host_loopback
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2899909Z PASSED tests/security/test_sandbox.py::test_host_files_secrets_and_env_are_invisible
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2900320Z PASSED tests/security/test_sandbox.py::test_readonly_binds_cannot_be_modified
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2900712Z PASSED tests/security/test_sandbox.py::test_cpu_memory_and_wall_clock_limits
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2901135Z PASSED tests/security/test_sandbox.py::test_background_children_do_not_survive_the_sandbox
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2901573Z PASSED tests/security/test_sandbox.py::test_fails_closed_without_bubblewrap
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2902014Z PASSED tests/security/test_sandbox.py::test_process_connector_runs_inside_sandbox_when_required
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2902480Z PASSED tests/security/test_sandbox.py::test_distributed_worker_enables_sandbox_by_default
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2902927Z PASSED tests/security/test_sandbox.py::test_quarantined_import_is_tested_only_in_isolation
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2903378Z PASSED tests/security/test_sandbox.py::test_failing_isolation_test_keeps_state_and_is_audited
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2903877Z PASSED tests/security/test_sandbox.py::test_declared_task_memory_reservation_is_an_os_limit_in_the_sandbox
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2904387Z PASSED tests/security/test_sbom.py::test_sbom_covers_every_requirement_with_version_purl_and_hash
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2904833Z PASSED tests/security/test_sbom.py::test_sbom_check_detects_a_missing_component
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2905282Z PASSED tests/test_api.py::test_health
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2905548Z PASSED tests/test_api.py::test_capabilities_listed
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2905806Z PASSED tests/test_api.py::test_goal_run
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2906051Z PASSED tests/test_api.py::test_workflow_detail
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2906546Z PASSED tests/test_api.py::test_import_and_transition
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2906815Z PASSED tests/test_api.py::test_roadmap_endpoints
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2907078Z PASSED tests/test_api.py::test_events_and_audit
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2907339Z PASSED tests/test_api.py::test_dashboard_served
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2907613Z PASSED tests/test_api.py::test_unknown_capability_404
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2907926Z PASSED tests/test_baseline_integrity.py::test_original_zip_hash
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2908327Z PASSED tests/test_baseline_integrity.py::test_zip_has_17_files_and_unpacked_copy_matches
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2908764Z PASSED tests/test_baseline_integrity.py::test_baseline_roadmap_identical_to_package
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2909207Z PASSED tests/test_baseline_integrity.py::test_baseline_roadmap_audit_reports_known_cycles
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2909666Z PASSED tests/test_baseline_integrity.py::test_active_roadmap_up_to_date_superset_and_acyclic
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2910119Z PASSED tests/test_baseline_integrity.py::test_traceability_matrix_current_and_paths_exist
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2910498Z PASSED tests/test_connectors.py::test_builtin_normalizer
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2910828Z PASSED tests/test_connectors.py::test_builtin_unsupported_operation
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2911159Z PASSED tests/test_connectors.py::test_process_connector
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2911438Z PASSED tests/test_connectors.py::test_mcp_connector
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2911714Z PASSED tests/test_connectors.py::test_http_connector
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2912037Z PASSED tests/test_connectors.py::test_human_connector_requests_approval
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2912394Z PASSED tests/test_importer.py::test_import_manifest_quarantines
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2912732Z PASSED tests/test_importer.py::test_import_path_detects_manifest
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2913063Z PASSED tests/test_importer.py::test_import_path_flags_secrets
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2913390Z PASSED tests/test_importer.py::test_import_path_flags_executables
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2913726Z PASSED tests/test_importer.py::test_invalid_manifest_is_a_finding
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2914053Z PASSED tests/test_integration.py::test_full_lifecycle
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2914353Z PASSED tests/test_integration.py::test_multi_capability_chain
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2914676Z PASSED tests/test_models.py::test_manifest_requires_operations
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2915020Z PASSED tests/test_models.py::test_manifest_rejects_duplicate_operations
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2915377Z PASSED tests/test_models.py::test_manifest_rejects_bad_capability_id
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2915727Z PASSED tests/test_models.py::test_task_transition_allows_happy_path
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2916155Z PASSED tests/test_models.py::test_task_transition_rejects_illegal
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2916522Z PASSED tests/test_models.py::test_lifecycle_transition_rejects_skip
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2916862Z PASSED tests/test_models.py::test_lifecycle_happy_path
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2917168Z PASSED tests/test_planner.py::test_explicit_plan_builds_edges
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2917492Z PASSED tests/test_planner.py::test_unknown_capability_rejected
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2917797Z PASSED tests/test_planner.py::test_cycle_rejected
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2918091Z PASSED tests/test_planner.py::test_duplicate_step_ids_rejected
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2918444Z PASSED tests/test_planner.py::test_heuristic_plan_matches_active_capabilities
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2918787Z PASSED tests/test_planner.py::test_template_resolution
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2919087Z PASSED tests/test_planner.py::test_template_resolution_nested
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2919425Z PASSED tests/test_policy.py::test_low_risk_does_not_require_approval
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2919767Z PASSED tests/test_policy.py::test_high_risk_requires_approval
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2920208Z PASSED tests/test_policy.py::test_manual_autonomy_requires_approval
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2920558Z PASSED tests/test_policy.py::test_operation_flag_requires_approval
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2920894Z PASSED tests/test_policy.py::test_inactive_capability_denied
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2921259Z PASSED tests/test_policy.py::test_inline_secret_blocked
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2921635Z PASSED tests/test_policy.py::test_grant_and_revoke
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2921954Z PASSED tests/test_policy.py::test_untrusted_context_cannot_set_policy
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2922278Z PASSED tests/test_registry.py::test_register_and_get
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2922601Z PASSED tests/test_registry.py::test_duplicate_registration_rejected
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2922929Z PASSED tests/test_registry.py::test_unknown_capability_raises
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2923243Z PASSED tests/test_registry.py::test_activation_requires_health
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2923553Z PASSED tests/test_registry.py::test_activation_requires_owner
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2923859Z PASSED tests/test_registry.py::test_full_lifecycle_and_history
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2924170Z PASSED tests/test_registry.py::test_disable_active_capability
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2924456Z PASSED tests/test_roadmap.py::test_load_csv
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2924747Z PASSED tests/test_roadmap.py::test_validate_detects_known_cycles
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2925048Z PASSED tests/test_roadmap.py::test_stats
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2925330Z PASSED tests/test_roadmap.py::test_duplicate_work_id_rejected
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2925626Z PASSED tests/test_roadmap.py::test_evidence_required
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2925916Z PASSED tests/test_roadmap.py::test_add_evidence_and_close
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2926274Z PASSED tests/test_roadmap.py::test_find_similar
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2926547Z PASSED tests/test_roadmap.py::test_unknown_work_item
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2926821Z PASSED tests/test_validation.py::test_valid_payload
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2927133Z PASSED tests/test_validation.py::test_invalid_payload_reports_path
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2927469Z PASSED tests/test_validation.py::test_missing_required_field
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2927812Z PASSED tests/test_validation.py::test_empty_schema_accepts_anything
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2928126Z PASSED tests/test_validation.py::test_trust_labels
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2928400Z PASSED tests/test_workflow.py::test_end_to_end_success
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2928681Z PASSED tests/test_workflow.py::test_retry_then_fail
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2928999Z PASSED tests/test_workflow.py::test_partial_failure_cancels_dependents
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2929336Z PASSED tests/test_workflow.py::test_approval_pause_and_resume
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2929660Z PASSED tests/test_workflow.py::test_rejected_approval_fails_task
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2929959Z PASSED tests/test_workflow.py::test_cancel_workflow
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2930240Z PASSED tests/test_workflow.py::test_idempotent_invocation
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2930548Z PASSED tests/test_workflow.py::test_workflow_events_recorded
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2931031Z SKIPPED [1] tests/distributed/test_abac.py:64: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2931669Z SKIPPED [1] tests/distributed/test_abac.py:90: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2932308Z SKIPPED [1] tests/distributed/test_abac.py:118: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2932945Z SKIPPED [1] tests/distributed/test_abac.py:136: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2933557Z SKIPPED [1] tests/distributed/test_abac.py:170: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2934171Z SKIPPED [1] tests/distributed/test_abac.py:197: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2934794Z SKIPPED [1] tests/distributed/test_abac.py:209: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2935540Z SKIPPED [1] tests/distributed/test_abac.py:224: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2936241Z SKIPPED [1] tests/distributed/test_abac.py:235: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2936969Z SKIPPED [1] tests/distributed/test_abac.py:248: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2937582Z SKIPPED [1] tests/distributed/test_abac.py:262: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2938237Z SKIPPED [1] tests/distributed/test_access_context.py:155: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2938926Z SKIPPED [1] tests/distributed/test_access_context.py:162: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2939598Z SKIPPED [1] tests/distributed/test_access_context.py:179: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2940272Z SKIPPED [1] tests/distributed/test_access_context.py:188: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2940941Z SKIPPED [1] tests/distributed/test_access_context.py:218: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2941609Z SKIPPED [1] tests/distributed/test_access_context.py:234: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2942281Z SKIPPED [1] tests/distributed/test_admin_console.py:49: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2942943Z SKIPPED [1] tests/distributed/test_admin_console.py:102: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2943616Z SKIPPED [1] tests/distributed/test_admin_console.py:113: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2944281Z SKIPPED [1] tests/distributed/test_admin_console.py:131: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2944915Z SKIPPED [2] tests/distributed/test_admin_console_browser.py:70: playwright not installed; runs in CI job admin-ui-smoke
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2945552Z SKIPPED [1] tests/distributed/test_approval_grants.py:224: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2946337Z SKIPPED [1] tests/distributed/test_approval_grants.py:232: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2947014Z SKIPPED [1] tests/distributed/test_audit_anchor.py:43: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2947675Z SKIPPED [1] tests/distributed/test_audit_anchor.py:56: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2948332Z SKIPPED [1] tests/distributed/test_audit_anchor.py:69: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2948981Z SKIPPED [1] tests/distributed/test_audit_anchor.py:85: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2949640Z SKIPPED [1] tests/distributed/test_audit_anchor.py:106: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2950304Z SKIPPED [1] tests/distributed/test_audit_anchor.py:128: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2950973Z SKIPPED [5] tests/distributed/test_authz_escalation.py:28: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2951653Z SKIPPED [2] tests/distributed/test_authz_escalation.py:36: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2952446Z SKIPPED [1] tests/distributed/test_authz_escalation.py:42: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2953119Z SKIPPED [2] tests/distributed/test_authz_escalation.py:58: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2953974Z SKIPPED [1] tests/distributed/test_authz_escalation.py:78: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2954650Z SKIPPED [1] tests/distributed/test_authz_escalation.py:87: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2955337Z SKIPPED [1] tests/distributed/test_cluster_processes.py:48: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2956030Z SKIPPED [1] tests/distributed/test_cluster_processes.py:107: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2956823Z SKIPPED [1] tests/distributed/test_cluster_processes.py:157: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2957536Z SKIPPED [2] tests/distributed/test_cluster_processes.py:174: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2958233Z SKIPPED [1] tests/distributed/test_cluster_processes.py:207: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2958918Z SKIPPED [1] tests/distributed/test_cluster_processes.py:236: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2959600Z SKIPPED [1] tests/distributed/test_cluster_processes.py:256: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2960286Z SKIPPED [1] tests/distributed/test_cluster_processes.py:295: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2960971Z SKIPPED [1] tests/distributed/test_cluster_processes.py:318: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2961657Z SKIPPED [1] tests/distributed/test_cluster_processes.py:330: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2962340Z SKIPPED [1] tests/distributed/test_core_inproc.py:93: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2963001Z SKIPPED [1] tests/distributed/test_core_inproc.py:127: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2963657Z SKIPPED [1] tests/distributed/test_core_inproc.py:152: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2964307Z SKIPPED [1] tests/distributed/test_core_inproc.py:205: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2964956Z SKIPPED [1] tests/distributed/test_core_inproc.py:233: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2965612Z SKIPPED [1] tests/distributed/test_core_inproc.py:260: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2966339Z SKIPPED [1] tests/distributed/test_core_inproc.py:287: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2966997Z SKIPPED [1] tests/distributed/test_core_inproc.py:317: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2967646Z SKIPPED [1] tests/distributed/test_core_inproc.py:330: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2968293Z SKIPPED [1] tests/distributed/test_core_inproc.py:351: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2969067Z SKIPPED [1] tests/distributed/test_core_inproc.py:369: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2969733Z SKIPPED [1] tests/distributed/test_core_inproc.py:392: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2970489Z SKIPPED [1] tests/distributed/test_core_inproc.py:414: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2971141Z SKIPPED [1] tests/distributed/test_core_inproc.py:443: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2971782Z SKIPPED [1] tests/distributed/test_core_inproc.py:460: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2972425Z SKIPPED [1] tests/distributed/test_core_inproc.py:478: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2973063Z SKIPPED [1] tests/distributed/test_core_inproc.py:594: multi-coordinator quota race needs PostgreSQL row locking semantics
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2973701Z SKIPPED [1] tests/distributed/test_core_inproc.py:591: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2974332Z SKIPPED [1] tests/distributed/test_core_inproc.py:608: multi-coordinator quota race needs PostgreSQL row locking semantics
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2974954Z SKIPPED [1] tests/distributed/test_core_inproc.py:602: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2975573Z SKIPPED [1] tests/distributed/test_core_inproc.py:624: multi-coordinator quota race needs PostgreSQL row locking semantics
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2976268Z SKIPPED [1] tests/distributed/test_core_inproc.py:621: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2976900Z SKIPPED [1] tests/distributed/test_core_inproc.py:634: multi-coordinator quota race needs PostgreSQL row locking semantics
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2977525Z SKIPPED [1] tests/distributed/test_core_inproc.py:631: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2978179Z SKIPPED [1] tests/distributed/test_core_inproc.py:645: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2978830Z SKIPPED [8] tests/distributed/test_core_inproc.py:687: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2979477Z SKIPPED [1] tests/distributed/test_core_inproc.py:704: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2980128Z SKIPPED [1] tests/distributed/test_core_inproc.py:727: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2980778Z SKIPPED [1] tests/distributed/test_core_inproc.py:746: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2981432Z SKIPPED [1] tests/distributed/test_core_inproc.py:780: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2982088Z SKIPPED [1] tests/distributed/test_core_inproc.py:802: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2982737Z SKIPPED [1] tests/distributed/test_core_inproc.py:828: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2983386Z SKIPPED [1] tests/distributed/test_core_inproc.py:856: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2984033Z SKIPPED [1] tests/distributed/test_core_inproc.py:877: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2984832Z SKIPPED [1] tests/distributed/test_core_inproc.py:899: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2985490Z SKIPPED [1] tests/distributed/test_core_inproc.py:922: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2986333Z SKIPPED [1] tests/distributed/test_core_inproc.py:935: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2986996Z SKIPPED [1] tests/distributed/test_core_inproc.py:944: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2987643Z SKIPPED [1] tests/distributed/test_core_inproc.py:972: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2988298Z SKIPPED [1] tests/distributed/test_core_inproc.py:1014: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2988964Z SKIPPED [1] tests/distributed/test_core_inproc.py:1019: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2989627Z SKIPPED [1] tests/distributed/test_core_inproc.py:1028: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2990356Z SKIPPED [1] tests/distributed/test_domain_inproc.py:117: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2991024Z SKIPPED [1] tests/distributed/test_domain_inproc.py:156: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2991687Z SKIPPED [1] tests/distributed/test_domain_inproc.py:173: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2992349Z SKIPPED [1] tests/distributed/test_domain_inproc.py:215: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2993017Z SKIPPED [1] tests/distributed/test_domain_inproc.py:232: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2993686Z SKIPPED [1] tests/distributed/test_domain_inproc.py:255: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2994348Z SKIPPED [1] tests/distributed/test_domain_inproc.py:295: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2995008Z SKIPPED [1] tests/distributed/test_domain_inproc.py:335: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2995666Z SKIPPED [1] tests/distributed/test_domain_inproc.py:369: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2996406Z SKIPPED [1] tests/distributed/test_domain_inproc.py:382: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2997078Z SKIPPED [1] tests/distributed/test_domain_inproc.py:405: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2997749Z SKIPPED [1] tests/distributed/test_domain_inproc.py:418: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2998407Z SKIPPED [1] tests/distributed/test_dr_drill.py:118: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2999067Z SKIPPED [1] tests/distributed/test_http_site_scope.py:33: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.2999728Z SKIPPED [19] tests/distributed/test_limits.py:39: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3000363Z SKIPPED [1] tests/distributed/test_limits.py:58: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3000990Z SKIPPED [5] tests/distributed/test_limits.py:70: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3001745Z SKIPPED [1] tests/distributed/test_limits.py:80: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3002379Z SKIPPED [1] tests/distributed/test_limits.py:89: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3003117Z SKIPPED [1] tests/distributed/test_limits.py:99: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3003747Z SKIPPED [5] tests/distributed/test_limits.py:116: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3004386Z SKIPPED [1] tests/distributed/test_limits.py:127: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3005018Z SKIPPED [1] tests/distributed/test_limits.py:138: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3005655Z SKIPPED [1] tests/distributed/test_limits.py:169: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3006376Z SKIPPED [1] tests/distributed/test_limits.py:185: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3007019Z SKIPPED [1] tests/distributed/test_limits.py:198: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3007650Z SKIPPED [1] tests/distributed/test_limits.py:208: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3008284Z SKIPPED [1] tests/distributed/test_limits.py:215: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3008910Z SKIPPED [1] tests/distributed/test_limits.py:228: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3009545Z SKIPPED [1] tests/distributed/test_limits.py:242: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3010167Z SKIPPED [1] tests/distributed/test_limits.py:261: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3010770Z SKIPPED [1] tests/distributed/test_limits.py:333: concurrent submit race needs PostgreSQL READ COMMITTED semantics
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3011369Z SKIPPED [1] tests/distributed/test_limits.py:331: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3011970Z SKIPPED [1] tests/distributed/test_limits.py:342: concurrent submit race needs PostgreSQL READ COMMITTED semantics
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3012598Z SKIPPED [1] tests/distributed/test_limits.py:339: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3013186Z SKIPPED [1] tests/distributed/test_limits.py:350: concurrent submit race needs PostgreSQL READ COMMITTED semantics
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3013775Z SKIPPED [1] tests/distributed/test_limits.py:348: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3014397Z SKIPPED [1] tests/distributed/test_limits.py:356: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3015029Z SKIPPED [1] tests/distributed/test_limits.py:372: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3015657Z SKIPPED [1] tests/distributed/test_limits.py:391: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3016369Z SKIPPED [1] tests/distributed/test_limits.py:401: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3017024Z SKIPPED [1] tests/distributed/test_limits.py:425: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3017828Z SKIPPED [1] tests/distributed/test_mtls_workload_identity.py:147: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3018549Z SKIPPED [1] tests/distributed/test_mtls_workload_identity.py:176: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3019363Z SKIPPED [1] tests/distributed/test_mtls_workload_identity.py:181: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3020076Z SKIPPED [1] tests/distributed/test_mtls_workload_identity.py:189: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3020778Z SKIPPED [1] tests/distributed/test_mtls_workload_identity.py:228: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3021484Z SKIPPED [1] tests/distributed/test_observability_scope.py:59: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3022193Z SKIPPED [1] tests/distributed/test_observability_scope.py:78: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3022894Z SKIPPED [1] tests/distributed/test_observability_scope.py:88: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3023607Z SKIPPED [1] tests/distributed/test_observability_scope.py:104: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3024306Z SKIPPED [1] tests/distributed/test_observability_scope.py:122: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3024988Z SKIPPED [1] tests/distributed/test_scenarios.py:154: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3025637Z SKIPPED [1] tests/distributed/test_scenarios.py:252: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3026394Z SKIPPED [1] tests/distributed/test_scenarios.py:271: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3027057Z SKIPPED [1] tests/distributed/test_scenarios.py:377: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3027755Z SKIPPED [1] tests/distributed/test_site_scope_consistency.py:47: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3028463Z SKIPPED [1] tests/distributed/test_site_scope_consistency.py:65: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3029167Z SKIPPED [1] tests/distributed/test_site_scope_consistency.py:92: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3029871Z SKIPPED [1] tests/distributed/test_site_scope_consistency.py:115: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3030582Z SKIPPED [1] tests/distributed/test_site_scope_consistency.py:127: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3031298Z SKIPPED [1] tests/distributed/test_site_scope_consistency.py:143: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3032009Z SKIPPED [1] tests/distributed/test_site_scope_consistency.py:163: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3032698Z FAILED tests/distributed/test_sqlite_fence.py::test_heartbeating_holder_is_busy_not_frozen - assert 3393 is None
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3032791Z  +  where 3393 = check_once()
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3033024Z  +    where check_once = <uao.store.sqlite_fence.StalledWriterFence object at 0x7f1a432c3c50>.check_once
+tests (py3.14)	Test suite	2026-12-16T12:53:38.3033167Z 1 failed, 388 passed, 192 skipped, 1 warning in 245.10s (0:04:05)
+tests (py3.14)	Test suite	2026-12-16T12:53:38.4350132Z ##[error]Process completed with exit code 1.

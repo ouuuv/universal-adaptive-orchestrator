@@ -1,0 +1,36 @@
+.s.sFs.s.s                                                               [100%]
+=================================== FAILURES ===================================
+_ test_installation_wide_view_needs_an_unrestricted_platform_principal[sqlite] _
+
+api = (<starlette.testclient.TestClient object at 0x7faf01121590>, {'Authorization': 'Bearer uaot_Cray7MirWSFJQY-V1gY2uHgfFzhJQeXMy8TP14IPFWU'}, <function api.<locals>.who at 0x7faf00f759b0>)
+
+    def test_installation_wide_view_needs_an_unrestricted_platform_principal(api):
+        client, admin, who = api
+        monitor = who("*", ["monitor"])                            # the Prometheus identity (ADR-0032)
+        for h in (admin, monitor, who("*", ["viewer"])):
+            r = client.get("/v1/metrics", headers=h)
+            assert r.status_code == 200
+            assert 'uao_metrics_scope{scope="platform"} 1' in r.text
+            assert _total(r.text, "uao_workflows") == 8 and "uao_outbox_pending" in r.text
+            c = client.get("/v1/cluster", headers=h)
+            assert c.status_code == 200 and "partitions" in c.json()
+    
+        restricted = who("*", ["monitor"], sites=["plant1"])     # platform principal with a site restriction
+>       assert client.get("/v1/cluster", headers=restricted).status_code == 403
+E       AssertionError: assert 200 == 403
+E        +  where 200 = <Response [200 OK]>.status_code
+E        +    where <Response [200 OK]> = get('/v1/cluster', headers={'Authorization': 'Bearer uaot_15NzM7DBPWnnFtqqIEsqxfJyT9IfAYDUPZBoB-YqrHA'})
+E        +      where get = <starlette.testclient.TestClient object at 0x7faf01121590>.get
+
+tests/distributed/test_observability_scope.py:100: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to {tmp}
+=============================== warnings summary ===============================
+../../../../tmp/v/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /tmp/v/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/distributed/test_observability_scope.py::test_installation_wide_view_needs_an_unrestricted_platform_principal[sqlite]
+1 failed, 4 passed, 5 skipped, 1 warning in 1.45s

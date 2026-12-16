@@ -11,7 +11,8 @@ executes the plans. Each UI action is checked through the API, not only on scree
 * create an entity in the enterprise model, change its state, read its history;
   the entity name is an HTML payload, which must render as text and never run;
 * verify the audit chain;
-* a tenant viewer sees only its own tenant and nothing of other tenants.
+* a tenant viewer sees only its own tenant and nothing of other tenants, and is refused the
+  installation-wide cluster view (ADR-0032).
 
 No page errors and no CSP violations are allowed. Without Playwright the test skips, unless
 ``UAO_REQUIRE_BROWSER=1`` (CI job ``admin-ui-smoke``), where it fails instead.
@@ -208,6 +209,10 @@ def test_admin_console_smoke_on_the_real_api(browser, make_cluster, tmp_path):
     expect(page.get_by_test_id("workflows")).to_have_text("Nothing to show.")
     page.goto(url + "/admin#nodes")
     expect(page.get_by_test_id("nodes")).not_to_contain_text("w1")
+    # the installation-wide cluster view is refused to a tenant viewer (P08-004 / ADR-0032)
+    page.goto(url + "/admin#overview")
+    expect(page.get_by_test_id("cluster-denied")).to_contain_text("403")
+    expect(page.get_by_test_id("replicas")).to_have_count(0)
     _shot(page, tmp_path, "viewer")
 
     assert not problems, problems

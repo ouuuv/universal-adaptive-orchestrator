@@ -1,0 +1,86 @@
+Fs.sFs.sFs                                                               [100%]
+=================================== FAILURES ===================================
+___ test_tenant_readers_get_only_their_tenant_and_no_infrastructure[sqlite] ____
+
+api = (<starlette.testclient.TestClient object at 0x7fc635af38c0>, {'Authorization': 'Bearer uaot_hJ0gZ-r-iG8Am7Ga7_2QUmL6uyCGQGILj350GJaKO2I'}, <function api.<locals>.who at 0x7fc6358e4930>)
+
+    def test_tenant_readers_get_only_their_tenant_and_no_infrastructure(api):
+        client, _, who = api
+        for roles in READERS:                                    # a tenant admin is a tenant reader too
+            h = who("acme", roles)
+            r = client.get("/v1/metrics", headers=h)
+            assert r.status_code == 200, (roles, r.text)
+            assert 'uao_metrics_scope{scope="tenant",tenant="acme"} 1' in r.text
+            assert _total(r.text, "uao_workflows") == 3, roles     # not 8: beta's five are invisible
+            assert _total(r.text, "uao_tasks") == 3, roles
+            assert all('tenant="acme"' in k for k in _series(r.text, "uao_workflows"))
+            for infra in ("uao_nodes", "uao_outbox_pending", "uao_dead_letters", "uao_partitions_owned",
+                          "uao_coordinator_"):
+                assert infra not in r.text, (roles, infra)
+>           assert client.get("/v1/cluster", headers=h).status_code == 403, roles
+E           AssertionError: ['viewer']
+E           assert 200 == 403
+E            +  where 200 = <Response [200 OK]>.status_code
+E            +    where <Response [200 OK]> = get('/v1/cluster', headers={'Authorization': 'Bearer uaot_3CJPy0OkiGikL_-d7BJ2D0txLKApDvcQFmpA9qGb6DU'})
+E            +      where get = <starlette.testclient.TestClient object at 0x7fc635af38c0>.get
+
+tests/distributed/test_observability_scope.py:72: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to {tmp}
+_ test_installation_wide_view_needs_an_unrestricted_platform_principal[sqlite] _
+
+api = (<starlette.testclient.TestClient object at 0x7fc627621950>, {'Authorization': 'Bearer uaot_3PUw6vOhnOss1JzqirmoRyJ2S4lF6UCuPywUidSJkMM'}, <function api.<locals>.who at 0x7fc62766df30>)
+
+    def test_installation_wide_view_needs_an_unrestricted_platform_principal(api):
+        client, admin, who = api
+        monitor = who("*", ["monitor"])                            # the Prometheus identity (ADR-0032)
+        for h in (admin, monitor, who("*", ["viewer"])):
+            r = client.get("/v1/metrics", headers=h)
+            assert r.status_code == 200
+            assert 'uao_metrics_scope{scope="platform"} 1' in r.text
+            assert _total(r.text, "uao_workflows") == 8 and "uao_outbox_pending" in r.text
+            c = client.get("/v1/cluster", headers=h)
+            assert c.status_code == 200 and "partitions" in c.json()
+    
+        restricted = who("*", ["monitor"], sites=["plant1"])     # platform principal with a site restriction
+>       assert client.get("/v1/cluster", headers=restricted).status_code == 403
+E       AssertionError: assert 200 == 403
+E        +  where 200 = <Response [200 OK]>.status_code
+E        +    where <Response [200 OK]> = get('/v1/cluster', headers={'Authorization': 'Bearer uaot_eNBpR3R_xHrNYAe-D0ujV5FXwnMW_hMJdU51tmz2E0I'})
+E        +      where get = <starlette.testclient.TestClient object at 0x7fc627621950>.get
+
+tests/distributed/test_observability_scope.py:100: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to {tmp}
+__________ test_other_roles_and_anonymous_callers_are_refused[sqlite] __________
+
+api = (<starlette.testclient.TestClient object at 0x7fc6358feea0>, {'Authorization': 'Bearer uaot_U--1c1D0tGhZgpH9ZV_54MWTj9hsYMCZLC2hqmFGcIM'}, <function api.<locals>.who at 0x7fc62757e140>)
+
+    def test_other_roles_and_anonymous_callers_are_refused(api):
+        client, _, who = api
+        assert client.get("/v1/metrics").status_code == 401
+        assert client.get("/v1/cluster").status_code == 401
+        for roles in (["submitter"], ["approver"], ["steward"]):
+            h = who("acme", roles)
+            assert client.get("/v1/metrics", headers=h).status_code == 403, roles
+>           assert client.get("/v1/cluster", headers=h).status_code == 403, roles
+E           AssertionError: ['submitter']
+E           assert 200 == 403
+E            +  where 200 = <Response [200 OK]>.status_code
+E            +    where <Response [200 OK]> = get('/v1/cluster', headers={'Authorization': 'Bearer uaot_0w8FV85sBCexYV8CvHE7EJ5bMlrN1rDCXLm2l2Dvx6Y'})
+E            +      where get = <starlette.testclient.TestClient object at 0x7fc6358feea0>.get
+
+tests/distributed/test_observability_scope.py:129: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  uao.server:server.py:67 bootstrap admin token written to {tmp}
+=============================== warnings summary ===============================
+../../../../tmp/v/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /tmp/v/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/distributed/test_observability_scope.py::test_tenant_readers_get_only_their_tenant_and_no_infrastructure[sqlite]
+FAILED tests/distributed/test_observability_scope.py::test_installation_wide_view_needs_an_unrestricted_platform_principal[sqlite]
+FAILED tests/distributed/test_observability_scope.py::test_other_roles_and_anonymous_callers_are_refused[sqlite]
+3 failed, 2 passed, 5 skipped, 1 warning in 1.27s
