@@ -1,0 +1,24 @@
+# UAO-P00-001 — closure evidence
+
+- **Criterion:** "an approved charter defining the vision, boundaries and non-guaranteed promises".
+- **Content:** `docs/02_PRODUCT_CHARTER_REQUIREMENTS.md`
+  - §1 executive summary;
+  - §2 vision, mission and the realistic promise;
+  - §3 definitions;
+  - §4 non-negotiable principles;
+  - §5 users and stakeholders;
+  - §6.1 in scope and §6.2 out of scope (not an automatic promise).
+- **Approval:**
+  - A-1 in `roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md`: §1–§6 approved; FR/NFR are not approved automatically.
+  - Explicit closure: item 1 of `roadmap/decisions/2026-12-17_OWNER_DIRECTIVE_POST_a1c5ed7.md`.
+- **Hard dependencies:** none (active and baseline).
+- **Hashes:** `roadmap/decisions/P00-001_CHARTER_APPROVAL.sha256`
+  - §1–§6 text: `9f06386d9d2b8274460499eb168becb330f57862fb6760bf251fb4628af032da`.
+  - Whole file: `931d81295c1e54103932db9df00e77fc84252075d4aafe6e07396ad7e6239e98`, identical to the baseline (`spec/baseline/UNPACKED_SHA256SUMS`).
+- **Tests:** `tests/test_governance_records.py` (`test_governance_records.log`).
+  - Positive: hash pinned; status DONE/100 with both records; exactly one item carries this change id.
+  - Negative:
+    - an edit inside §1–§6 changes the hash, while an edit in §7 does not (the FR/NFR stay outside the approval);
+    - the builder refuses DONE with less than 100 %, without evidence, or with a missing evidence path;
+    - with the status change reverted, the P00-001 test fails (`negative-before-status-change.log`).
+- **Limit:** the approval covers §1–§6 only. Dependents P00-002, P00-003 and P01-001 are unblocked; they are started in their own PRs and not closed here.

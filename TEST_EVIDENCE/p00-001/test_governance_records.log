@@ -1,0 +1,13 @@
+.........                                                                [100%]
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_governance_records.py::test_approved_charter_sections_are_unchanged
+PASSED tests/test_governance_records.py::test_an_edit_inside_sections_1_to_6_changes_the_pinned_hash_and_one_after_does_not
+PASSED tests/test_governance_records.py::test_p00_001_done_with_both_decision_records_and_nothing_else_closed_by_them
+PASSED tests/test_governance_records.py::test_builder_accepts_valid_done_and_ignores_open_items
+PASSED tests/test_governance_records.py::test_builder_refuses_done_without_valid_evidence[upd0-percent_complete 100]
+PASSED tests/test_governance_records.py::test_builder_refuses_done_without_valid_evidence[upd1-DONE without evidence]
+PASSED tests/test_governance_records.py::test_builder_refuses_done_without_valid_evidence[upd2-DONE without evidence]
+PASSED tests/test_governance_records.py::test_builder_refuses_done_without_valid_evidence[upd3-evidence path does not exist: docs/missing.md]
+PASSED tests/test_governance_records.py::test_builder_refuses_done_without_valid_evidence[upd4-evidence path does not exist: tests/nope.py]
+9 passed in 0.02s

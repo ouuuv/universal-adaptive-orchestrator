@@ -141,6 +141,17 @@ additions:
 # Status updates (with evidence). Only items with reproducible evidence move.
 # ---------------------------------------------------------------------------
 status_updates:
+  - work_id: UAO-P00-001
+    change_id: ST-OWNER-2026-12-17-P00-001
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-17"
+    evidence:
+      - "docs/02_PRODUCT_CHARTER_REQUIREMENTS.md §1–§6 (vision, mission and realistic promise §2, definitions §3, principles §4, users §5, scope and out of scope §6); sha256 of §1–§6 9f06386d…f032da, whole file 931d8129…6239e98 = baseline"
+      - "roadmap/decisions/2026-12-16_CR-0006-D1_OWNER_DECISIONS.md (A-1: §1–§6 approved as charter and boundaries; FR/NFR not approved automatically)"
+      - "roadmap/decisions/2026-12-17_OWNER_DIRECTIVE_POST_a1c5ed7.md (item 1: owner explicitly approves closure)"
+      - "roadmap/decisions/P00-001_CHARTER_APPROVAL.sha256 pinned and checked by tests/test_governance_records.py"
+      - "hard dependencies: none"
   - work_id: UAO-P03-101
     change_id: ST-P1-P03-101
     status: DONE
