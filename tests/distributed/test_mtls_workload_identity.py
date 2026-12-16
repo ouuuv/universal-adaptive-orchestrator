@@ -83,6 +83,12 @@ def pki(tmp_path):
         cert, key = issuer.issue(name, server=False)
         out[name] = _write(d / name, cert, key)
         out[name + "_fp"] = wi.cert_fingerprint(cert.public_bytes(serialization.Encoding.DER))
+
+    def issue_for(cn: str, *, issuer=ca) -> tuple[str, str]:
+        cert, key = issuer.issue(cn, server=False)
+        return _write(d / ("issued-" + cn.replace(":", "_")), cert, key)
+
+    out["issue_for"] = issue_for
     return out
 
 
@@ -180,18 +186,43 @@ def test_required_client_certificates_refuse_unbound_node_enrolment(tls_server, 
     assert _heartbeat(pki, url, node, pki["node_b"]).status_code == 200
 
 
-def test_unbound_legacy_node_is_bound_on_first_mtls_reregistration(tls_server, pki):
+def test_unbound_legacy_node_is_bound_only_to_a_certificate_naming_it(tls_server, pki):
     url, admin = tls_server()
     node = _register(pki, url, _enroll(pki, url, admin), None).json()   # TLS without a client cert
     assert _heartbeat(pki, url, node, None).status_code == 200            # unbound: token alone still works
-    again = _call(pki, url, "POST", "/v1/nodes/register", token=node["token"], cert=pki["node_a"],
+
+    # Review finding on #26: a stolen unbound token plus *any* certificate from the node CA used to bind
+    # the credential to the thief's certificate and lock the real node out. Now refused.
+    hijack = _call(pki, url, "POST", "/v1/nodes/register", token=node["token"], cert=pki["node_a"],
+                   body={"info": {"name": "n"}})
+    assert hijack.status_code == 403, hijack.text
+    assert hijack.json()["error"]["detail"]["reason"] == "certificate_does_not_name_node"
+    assert _heartbeat(pki, url, node, None).status_code == 200            # still unbound, real node not locked out
+    assert _heartbeat(pki, url, node, pki["node_a"]).status_code == 200
+
+    # a certificate whose CN is the node_id binds the credential
+    own = pki["issue_for"](node["node_id"])
+    again = _call(pki, url, "POST", "/v1/nodes/register", token=node["token"], cert=own,
                   body={"info": {"name": "n"}})
     assert again.status_code == 200, again.text
     assert _heartbeat(pki, url, node, None).status_code == 403            # now bound
-    assert _heartbeat(pki, url, node, pki["node_b"]).status_code == 403
-    assert _heartbeat(pki, url, node, pki["node_a"]).status_code == 200
-    assert any(r["action"] == "node.certificate_bound" and r["resource_id"] == node["node_id"]
-               for r in _audit(pki, url, admin))
+    assert _heartbeat(pki, url, node, pki["node_a"]).status_code == 403
+    assert _heartbeat(pki, url, node, own).status_code == 200
+    rows = _audit(pki, url, admin)
+    refused = [r for r in rows if r["action"] == "node.certificate_bind_refused"]
+    assert len(refused) == 1 and refused[0]["resource_id"] == node["node_id"]
+    assert json.loads(refused[0]["detail_json"])["cert_sha256"] == pki["node_a_fp"]
+    assert any(r["action"] == "node.certificate_bound" and r["resource_id"] == node["node_id"] for r in rows)
+    assert _call(pki, url, "GET", "/v1/audit/verify", token=admin).json()["ok"] is True
+
+
+def test_cert_names_from_parsed_peer_certificate():
+    parsed = {"subject": ((("countryName", "SA"),), (("commonName", "node_abc"),)),
+              "subjectAltName": (("DNS", "n1.example"), ("URI", "uao://node/x"), ("IP Address", "10.0.0.1"))}
+    names = wi.cert_names(parsed)
+    assert names == ("node_abc", "n1.example", "uao://node/x")
+    assert wi.names_node(names, "node_abc") and not wi.names_node(names, "node_ab") and not wi.names_node((), "")
+    assert wi.cert_names(None) == () and wi.cert_names({}) == ()
 
 
 def test_worker_process_runs_a_workflow_over_mtls(tls_server, pki, tmp_path):
