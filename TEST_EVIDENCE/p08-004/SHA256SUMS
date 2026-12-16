@@ -1,4 +1,5 @@
-b19e74f2acb906340f3f02ebc956dea19f7a43f0a05137189def9dab46ebf8ad  ./observability-scope.md
+495b8865609f0061d6a91fdf39fb270713e64c4929af765f076df75c87181dc4  ./observability-scope.md
+8cf59eb841b69e01a663cd8ea698baa8296bbbd0b9b810e7341c77770329de65  ./raw/ci/run-49800413563-tests-py3.14-failed.log
 8c8d56ef5229f32be2cf3d930261c8bec0f5b7a5df8c9cfdcb984c3ef189d142  ./raw/full-suite-sqlite-py3.14.junit.xml
 65d2428150a309aa5026d3f1c4bf5e39cf1416769e15f0a7aec2bf8a922c01ff  ./raw/observability-scope/after-fix.log
 04dea6ad1278e29484b1445d270bca68dcfb2c55d19020d250fa96d2746b1365  ./raw/observability-scope/m0-before-fix-main-code.log

@@ -57,3 +57,16 @@ ADR-0010), not a cross-tenant leak. It stays recorded under P08-001.
 - `*` principals with non-admin roles list every tenant in list endpoints, while `get_workflow` for
   another tenant returns 404 to them. Inconsistent but not a tenant-principal leak; follow-up under P08-004.
 - Behaviour change: scrapers using a tenant token now see their tenant only; use a `*` monitor principal.
+
+## CI flake on the first head (`522ed80`), recorded, not hidden
+- Run 49800413563, job `tests (py3.14)`: `tests/distributed/test_sqlite_fence.py::test_heartbeating_holder_is_busy_not_frozen`
+  failed (`raw/ci/run-49800413563-tests-py3.14-failed.log`). The other 7 required checks passed on the same head,
+  including `tests (py3.12)` running the same test.
+- The fence log says `held the write lock for 5.1s without a heartbeat for 4.4s (stall=1.0s)` inside a loop
+  bounded at 2.0s: the test process itself was not scheduled for about 4.4s on the runner. In this test
+  the observer and the "heartbeater" are the same thread, so a pause of the test process looks like a
+  silent holder. In production the holder heartbeats from its own thread every `stall/4`.
+- Not related to this change: `src/uao/store/sqlite_fence.py` and the test are unchanged since `a8558ae`.
+- Residual risk kept open: a pause of the whole host longer than the stall can make the fence kill a
+  live SQLite writer (availability cost; fencing tokens keep correctness, ADR-0024). Tracked in
+  `EXECUTION_STATUS.md` open risks. The failed job was re-run once (attempt 2 of run 49800413563): all jobs passed. The final head gets a fresh full CI run.
