@@ -118,8 +118,8 @@ status_updates:
       - "tests/distributed/test_core_inproc.py::test_stale_report_after_reclaim_is_stored_but_not_applied"
   - work_id: UAO-P06-103
     change_id: ST-P1-P06-103
-    status: IN_PROGRESS
-    percent_complete: 95
+    status: DONE
+    percent_complete: 100
     updated_at: "2026-12-16"
     evidence:
       - "tests/distributed/test_cluster_processes.py::test_node_drain_upgrade_and_deregister (separate processes; audit chain entries + verify)"
@@ -131,7 +131,7 @@ status_updates:
       - "tests/security/test_sandbox.py::test_declared_task_memory_reservation_is_an_os_limit_in_the_sandbox"
       - "TEST_EVIDENCE/p06-103/node-runtime-resources.md"
       - "not covered: cgroup CPU-share limits; OS memory limit applies to sandboxed process connectors only (ADR-0029)"
-      - "acceptance tests pass; stays IN_PROGRESS until dependency UAO-P08-101 is DONE"
+      - "ARCHITECTURE_DECISIONS/0030-node-workload-identity-mtls.md (mTLS-bound node identity)"
   - work_id: UAO-P06-104
     change_id: ST-P1-P06-104
     status: DONE
@@ -299,13 +299,19 @@ status_updates:
       - "SQLite + PostgreSQL 16; plant is a simulator"
   - work_id: UAO-P08-101
     change_id: ST-P3-P08-101
-    status: IN_PROGRESS
-    percent_complete: 80
-    updated_at: "2026-12-13"
+    status: DONE
+    percent_complete: 100
+    updated_at: "2026-12-16"
     evidence:
       - "tests/distributed/test_abac.py (site scope, classification/clearance, export, site-scoped OT approvals)"
+      - "tests/distributed/test_core_inproc.py::test_tenant_isolation_and_role_checks"
+      - "tests/distributed/test_authz_escalation.py (forged node identity reproduced and fixed; node vs user powers)"
+      - "tests/distributed/test_mtls_workload_identity.py (mTLS-bound node credentials, real TLS server and worker processes)"
+      - "tests/distributed/test_access_context.py, test_http_site_scope.py, test_site_scope_consistency.py"
+      - "ARCHITECTURE_DECISIONS/0030-node-workload-identity-mtls.md; site filter on listings closed by ADR-0025"
+      - "TEST_EVIDENCE/p08-101/escalation-and-mtls.md"
       - "SQLite + PostgreSQL 16"
-      - "open: workload identity for nodes beyond bearer tokens (no mTLS), site filter on workflow/task listings"
+      - "not covered: CRL/OCSP, automatic certificate rotation; baseline rows UAO-P08-001/UAO-P08-004 are still NOT_STARTED"
   - work_id: UAO-P08-103
     change_id: ST-P3-P08-103
     status: DONE

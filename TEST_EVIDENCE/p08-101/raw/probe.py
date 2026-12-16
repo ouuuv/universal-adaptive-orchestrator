@@ -1,0 +1,30 @@
+import sys, tempfile
+sys.path.insert(0, ".")
+from inproc import Env
+from test_core_inproc import TWO_STEPS
+d = tempfile.mkdtemp(); env = Env(f"sqlite:///{d}/s.db"); cp = env.cp
+cp.create_tenant(env.admin, "beta", "Beta")
+def tryit(name, fn):
+    try: r = fn(); print("ALLOWED  ", name, "->", (r or {}).get("roles") if isinstance(r, dict) else r)
+    except Exception as e: print("refused  ", name, "->", type(e).__name__, str(e)[:90])
+scoped = cp.authenticate(cp.create_principal(env.admin, tenant_id="acme", name="sa", roles=["admin"], attrs={"sites": ["plant1"]})["token"])
+low = cp.authenticate(cp.create_principal(env.admin, tenant_id="acme", name="la", roles=["admin"], attrs={"clearance": "internal"})["token"])
+tryit("site-scoped admin creates UNSCOPED principal", lambda: cp.create_principal(scoped, tenant_id="acme", name="x", roles=["operator"]))
+tryit("site-scoped admin creates principal for plant2", lambda: cp.create_principal(scoped, tenant_id="acme", name="x", roles=["operator"], attrs={"sites": ["plant2"]}))
+tryit("internal-clearance admin creates secret clearance", lambda: cp.create_principal(low, tenant_id="acme", name="x", roles=["operator"], attrs={"clearance": "secret"}))
+tryit("internal-clearance admin creates no-clearance principal", lambda: cp.create_principal(low, tenant_id="acme", name="x", roles=["operator"]))
+beta_admin = env.user("beta", ["admin"])
+tryit("tenant admin revokes platform admin", lambda: cp.revoke_principal(beta_admin, env.admin.principal_id))
+tryit("tenant admin revokes self tenant? (self)", lambda: None)
+nid, node = env.node(tenant="acme")
+tryit("node submits workflow", lambda: cp.submit_workflow(node, {"goal": "g", "tenant_id": "acme", "steps": TWO_STEPS}))
+tryit("node creates principal", lambda: cp.create_principal(node, tenant_id="acme", name="x", roles=["viewer"]))
+tryit("node lists workflows", lambda: cp.list_workflows(node))
+op = env.user("acme", ["operator"])
+tryit("operator creates principal", lambda: cp.create_principal(op, tenant_id="acme", name="x", roles=["admin"]))
+tryit("operator sets quotas", lambda: cp.set_quotas(op, "acme", {"max_active_workflows": 1000}))
+tryit("beta admin sets acme quotas", lambda: cp.set_quotas(beta_admin, "acme", {"max_active_workflows": 0}))
+tryit("beta admin creates enrollment token for acme", lambda: cp.create_enrollment_token(beta_admin, pool="default", site="*", trust="standard", tenant_id="acme", labels=None))
+tryit("beta admin creates enrollment token for ALL tenants (*)", lambda: cp.create_enrollment_token(beta_admin, pool="default", site="*", trust="standard", tenant_id="*", labels=None))
+tryit("beta admin creates enrollment token trust=high", lambda: cp.create_enrollment_token(beta_admin, pool="default", site="*", trust="high", tenant_id="beta", labels=None))
+tryit("beta admin drains acme node", lambda: cp.node_admin(beta_admin, nid, "drain"))

@@ -1,0 +1,16 @@
+ALLOWED   site-scoped admin creates UNSCOPED principal -> ['operator']
+ALLOWED   site-scoped admin creates principal for plant2 -> ['operator']
+refused   internal-clearance admin creates secret clearance -> DistError attrs.clearance must be one of ['public', 'internal', 'confidential', 'restricted']
+ALLOWED   internal-clearance admin creates no-clearance principal -> ['operator']
+refused   tenant admin revokes platform admin -> Forbidden admin of the tenant required
+ALLOWED   tenant admin revokes self tenant? (self) -> None
+refused   node submits workflow -> Forbidden submitter role required
+refused   node creates principal -> Forbidden admin of the tenant required
+ALLOWED   node lists workflows -> []
+refused   operator creates principal -> Forbidden admin of the tenant required
+refused   operator sets quotas -> Forbidden admin required
+refused   beta admin sets acme quotas -> Forbidden admin required
+refused   beta admin creates enrollment token for acme -> Forbidden admin required
+refused   beta admin creates enrollment token for ALL tenants (*) -> Forbidden admin required
+ALLOWED   beta admin creates enrollment token trust=high -> None
+refused   beta admin drains acme node -> NotFound node not found

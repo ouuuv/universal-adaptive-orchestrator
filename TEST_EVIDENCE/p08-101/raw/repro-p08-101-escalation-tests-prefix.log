@@ -1,0 +1,10 @@
+FAILED tests/distributed/test_authz_escalation.py::test_admins_cannot_mint_node_or_unknown_principal_kinds[sqlite-node]
+FAILED tests/distributed/test_authz_escalation.py::test_admins_cannot_mint_node_or_unknown_principal_kinds[sqlite-Node]
+FAILED tests/distributed/test_authz_escalation.py::test_admins_cannot_mint_node_or_unknown_principal_kinds[sqlite-admin]
+FAILED tests/distributed/test_authz_escalation.py::test_admins_cannot_mint_node_or_unknown_principal_kinds[sqlite-]
+FAILED tests/distributed/test_authz_escalation.py::test_admins_cannot_mint_node_or_unknown_principal_kinds[sqlite-system]
+FAILED tests/distributed/test_authz_escalation.py::test_platform_owned_attributes_cannot_be_set_by_admins[sqlite-attrs0]
+FAILED tests/distributed/test_authz_escalation.py::test_platform_owned_attributes_cannot_be_set_by_admins[sqlite-attrs1]
+FAILED tests/distributed/test_authz_escalation.py::test_a_pre_existing_forged_node_principal_cannot_act_as_the_node[sqlite-beta]
+FAILED tests/distributed/test_authz_escalation.py::test_a_pre_existing_forged_node_principal_cannot_act_as_the_node[sqlite-acme]
+9 failed, 3 passed, 12 skipped in 0.44s

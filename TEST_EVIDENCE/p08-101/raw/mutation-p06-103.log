@@ -1,0 +1,4 @@
+=========================== short test summary info ============================
+FAILED tests/security/test_sandbox.py::test_declared_task_memory_reservation_is_an_os_limit_in_the_sandbox
+FAILED tests/distributed/test_limits.py::test_sandbox_memory_cap_takes_the_smaller_of_manifest_and_declared_demand
+2 failed, 117 deselected in 0.39s
