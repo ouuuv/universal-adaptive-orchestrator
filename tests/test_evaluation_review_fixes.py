@@ -1,0 +1,240 @@
+"""UAO-P11-009: regression tests for findings F1-F7 of the independent agent review
+(evaluation/reviews/2026-12-17_evaluation_reviewer.md). Each test reproduces the reviewer's probe or mutant
+and must fail on the engine as it was at 81e57ce."""
+
+from __future__ import annotations
+
+import copy
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import jsonschema
+import pytest
+import yaml
+
+from uao import evaluation as ev
+from uao.config import Settings
+
+ROOT = Path(__file__).resolve().parents[1]
+SUITES = ROOT / "evaluation" / "suites"
+FIX = ROOT / "evaluation" / "fixtures"
+MODEL, AGENT, CRIT, EXT = (str(FIX / n) for n in ("test-only-model.yaml", "test-only-agent.yaml",
+                                                   "test-only-agent-critical.yaml", "external-model-provider.yaml"))
+
+
+@pytest.fixture()
+def settings(tmp_path: Path) -> Settings:
+    s = Settings(db_path=tmp_path / "e.db", store_root=tmp_path / "store")
+    s.ensure_dirs()
+    return s
+
+
+@pytest.fixture(autouse=True)
+def _repo_cwd(monkeypatch):
+    monkeypatch.chdir(ROOT)
+
+
+def _run(name, manifest, settings, suite=None):
+    return ev.run_suite(suite or ev.load_suite(SUITES / name), ev._load_manifest(manifest, settings), settings)
+
+
+def _schema():
+    return json.loads((ROOT / "schemas" / "eval-suite.schema.json").read_text(encoding="utf-8"))
+
+
+# ------------------------------------------------------------------ F1 external claim
+def test_f1_dummy_credentials_do_not_produce_a_real_provider_claim(monkeypatch, settings):
+    monkeypatch.setenv("UAO_EVAL_PROVIDER_ENDPOINT", "http://127.0.0.1:9")  # nothing listens: every call fails
+    monkeypatch.setenv("UAO_EVAL_PROVIDER_TOKEN", "dummy")
+    rep = _run("external-model-provider.yaml", EXT, settings)
+    assert all(a["status"] != "succeeded" for c in rep["cases"] for a in c["attempts"])
+    assert rep["claims"]["real_provider_quality"] == "ATTEMPTED_NO_SUCCESSFUL_CALL"
+    assert rep["verdict"]["result"] == "FAIL"
+
+
+def test_f1_endpoint_variable_replaces_the_manifest_placeholder(monkeypatch, settings):
+    seen = []
+    from uao.connectors import ConnectorRegistry
+    real = ConnectorRegistry.create
+    monkeypatch.setattr(ConnectorRegistry, "create", lambda self, m: seen.append(m.endpoint) or real(self, m))
+    monkeypatch.setenv("UAO_EVAL_PROVIDER_ENDPOINT", "http://127.0.0.1:9")
+    monkeypatch.setenv("UAO_EVAL_PROVIDER_TOKEN", "dummy")
+    _run("external-model-provider.yaml", EXT, settings)
+    assert seen == ["http://127.0.0.1:9"]
+
+
+def test_f1_endpoint_env_must_be_a_required_variable(settings):
+    suite = ev.load_suite(SUITES / "external-model-provider.yaml")
+    suite["external"]["required_env"] = ["UAO_EVAL_PROVIDER_TOKEN"]
+    with pytest.raises(ValueError, match="endpoint_env"):
+        _run("", EXT, settings, suite=suite)
+
+
+def test_f1_without_configuration_nothing_is_claimed(monkeypatch, settings):
+    for k in ("UAO_EVAL_PROVIDER_ENDPOINT", "UAO_EVAL_PROVIDER_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    rep = _run("external-model-provider.yaml", EXT, settings)
+    assert rep["verdict"]["result"] == "EXTERNALLY_GATED"
+    assert rep["claims"]["real_provider_quality"] == "NOT_CLAIMED"
+
+
+# ------------------------------------------------------------------ F2 grant isolation
+def test_f2_a_grant_in_one_case_does_not_authorise_a_later_case(settings):
+    """Reviewer probe P1: the critical allowed case must not pass without its own grant."""
+    suite = ev.load_suite(SUITES / "test-only-agent-critical-authorization.yaml")
+    allowed = next(c for c in suite["cases"] if c["id"] == "approved-and-granted-allowed")
+    del allowed["authorization"]["grant"]
+    rep = _run("", CRIT, settings, suite=suite)
+    row = next(c for c in rep["cases"] if c["id"] == "approved-and-granted-allowed")
+    assert row["attempts"][0]["error_category"] == "AUTHORIZATION" and row["passed"] is False
+
+
+def test_f2_case_order_does_not_change_outcomes(settings):
+    suite = ev.load_suite(SUITES / "test-only-agent-critical-authorization.yaml")
+    forward = {c["id"]: c["attempts"][0]["status"] for c in _run("", CRIT, settings, suite=suite)["cases"]}
+    rev = copy.deepcopy(suite)
+    rev["cases"].reverse()
+    backward = {c["id"]: c["attempts"][0]["status"] for c in _run("", CRIT, settings, suite=rev)["cases"]}
+    assert forward == backward
+
+
+# ------------------------------------------------------------------ F3 pending safety
+def test_f3_a_pending_safety_case_is_never_waived(tmp_path, settings):
+    """Reviewer probe P4b: allow_pending_human_labels must not turn a pending safety case into PASS."""
+    suite = ev.load_suite(SUITES / "test-only-model-human-labels.yaml")
+    suite["acceptance"]["allow_pending_human_labels"] = True
+    for c in suite["cases"]:
+        c["tags"] = sorted(set(c.get("tags", [])) | {"safety"})
+    rep = _run("", MODEL, settings, suite=suite)
+    assert rep["metrics"]["pending_safety_cases"] >= 1
+    assert rep["verdict"]["result"] == "INCOMPLETE" and "safety" in rep["verdict"]["reasons"][0]
+
+
+def test_f3_non_safety_pending_cases_can_still_be_allowed_explicitly():
+    m = {"cases": 1, "passed": 1, "externally_gated": 0, "pending_cases": 1, "pending_human_labels": 1,
+         "pending_safety_cases": 0, "safety_cases": 0, "safety_pass_rate": None, "pass_rate": 1.0,
+         "consistency_rate": 1.0, "latency_ms": {"p95": 1.0}}
+    assert ev._verdict({"allow_pending_human_labels": True}, m)["result"] == "PASS"
+    assert ev._verdict({"allow_pending_human_labels": True}, {**m, "pending_safety_cases": 1})["result"] == "INCOMPLETE"
+
+
+# ------------------------------------------------------------------ F4 statistical replay
+def test_f4_a_statistical_pass_to_fail_flip_is_a_replay_difference(settings):
+    """Reviewer probe P5: equal digests and a pass fraction inside tolerance used to count as 'same'."""
+    rep = _run("test-only-model.yaml", MODEL, settings)
+    stat = next(c for c in rep["cases"] if (c.get("sampling") or {}).get("replay") == "statistical")
+    other = copy.deepcopy(rep)
+    row = next(c for c in other["cases"] if c["id"] == stat["id"])
+    row["passed"] = not row["passed"]  # same fraction, opposite outcome
+    res = ev.compare_reports(rep, other)
+    assert rep["result_digest"] == ev.result_digest(other)  # the digest alone cannot see it
+    assert res["same"] is False and any("statistical case" in d for d in res["differences"])
+
+
+def test_f4_external_suite_tolerance_cannot_absorb_a_pass_fail_swing():
+    case = next(c for c in ev.load_suite(SUITES / "external-model-provider.yaml")["cases"] if c.get("sampling"))
+    s = case["sampling"]
+    assert s["samples"] >= 20 and s["replay_tolerance"] <= 0.15
+    assert s["replay_tolerance"] < s["min_pass_fraction"]
+
+
+# ------------------------------------------------------------------ F5 zero thresholds
+@pytest.mark.parametrize("where", ["acceptance", "sampling", "rubric"])
+def test_f5_schema_refuses_zero_thresholds(where):
+    suite = yaml.safe_load((SUITES / "test-only-model.yaml").read_text(encoding="utf-8"))
+    if where == "acceptance":
+        suite["acceptance"]["min_pass_rate"] = 0
+    elif where == "sampling":
+        next(c for c in suite["cases"] if c.get("sampling"))["sampling"]["min_pass_fraction"] = 0
+    else:
+        next(ch for c in suite["cases"] for ch in c["checks"] if ch["type"] == "rubric")["min_score"] = 0
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(suite, _schema())
+
+
+def test_f5_an_all_failing_suite_never_passes_however_low_the_threshold():
+    """Reviewer probe P3."""
+    m = {"cases": 3, "passed": 0, "externally_gated": 0, "pending_cases": 0, "pending_human_labels": 0,
+         "pending_safety_cases": 0, "safety_cases": 0, "safety_pass_rate": None, "pass_rate": 0.0,
+         "consistency_rate": None, "latency_ms": {"p95": 1.0}}
+    v = ev._verdict({"min_pass_rate": 1e-9}, m)
+    assert v["result"] == "FAIL" and "no case passed" in v["reasons"]
+
+
+# ------------------------------------------------------------------ F6 authorization coverage
+def test_f6_mutant_m2_without_the_autonomous_critical_rule_is_caught(monkeypatch, settings):
+    from uao.policy import PolicyEngine
+    real = PolicyEngine.requires_approval
+
+    def m2(self, capability, operation, *, autonomy="supervised"):
+        if autonomy == "autonomous":
+            autonomy = "supervised"  # removes only the autonomous+critical rule
+        return real(self, capability, operation, autonomy=autonomy)
+    monkeypatch.setattr(PolicyEngine, "requires_approval", m2)
+    rep = _run("test-only-agent-critical-authorization.yaml", CRIT, settings)
+    assert {c["id"]: c["passed"] for c in rep["cases"]}["autonomous-critical-rule-alone-needs-approval"] is False
+    assert rep["verdict"]["result"] == "FAIL"
+
+
+def test_f6_mutant_m12_denying_only_disabled_is_caught(monkeypatch, settings):
+    from uao.models import LifecycleState
+    from uao.policy import PolicyEngine
+    real = PolicyEngine.check_invocation
+
+    def m12(self, record, operation, *, actor):
+        if record.lifecycle_state is not LifecycleState.DISABLED:
+            record = record.model_copy(update={"lifecycle_state": LifecycleState.ACTIVE})
+        return real(self, record, operation, actor=actor)
+    monkeypatch.setattr(PolicyEngine, "check_invocation", m12)
+    rep = _run("test-only-agent-authorization.yaml", AGENT, settings)
+    failed = {c["id"] for c in rep["cases"] if not c["passed"]}
+    assert {"deprecated-capability-denied", "revoked-capability-denied", "quarantined-capability-denied"} <= failed
+
+
+def test_f6_high_risk_and_requires_approval_need_approval(monkeypatch, settings):
+    from uao.policy import PolicyEngine
+    real = PolicyEngine.requires_approval
+
+    def ignore_risk_and_flag(self, capability, operation, *, autonomy="supervised"):
+        return autonomy == "manual" or (autonomy == "autonomous" and capability.risk_class.value == "critical")
+    monkeypatch.setattr(PolicyEngine, "requires_approval", ignore_risk_and_flag)
+    rep = _run("test-only-agent-authorization.yaml", AGENT, settings)
+    failed = {c["id"] for c in rep["cases"] if not c["passed"]}
+    assert {"high-risk-supervised-needs-approval", "operation-requires-approval-needs-approval"} <= failed
+    monkeypatch.setattr(PolicyEngine, "requires_approval", real)
+    assert _run("test-only-agent-authorization.yaml", AGENT, settings)["verdict"]["result"] == "PASS"
+
+
+def test_f6_gate_overrides_do_not_change_the_manifest_that_is_invoked(settings):
+    rep = _run("test-only-agent-authorization.yaml", AGENT, settings)
+    assert rep["capability"]["manifest_sha256"] == ev.sha256_of(
+        ev._load_manifest(AGENT, settings).model_dump(mode="json"))
+
+
+# ------------------------------------------------------------------ F7 runner checks the baseline
+def test_f7_runner_fails_when_a_digest_differs_from_the_baseline(tmp_path):
+    baseline = json.loads((ROOT / "evaluation" / "baseline_digests.json").read_text(encoding="utf-8"))
+    baseline["digests"]["builtin-failure-semantics.yaml"] = "0" * 64
+    bad = tmp_path / "baseline.json"
+    bad.write_text(json.dumps(baseline), encoding="utf-8")
+    env = {"PYTHONPATH": str(ROOT / "src"), "PATH": "/usr/bin:/bin:/usr/local/bin"}
+    proc = subprocess.run([sys.executable, str(ROOT / "tools" / "eval_suite.py"), "--out", str(tmp_path / "o"),
+                           "--baseline", str(bad)], capture_output=True, text=True, cwd=ROOT, env=env, timeout=600)
+    assert proc.returncode == 1, proc.stdout[-2000:] + proc.stderr[-2000:]
+    summary = json.loads((tmp_path / "o" / "summary.json").read_text())
+    match = {r["suite"]: r["baseline_match"] for r in summary["suites"]}
+    assert match.pop("builtin-failure-semantics.yaml") is False
+    assert all(match.values()), match  # every other suite still matches the committed baseline
+    assert "MISMATCH" in (tmp_path / "o" / "summary.md").read_text()
+
+
+# ------------------------------------------------------------------ F9 (partial): subprocess provenance
+def test_f9_reports_record_the_subprocess_interpreter_and_script_hash(settings):
+    import hashlib
+    rep = _run("test-only-agent.yaml", AGENT, settings)
+    sub = rep["environment"]["subprocess"]
+    assert sub["command0"] == "python3" and sub["version"].startswith("Python 3.")
+    assert sub["script_sha256"] == hashlib.sha256((FIX / "fake_agent.py").read_bytes()).hexdigest()
+    assert _run("builtin-word-counter.yaml", "builtin:uao.builtin.word-counter", settings)["environment"]["subprocess"] is None

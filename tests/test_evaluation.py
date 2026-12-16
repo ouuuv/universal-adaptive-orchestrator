@@ -178,7 +178,7 @@ def test_latency_threshold_and_latency_check(settings, tmp_path):
     suite = tmp_path / "slow.yaml"
     suite.write_text("schema: uao-eval-suite/1\nsuite_id: slow\nversion: 1.0.0\n"
                      "capability_id: uao.builtin.slow-tool\ndescription: latency\nrepeats: 2\n"
-                     "acceptance: {min_pass_rate: 0.0, max_p95_latency_ms: 20}\ncases:\n"
+                     "acceptance: {min_pass_rate: 0.5, max_p95_latency_ms: 20}\ncases:\n"
                      "  - {id: s, operation: sleep, input: {seconds: 0.05}, "
                      "checks: [{type: max_latency_ms, value: 20}, {type: number_close, path: slept, "
                      "value: 0.05, tolerance: 0.0001}]}\n")

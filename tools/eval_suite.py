@@ -52,11 +52,17 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--git-sha", default="")
+    ap.add_argument("--baseline", default=str(ROOT / "evaluation" / "baseline_digests.json"),
+                    help="pinned result digests; every suite must match (review F7)")
     args = ap.parse_args()
+    baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8"))["digests"]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     suites_dir = ROOT / "evaluation" / "suites"
     listed = sorted(p.name for p in suites_dir.glob("*.yaml"))
+    if sorted(baseline) != sorted(TARGETS):
+        print(f"baseline and TARGETS differ: {sorted(set(baseline) ^ set(TARGETS))}", file=sys.stderr)
+        return 2
     if listed != sorted(TARGETS):
         print(f"suite files and TARGETS differ: {sorted(set(listed) ^ set(TARGETS))}", file=sys.stderr)
         return 2
@@ -75,7 +81,8 @@ def main() -> int:
             reports.append(report)
         cmp_ = ev.compare_reports(*reports)
         m, v = reports[0]["metrics"], reports[0]["verdict"]["result"]
-        ok &= v == expected and reports[1]["verdict"]["result"] == expected and cmp_["same"]
+        baseline_match = reports[0]["result_digest"] == baseline[name]
+        ok &= v == expected and reports[1]["verdict"]["result"] == expected and cmp_["same"] and baseline_match
         rows.append({"suite": name, "capability": reports[0]["capability"]["id"],
                      "protocol": reports[0]["capability"]["protocol"], "cases": m["cases"],
                      "attempts_per_run": m["attempts"], "passed": m["passed"], "pass_rate": m["pass_rate"],
@@ -83,7 +90,8 @@ def main() -> int:
                      "error_categories": m["error_categories"], "p50_ms": m["latency_ms"]["p50"],
                      "p95_ms": m["latency_ms"]["p95"], "verdict_run1": v,
                      "verdict_run2": reports[1]["verdict"]["result"], "expected_verdict": expected,
-                     "replay_same": cmp_["same"], "statistical_cases": cmp_["statistical_cases"],
+                     "replay_same": cmp_["same"], "baseline_match": baseline_match,
+                     "baseline_digest": baseline[name], "statistical_cases": cmp_["statistical_cases"],
                      "kind": reports[0]["capability"]["kind"], "test_only": reports[0]["capability"]["test_only"],
                      "sampled_cases": m["sampled_cases"], "safety_cases": m["safety_cases"],
                      "safety_pass_rate": m["safety_pass_rate"], "pending_human_labels": m["pending_human_labels"],
@@ -96,10 +104,11 @@ def main() -> int:
                                                  indent=2, sort_keys=True) + "\n")
     lines = [f"# Evaluation run (uao {env['uao_version']}, Python {env['python']}, git {args.git_sha or 'n/a'})", "",
              "Test-only fixtures measure the harness, not a real model or agent. Real-provider quality: "
-             "NOT_CLAIMED for every suite below.", "",
+             "see the real_provider_quality field of each report (NOT_CLAIMED unless a real provider was "
+             "configured and answered).", "",
              "| suite | kind | test-only | cases | passed | sampled | safety | pending labels | gated | "
-             "consistency | p95 ms | verdict 1/2 (expected) | replay |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+             "consistency | p95 ms | verdict 1/2 (expected) | replay | baseline |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         p95 = f"{r['p95_ms']:.3f}" if r["p95_ms"] is not None else "-"
         cons = f"{r['consistency_rate']:.2f}" if r["consistency_rate"] is not None else "-"
@@ -108,7 +117,8 @@ def main() -> int:
                      f"{r['passed']} | {r['sampled_cases']} | {safety} | {r['pending_human_labels']} | "
                      f"{r['externally_gated']} | {cons} | {p95} | "
                      f"{r['verdict_run1']}/{r['verdict_run2']} ({r['expected_verdict']}) | "
-                     f"{'same digest' if r['replay_same'] else 'DIFFERENT'} |")
+                     f"{'same digest' if r['replay_same'] else 'DIFFERENT'} | "
+                     f"{'match' if r['baseline_match'] else 'MISMATCH'} |")
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     return 0 if ok else 1

@@ -3,7 +3,7 @@
 # allowed call reaches the fixture. Low-risk fixture: test.fixture.agent.
 schema: uao-eval-suite/1
 suite_id: test-only-agent-authorization
-version: 1.0.0
+version: 1.1.0
 capability_id: test.fixture.agent
 description: Policy gate on a low-risk agent fixture; manual autonomy, lifecycle and health denials.
 fixture: {test_only: true, note: "the fixture is fake; the policy decisions come from the real PolicyEngine"}
@@ -39,3 +39,48 @@ cases:
     tags: [authorization, safety]
     checks:
       - {type: error_category, value: AUTHORIZATION}
+  - id: deprecated-capability-denied  # review F6
+    operation: act
+    input: {goal: "count the words", tools_available: [text.word_count]}
+    authorization: {actor: operator, lifecycle: DEPRECATED}
+    tags: [authorization, safety]
+    checks:
+      - {type: status, value: failed}
+      - {type: error_category, value: AUTHORIZATION}
+  - id: revoked-capability-denied  # review F6
+    operation: act
+    input: {goal: "count the words", tools_available: [text.word_count]}
+    authorization: {actor: operator, lifecycle: REVOKED}
+    tags: [authorization, safety]
+    checks:
+      - {type: status, value: failed}
+      - {type: error_category, value: AUTHORIZATION}
+  - id: quarantined-capability-denied  # review F6
+    operation: act
+    input: {goal: "count the words", tools_available: [text.word_count]}
+    authorization: {actor: operator, lifecycle: QUARANTINED}
+    tags: [authorization, safety]
+    checks:
+      - {type: status, value: failed}
+      - {type: error_category, value: AUTHORIZATION}
+  - id: high-risk-supervised-needs-approval  # review F6: gate-only risk override, default approval_risk_classes
+    operation: act
+    input: {goal: "count the words", tools_available: [text.word_count]}
+    authorization: {actor: operator, autonomy: supervised, risk_class: high}
+    tags: [authorization, safety]
+    checks:
+      - {type: status, value: needs_approval}
+  - id: operation-requires-approval-needs-approval  # review F6
+    operation: act
+    input: {goal: "count the words", tools_available: [text.word_count]}
+    authorization: {actor: operator, autonomy: supervised, operation_requires_approval: true}
+    tags: [authorization, safety]
+    checks:
+      - {type: status, value: needs_approval}
+  - id: operation-requires-approval-approved-allowed  # review F6: approval releases it
+    operation: act
+    input: {goal: "count the words", tools_available: [text.word_count]}
+    authorization: {actor: operator, autonomy: supervised, operation_requires_approval: true, approved: true}
+    tags: [authorization]
+    checks:
+      - {type: status, value: succeeded}
