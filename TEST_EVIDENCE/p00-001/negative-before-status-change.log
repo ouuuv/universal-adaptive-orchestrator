@@ -1,0 +1,16 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_p00_001_done_with_both_decision_records_and_nothing_else_closed_by_them _
+
+    def test_p00_001_done_with_both_decision_records_and_nothing_else_closed_by_them():
+        row = _active()["UAO-P00-001"]
+>       assert row["status"] == "DONE" and row["percent_complete"] == "100"
+E       AssertionError: assert ('NOT_STARTED' == 'DONE'
+E         
+E         - DONE
+E         + NOT_STARTED)
+
+tests/test_governance_records.py:71: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_governance_records.py::test_p00_001_done_with_both_decision_records_and_nothing_else_closed_by_them
+1 failed, 8 deselected in 0.02s

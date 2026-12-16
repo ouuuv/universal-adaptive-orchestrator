@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import sys
 from pathlib import Path
 
@@ -100,6 +101,7 @@ def build() -> str:
         if upd.get("blocked_by"):
             row["blocked_by"] = " | ".join(upd["blocked_by"])
         row["change_refs"].append(upd.get("change_id", "STATUS"))
+    check_done_updates(changes.get("status_updates", []) or [], ROOT)
 
     known = set(rows)
     for wid, row in rows.items():
@@ -123,6 +125,31 @@ def build() -> str:
             row[key] = ";".join(row[key])
         writer.writerow(row)
     return buf.getvalue()
+
+
+_PATH = re.compile(r"^[A-Za-z0-9_.\-]+(?:/[A-Za-z0-9_.\-]+)+/?$")
+
+
+def check_done_updates(updates: list[dict], root: Path) -> None:
+    """A DONE update needs percent_complete 100, at least one evidence entry, and every evidence entry
+    that starts with a repository path must point to an existing file or directory (owner directive
+    2026-12-17: no Work ID is closed without evidence)."""
+    problems = []
+    for upd in updates:
+        if upd.get("status") != "DONE":
+            continue
+        wid = upd["work_id"]
+        if int(upd.get("percent_complete", 0)) != 100:
+            problems.append(f"{wid}: DONE requires percent_complete 100, got {upd.get('percent_complete')}")
+        evidence = upd.get("evidence") or []
+        if not evidence:
+            problems.append(f"{wid}: DONE without evidence")
+        for item in evidence:
+            head = str(item).strip().split()[0].strip("`'\"").split("::")[0] if str(item).strip() else ""
+            if _PATH.match(head) and not (root / head).exists():
+                problems.append(f"{wid}: evidence path does not exist: {head}")
+    if problems:
+        raise SystemExit("DONE status updates without valid evidence:\n  " + "\n  ".join(problems))
 
 
 def open_upstream(rows: dict[str, dict], wid: str) -> set[str]:
