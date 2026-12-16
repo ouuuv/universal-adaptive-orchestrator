@@ -203,6 +203,9 @@ const VIEWS = {
       const quotaBox = h("textarea", { "data-testid": "quota-json", "aria-label": "Quotas JSON" },
         JSON.stringify(q, null, 2));
       detail.replaceChildren(card(`Tenant ${t.tenant_id}`,
+        (usage.scope && usage.scope.site_restricted)
+          ? h("p", { class: "muted", "data-testid": "usage-scope" }, "Counts and costs cover only the sites you may read.")
+          : null,
         meter("Active workflows", usage.workflows.active, q.max_active_workflows, "meter-active"),
         meter("Committed active cost (budget.max_cost)", usage.cost.committed_active, q.max_active_cost,
           "meter-cost"),

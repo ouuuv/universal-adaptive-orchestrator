@@ -1,0 +1,33 @@
+Fs                                                                       [100%]
+=================================== FAILURES ===================================
+_____________ test_tenant_usage_aggregates_are_site_scoped[sqlite] _____________
+
+env = <inproc.Env object at 0x7fb6eda81160>
+
+    def test_tenant_usage_aggregates_are_site_scoped(env):
+        """UAO-P08-004 / UAO-P09-101: a site-restricted principal must not learn counts or costs of other sites
+        (or of site-less / legacy workflows) through the tenant usage aggregate. Unrestricted readers keep the
+        tenant-wide view."""
+        s1, _ = two_sites(env)
+        submitter = principal(env, ["submitter"])
+        wf1 = _wf(env, submitter, "plant1")["workflow_id"]
+        wf2 = _wf(env, submitter, "plant2")["workflow_id"]
+        wf_any = _wf(env, submitter, "*")["workflow_id"]
+        legacy = _wf(env, submitter, "plant1")["workflow_id"]
+        env.store.execute("DELETE FROM uao_workflow_sites WHERE workflow_id=?", (legacy,))   # pre-migration row
+        for wf, cost in ((wf1, 1.0), (wf2, 20.0), (wf_any, 300.0), (legacy, 4000.0)):
+            env.store.execute("UPDATE uao_workflows SET usage_json=? WHERE workflow_id=?", (f'{{"cost": {cost}}}', wf))
+    
+        op1 = principal(env, ["operator"], sites=[s1])
+        scoped = env.cp.tenant_usage(op1, "acme")
+>       assert sum(scoped["workflows"]["by_status"].values()) == 1
+E       AssertionError: assert 4 == 1
+E        +  where 4 = sum(dict_values([4]))
+E        +    where dict_values([4]) = <built-in method values of dict object at 0x7fb6ed97db00>()
+E        +      where <built-in method values of dict object at 0x7fb6ed97db00> = {'RUNNING': 4}.values
+
+tests/distributed/test_abac.py:278: AssertionError
+=========================== short test summary info ============================
+SKIPPED [1] tests/distributed/test_abac.py:262: PostgreSQL not available (set UAO_TEST_PG_URL); runs in CI job distributed-postgres
+FAILED tests/distributed/test_abac.py::test_tenant_usage_aggregates_are_site_scoped[sqlite]
+1 failed, 1 skipped in 0.17s
