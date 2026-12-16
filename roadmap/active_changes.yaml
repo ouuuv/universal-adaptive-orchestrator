@@ -37,6 +37,19 @@ dependency_corrections:
       Cycle UAO-P07-006 <-> UAO-P11-009. The feedback/evaluation loop (P07-006)
       consumes the evaluation set (P11-009); the evaluation set can be authored
       first. P11-009 keeps a soft link to P07-006 for iteration.
+  - change_id: CR-0004
+    work_id: UAO-P06-103
+    demote_dependency: UAO-P08-101
+    reason: >-
+      Coverage reconciliation (not a cycle). P06-103 (node runtime) needs the
+      node-identity slice of P08-101: enrolment-only node principals, node-row
+      credential check, mTLS-bound node credentials (ADR-0030), all delivered
+      and tested in PR #26. The remaining P08-101 gaps (user/service credential
+      expiry and renewal from UAO-P08-001, the legacy /api/* UAO_AUTH_REQUIRED
+      switch from ADR-0010, aggregate site-scope checks from UAO-P08-004) do
+      not affect node registration, drain or deregistration. Soft
+      "integrate-after": P06-103 may not be declared production-ready until
+      P08-101 is DONE. See roadmap/DEPENDENCY_CORRECTIONS.md (CR-0004).
 
 # ---------------------------------------------------------------------------
 # Additions required by mandate section A (distributed, enterprise, industrial
@@ -299,8 +312,8 @@ status_updates:
       - "SQLite + PostgreSQL 16; plant is a simulator"
   - work_id: UAO-P08-101
     change_id: ST-P3-P08-101
-    status: DONE
-    percent_complete: 100
+    status: IN_PROGRESS
+    percent_complete: 90
     updated_at: "2026-12-16"
     evidence:
       - "tests/distributed/test_abac.py (site scope, classification/clearance, export, site-scoped OT approvals)"
@@ -311,7 +324,8 @@ status_updates:
       - "ARCHITECTURE_DECISIONS/0030-node-workload-identity-mtls.md; site filter on listings closed by ADR-0025"
       - "TEST_EVIDENCE/p08-101/escalation-and-mtls.md"
       - "SQLite + PostgreSQL 16"
-      - "not covered: CRL/OCSP, automatic certificate rotation; baseline rows UAO-P08-001/UAO-P08-004 are still NOT_STARTED"
+      - "not covered: CRL/OCSP, automatic certificate rotation"
+      - "open (CR-0004): hard dependencies UAO-P08-001 (credential expiry/renewal for user and service principals; legacy /api/* UAO_AUTH_REQUIRED switch, ADR-0010) and UAO-P08-004 (aggregate site-scope leak checks, e.g. tenant_usage in PR #27) are not closed; P08-101 stays IN_PROGRESS until they are"
   - work_id: UAO-P08-103
     change_id: ST-P3-P08-103
     status: DONE
