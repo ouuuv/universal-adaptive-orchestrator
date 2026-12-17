@@ -27,7 +27,7 @@ because their Work ID cannot be determined without guessing.
 | 4 | emergency exception register with approver, evidence and link deadline | done |
 | 5 | expired unlinked exception fails the daily scheduled run and every push/PR | done |
 | 6 | record corrections for #36/#37 | done |
-| 7 | negative tests (`tests/test_work_id_policy.py`, 45) | done |
+| 7 | negative tests (`tests/test_work_id_policy.py`, 46 including the advisory-workflow test) | done |
 | 8 | owner adoption recorded in `roadmap/decisions/` | open (owner) |
 | 9 | `work-id-policy` made a required status check | open (repository admin) |
 | 10 | first PR enforced by the merged check | open: PR #43 merged as `a738636`, but every PR run since then ended in startup_failure |
