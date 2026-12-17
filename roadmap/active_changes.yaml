@@ -168,17 +168,21 @@ status_updates:
   - work_id: UAO-P00-003
     change_id: ST-2026-12-17-P00-003
     status: IN_PROGRESS
-    percent_complete: 70
+    percent_complete: 60
     updated_at: "2026-12-17"
     evidence:
       - "hard dependency UAO-P00-001: DONE"
       - "policy: governance/work_id_policy.yaml (DRAFT_AWAITING_OWNER_APPROVAL); enforcement: tools/work_id_policy.py, workflow .github/workflows/work-id-policy.yml (check-registry on push and daily, on PRs against the base registers; the PR's own registers are checked by tests/test_work_id_policy.py in CI; check-pr under pull_request_target on opened/edited/synchronize/reopened, so the workflow, tool, policy, registers and roadmap come from the base branch); fails closed on missing/malformed policy, roadmap or registers"
       - "emergency exception: governance/work_id_exceptions.yaml (reason, requester, approver distinct from requester and PR author (case-insensitive logins), no future approval date, evidence, link deadline <= 3 days, expired unlinked exception fails the daily run)"
       - "record correction without rewriting history: governance/work_id_record_corrections.yaml (PR #36 -> UAO-P09-101, PR #37 -> UAO-P03-102)"
-      - "tests/test_work_id_policy.py: 45 tests (missing, unknown, duplicate, partial-form, branch mismatch, DONE without reopen reason, unregistered/foreign/self-approved/over-long/expired exception, bot spoofing)"
+      - "tests/test_work_id_policy.py: 46 tests (advisory workflow, missing, unknown, duplicate, partial-form, branch mismatch, DONE without reopen reason, unregistered/foreign/self-approved/over-long/expired exception, bot spoofing)"
       - "historical compliance recomputed from GitHub (TEST_EVIDENCE/p00-003/): the previously reported 19/41 is not reproducible"
-      - "percent method: 7 of 10 deliverables in TEST_EVIDENCE/p00-003/README.md done; remaining: owner adoption, CODEOWNERS/branch-protection requirement of the check, first enforced PR after merge"
+      - "merged: PR #43 squash a738636 (2026-12-17); merged is not DONE"
+      - "post-merge defect: every pull_request_target run of work-id-policy.yml ends in startup_failure with 0 jobs (e.g. run 50110745290); GitHub blocks pull_request_target by default in public repositories since 2026-12-02 unless an Actions event policy allows it; the push/registry run succeeds"
+      - "interim: .github/workflows/work-id-policy-advisory.yml runs check-pr under pull_request on the base commit; ADVISORY because a PR can edit it"
+      - "percent method (was 7 of 10 deliverables): 6 of 10 deliverables in TEST_EVIDENCE/p00-003/README.md done; deliverable 3 is partial (the PR check is blocked by GitHub), remaining: owner adoption, required status check, first PR enforced by the authoritative check"
     blocked_by:
+      - "owner/admin: allow pull_request_target for .github/workflows/work-id-policy.yml through a repository Actions event policy, or choose another design; until then the PR check does not run"
       - "acceptance 'اعتماد' (adoption): the policy is a DRAFT until the project owner records approval in roadmap/decisions/ (owner identity question Q1 of UAO-P00-002 is open)"
       - "making work-id-policy a required status check needs repository admin rights (owner)"
       - "independent agent review: d95467b CHANGES_REQUESTED (findings 1-6 fixed, confirmed on re-review); a137ade CHANGES_REQUESTED (A workflow editable under pull_request, B case-sensitive logins, C test count) addressed; d5f44ca APPROVE (independent_agent_review, not human)"
