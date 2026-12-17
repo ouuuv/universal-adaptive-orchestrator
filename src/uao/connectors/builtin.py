@@ -14,6 +14,7 @@ import time
 from typing import Any, Callable
 
 import jsonschema
+import referencing.exceptions
 
 from ..errors import ConnectorError, ErrorCategory
 from ..models import Envelope
@@ -44,7 +45,10 @@ def _count(payload: dict[str, Any]) -> dict[str, Any]:
 
 def _validate_json(payload: dict[str, Any]) -> dict[str, Any]:
     document = payload.get("document")
-    schema = payload.get("schema") or {}
+    # PR #49 review MEDIUM-2: only an absent schema means "no constraints". A present schema is used as given, so
+    # the boolean schema false (reject everything) is not turned into accept-all by `or {}`; 0, "" and [] are not
+    # JSON Schemas and are rejected by check_schema below.
+    schema = payload["schema"] if "schema" in payload else {}
     try:
         jsonschema.Draft202012Validator.check_schema(schema)
     except jsonschema.SchemaError as exc:
@@ -52,7 +56,14 @@ def _validate_json(payload: dict[str, Any]) -> dict[str, Any]:
         raise ConnectorError(f"schema is not a valid JSON Schema: {exc.message}"[:300],
                              category=ErrorCategory.INVALID_INPUT) from exc
     validator = jsonschema.Draft202012Validator(schema)
-    errors = [f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}" for e in validator.iter_errors(document)]
+    try:
+        errors = [f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}"
+                  for e in validator.iter_errors(document)]
+    except referencing.exceptions.Unresolvable as exc:
+        # PR #49 review MEDIUM-1: a dangling or remote $ref passes check_schema and fails only while validating.
+        # Remote references are never fetched (no retriever is configured), so this is a caller error too.
+        raise ConnectorError(f"schema has an unresolvable $ref: {exc}"[:300],
+                             category=ErrorCategory.INVALID_INPUT) from exc
     return {"valid": not errors, "errors": errors}
 
 
