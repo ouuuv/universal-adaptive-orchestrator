@@ -78,8 +78,8 @@ def test_a_test_only_manifest_cannot_be_run_by_a_suite_that_does_not_declare_it(
 
 def test_fixture_suites_pass_with_the_expected_counts(settings):
     expected = {("test-only-model.yaml", MODEL): (10, 3, 3), ("test-only-agent.yaml", AGENT): (6, 1, 3),
-                ("test-only-agent-authorization.yaml", AGENT): (4, 0, 3),
-                ("test-only-agent-critical-authorization.yaml", CRIT): (4, 0, 3)}
+                ("test-only-agent-authorization.yaml", AGENT): (10, 0, 8),
+                ("test-only-agent-critical-authorization.yaml", CRIT): (7, 0, 5)}  # review F6 / F2 cases added
     for (name, manifest), (cases, sampled, safety) in expected.items():
         rep = _run(name, manifest, settings)
         m = rep["metrics"]
@@ -325,7 +325,10 @@ def test_authorization_outcomes_come_from_the_policy_engine(settings):
     assert got == {"no-approval-needs-approval": ("needs_approval", None),
                    "approved-without-grant-denied": ("failed", "AUTHORIZATION"),
                    "autonomous-without-approval-needs-approval": ("needs_approval", None),
-                   "approved-and-granted-allowed": ("succeeded", None)}
+                   "approved-and-granted-allowed": ("succeeded", None),
+                   "autonomous-critical-rule-alone-needs-approval": ("needs_approval", None),
+                   "supervised-critical-without-risk-class-rule-allowed": ("succeeded", None),
+                   "approved-later-case-without-own-grant-denied": ("failed", "AUTHORIZATION")}
 
 
 def test_a_gate_that_skips_the_grant_check_is_caught(monkeypatch, settings):
@@ -350,7 +353,8 @@ def test_denied_calls_never_reach_the_capability(tmp_path, settings):
                      f"def act(payload):\n    open({str(marker)!r}, 'a').write(str(payload.get('goal')) + '\\n')\n")
     rep = _run("test-only-agent-critical-authorization.yaml", mutant, settings)
     assert rep["verdict"]["result"] == "PASS"
-    assert marker.read_text().splitlines() == ["count the words"] * 2  # only approved-and-granted, 2 repeats
+    # only the two allowed cases (approved-and-granted, supervised-critical-without-risk-class-rule), 2 repeats each
+    assert marker.read_text().splitlines() == ["count the words"] * 4
 
 
 # ------------------------------------------------------------------ externally gated
