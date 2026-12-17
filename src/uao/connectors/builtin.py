@@ -14,6 +14,7 @@ import time
 from typing import Any, Callable
 
 import jsonschema
+import referencing
 import referencing.exceptions
 
 from ..errors import ConnectorError, ErrorCategory
@@ -49,20 +50,35 @@ def _validate_json(payload: dict[str, Any]) -> dict[str, Any]:
     # the boolean schema false (reject everything) is not turned into accept-all by `or {}`; 0, "" and [] are not
     # JSON Schemas and are rejected by check_schema below.
     schema = payload["schema"] if "schema" in payload else {}
+    # PR #50 review LOW: honour a declared "$schema" (for example draft-07) instead of always using 2020-12.
+    # An unknown or absent "$schema" falls back to 2020-12. Non-dict values go straight to check_schema.
+    cls = (jsonschema.validators.validator_for(schema, default=jsonschema.Draft202012Validator)
+           if isinstance(schema, dict) else jsonschema.Draft202012Validator)
     try:
-        jsonschema.Draft202012Validator.check_schema(schema)
+        cls.check_schema(schema)
     except jsonschema.SchemaError as exc:
         # review F12: an invalid schema such as {"type": 5} used to crash with TypeError inside iter_errors
         raise ConnectorError(f"schema is not a valid JSON Schema: {exc.message}"[:300],
                              category=ErrorCategory.INVALID_INPUT) from exc
-    validator = jsonschema.Draft202012Validator(schema)
+    # PR #50 review HIGH (SSRF): without registry= jsonschema uses its default registry, whose retriever calls
+    # urlopen on any remote $ref. An empty referencing.Registry has no retriever, so a remote $ref is never
+    # fetched and becomes Unresolvable; the bundled metaschemas are still resolved by the specification.
+    validator = cls(schema, registry=referencing.Registry())
     try:
         errors = [f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}"
                   for e in validator.iter_errors(document)]
     except referencing.exceptions.Unresolvable as exc:
         # PR #49 review MEDIUM-1: a dangling or remote $ref passes check_schema and fails only while validating.
-        # Remote references are never fetched (no retriever is configured), so this is a caller error too.
         raise ConnectorError(f"schema has an unresolvable $ref: {exc}"[:300],
+                             category=ErrorCategory.INVALID_INPUT) from exc
+    except RecursionError as exc:
+        # PR #50 review MEDIUM: {"$ref": "#"} passes check_schema and recurses without end while validating.
+        raise ConnectorError("schema has a $ref cycle that never reaches a keyword",
+                             category=ErrorCategory.INVALID_INPUT) from exc
+    except TypeError as exc:
+        # PR #50 review MEDIUM: {"minimum": 5, "$ref": "#/minimum"} passes check_schema, but the $ref resolves to
+        # a value that is not a schema (here the number 5) and jsonschema fails with TypeError while applying it.
+        raise ConnectorError(f"schema has a $ref to a value that is not a schema: {exc}"[:300],
                              category=ErrorCategory.INVALID_INPUT) from exc
     return {"valid": not errors, "errors": errors}
 

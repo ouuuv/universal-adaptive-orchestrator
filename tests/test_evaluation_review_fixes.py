@@ -365,13 +365,75 @@ def test_pr49_m1_unresolvable_ref_is_invalid_input_not_a_crash(schema, monkeypat
     from uao.connectors.builtin import _validate_json
     from uao.errors import ConnectorError, ErrorCategory
 
-    def no_network(*a, **k):  # a remote $ref must never be fetched
-        raise AssertionError("network access attempted")
+    import urllib.request
+    attempts = []
+
+    def no_network(*a, **k):  # record instead of raising: an exception here would itself become Unresolvable
+        attempts.append(a)
+        raise OSError("network access attempted")
     monkeypatch.setattr(socket, "create_connection", no_network)
     monkeypatch.setattr(socket, "getaddrinfo", no_network)
+    monkeypatch.setattr(urllib.request, "urlopen", no_network)
     with pytest.raises(ConnectorError) as e:
         _validate_json({"document": {"a": 1}, "schema": schema})
     assert e.value.category == ErrorCategory.INVALID_INPUT
+    assert attempts == []   # PR #50 review HIGH: the old test passed although urlopen was called
+
+
+def test_pr50_h1_remote_ref_is_not_fetched_from_a_live_server():
+    """PR #50 review HIGH (SSRF): count requests on a real local HTTP server; the remote schema must not be used."""
+    import http.server
+    import threading
+    from uao.connectors.builtin import _validate_json
+    from uao.errors import ConnectorError, ErrorCategory
+    hits = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            hits.append(self.path)
+            body = b'{"type": "string"}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/schema+json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/internal/s.json"
+        with pytest.raises(ConnectorError) as e:
+            _validate_json({"document": 1, "schema": {"$ref": url}})
+        assert e.value.category == ErrorCategory.INVALID_INPUT
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert hits == []
+
+
+@pytest.mark.parametrize("schema", [{"$ref": "#"}, {"minimum": 5, "$ref": "#/minimum"},
+                                    {"$defs": {"a": {"$ref": "#/$defs/b"}, "b": {"$ref": "#/$defs/a"}},
+                                     "$ref": "#/$defs/a"}])
+def test_pr50_m1_self_referencing_schemas_are_invalid_input_not_a_crash(schema):
+    from uao.connectors.builtin import _validate_json
+    from uao.errors import ConnectorError, ErrorCategory
+    with pytest.raises(ConnectorError) as e:
+        _validate_json({"document": 7, "schema": schema})
+    assert e.value.category == ErrorCategory.INVALID_INPUT
+
+
+def test_pr50_l1_declared_draft07_is_honoured():
+    from uao.connectors.builtin import _validate_json
+    d7 = {"$schema": "http://json-schema.org/draft-07/schema#", "items": [{"type": "string"}]}
+    assert _validate_json({"document": [1], "schema": d7})["valid"] is False     # draft-07 tuple items
+    assert _validate_json({"document": ["a"], "schema": d7})["valid"] is True
+    # the 2020-12 metaschema rejects array-form items, so without $schema this schema is INVALID_INPUT
+    from uao.errors import ConnectorError
+    with pytest.raises(ConnectorError):
+        _validate_json({"document": [1], "schema": {"items": [{"type": "string"}]}})
 
 
 def test_pr49_m1_suite_has_the_unresolvable_ref_case():

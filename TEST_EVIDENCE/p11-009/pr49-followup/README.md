@@ -7,9 +7,9 @@ Base `main` = `dd9fb2b` (PR #49 merged). Python 3.14.8, local sandbox.
 ## Changes
 - MEDIUM-1: a dangling or remote `$ref` (for example `{"$ref": "#/nope"}`) passes `check_schema` and used to crash
   inside `iter_errors` (HARNESS_EXCEPTION in the harness). `src/uao/connectors/builtin.py` `_validate_json` now
-  turns `referencing.exceptions.Unresolvable` into `ConnectorError(INVALID_INPUT)`. No retriever is configured, so
-  a remote reference is never fetched; the test blocks `socket.create_connection` and `socket.getaddrinfo` and
-  checks that nothing tries to use the network. New suite case `unresolvable-ref-rejected` (weight 2).
+  turns `referencing.exceptions.Unresolvable` into `ConnectorError(INVALID_INPUT)`. Remote references are not fetched since
+  the PR #50 review fix below. (The first version of this README said "never fetched" at `173a04a`; that was
+  wrong, see the correction.) New suite case `unresolvable-ref-rejected` (weight 2).
 - MEDIUM-2: `payload.get("schema") or {}` turned the boolean schema `false` (reject everything) into accept-all,
   a false accept. Now only an absent `schema` means no constraints. A present value is used as given: `false`
   rejects, `true` and `{}` accept, and `0`, `""`, `[]`, `null` or `1.5` are INVALID_INPUT (check_schema rejects
@@ -28,6 +28,29 @@ Base `main` = `dd9fb2b` (PR #49 merged). Python 3.14.8, local sandbox.
   one (64) and this change adds one (65). Counted from `evaluation/suites/*.yaml` at each commit. The entry also
   gains the F10/F12 evidence that PR #49 did not write into the roadmap.
 
+## Correction after the independent review of PR #50 on `173a04a` (CHANGES_REQUESTED)
+Review: https://github.com/ouuuv/universal-adaptive-orchestrator/pull/50#issuecomment-7822340498 (independent_agent_review,
+not human).
+- HIGH (SSRF): at `173a04a` a remote `$ref` WAS fetched. `Draft202012Validator(schema)` without `registry=` uses the
+  default jsonschema registry, whose retriever calls `urlopen`; the reviewer saw `GET /internal/s.json` on a local
+  server and the fetched schema was applied. The old test did not discriminate: the patched socket raised
+  AssertionError inside the retriever, referencing re-raised it as Unretrievable (an Unresolvable), and the test
+  passed. Fix: the validator is built with `registry=referencing.Registry()` (no retriever), so a remote `$ref` is
+  Unresolvable and INVALID_INPUT; the bundled metaschemas still resolve. Tests: the socket/urlopen patches now record
+  attempts and the test asserts none were made; `test_pr50_h1_remote_ref_is_not_fetched_from_a_live_server` counts
+  requests on a real local HTTP server and asserts zero.
+- MEDIUM: `{"$ref": "#"}` (RecursionError) and `{"minimum": 5, "$ref": "#/minimum"}` (TypeError) pass check_schema
+  and crashed with HARNESS_EXCEPTION. Both are now INVALID_INPUT (`test_pr50_m1_*`, 3 schemas including a two-step
+  cycle). The TypeError catch covers only `iter_errors` on a schema that already passed check_schema.
+- LOW (pre-existing): a declared `$schema` is honoured via `jsonschema.validators.validator_for` (default 2020-12),
+  so draft-07 array-form `items` works (`test_pr50_l1_declared_draft07_is_honoured`).
+- Mutations, each reverted (local): dropping `registry=` fails 2 tests; not catching RecursionError fails 2; not
+  catching TypeError fails 1; always using 2020-12 fails 1.
+- Evaluation tests after the fix: 132 passed (pytest-evaluation-py3.14.log). `eval_suite.py`: rc 0, 12 of 12 digests
+  match, so no baseline changed in this correction (eval-summary.txt was regenerated).
+- Not reproduced: the intermittent `test_site_partition_store_and_forward_completes_offline[sqlite]`; the reviewer
+  ran it 5/5 passed. It stays an open observation.
+
 ## Tests (tests/test_evaluation_review_fixes.py, test_pr49_*; tests/test_evaluation.py)
 - `test_pr49_m1_unresolvable_ref_is_invalid_input_not_a_crash` (3 schemas: local dangling, remote, nested),
   `test_pr49_m1_suite_has_the_unresolvable_ref_case`.
@@ -39,7 +62,7 @@ Base `main` = `dd9fb2b` (PR #49 merged). Python 3.14.8, local sandbox.
 - Mutations, each reverted after the run (local): putting `or {}` back fails the MEDIUM-2 tests; catching another
   exception instead of `Unresolvable` fails the MEDIUM-1 tests; restoring the schema from `main` fails the LOW-2
   rejection cases.
-- Evaluation tests: 127 passed (pytest-evaluation-py3.14.log).
+- Evaluation tests at `173a04a`: 127 passed (log since replaced by the 132-test run above).
 
 ## Baselines
 `PYTHONPATH=src tools/eval_suite.py --out <dir> --baseline evaluation/baseline_digests.json`: rc 0, all 12 digests
