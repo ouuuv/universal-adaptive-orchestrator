@@ -89,6 +89,10 @@ def check_exceptions(exc_doc: dict[str, Any], policy: dict[str, Any], ids: dict[
     if not isinstance(entries, list):
         raise PolicyError("exceptions: 'exceptions' must be a list")
     for e in entries:
+        if not isinstance(e, dict):
+            raise PolicyError(f"exceptions: entry {e!r} is not a mapping")
+        if not isinstance(e.get("pr"), int) or isinstance(e.get("pr"), bool) or e["pr"] <= 0:
+            raise PolicyError(f"exception {e.get('id', '?')}: pr must be a positive integer")
         eid = str(e.get("id", ""))
         ctx = f"exception {eid or '?'}"
         missing = [f for f in required if not str(e.get(f, "") or "").strip()]
@@ -103,9 +107,11 @@ def check_exceptions(exc_doc: dict[str, Any], policy: dict[str, Any], ids: dict[
             continue
         approved = _date(e["approved_on"], "approved_on", ctx)
         deadline = _date(e["link_deadline"], "link_deadline", ctx)
+        if approved > today:
+            problems.append(f"{ctx}: approved_on {approved} is in the future")
         if deadline < approved or (deadline - approved).days > days:
             problems.append(f"{ctx}: link_deadline must be within {days} day(s) of approved_on")
-        if str(e.get("requested_by", "")).strip() and e.get("requested_by") == e.get("approved_by"):
+        if str(e["requested_by"]).strip() == str(e["approved_by"]).strip():
             problems.append(f"{ctx}: the requester cannot approve their own exception")
         linked = str(e.get("linked_work_id", "") or "").strip()
         if linked and linked not in ids:
@@ -123,6 +129,8 @@ def check_corrections(doc: dict[str, Any], ids: dict[str, str]) -> list[str]:
     if not isinstance(entries, list):
         raise PolicyError("corrections: 'corrections' must be a list")
     for c in entries:
+        if not isinstance(c, dict):
+            raise PolicyError(f"corrections: entry {c!r} is not a mapping")
         pr = c.get("pr")
         if not isinstance(pr, int) or pr <= 0:
             problems.append(f"correction {pr!r}: pr must be a positive integer")
@@ -150,7 +158,7 @@ def check_pr(title: str, branch: str, author: str, body: str, pr: int | None, po
     m = EXCEPTION_LINE.findall(body or "")
     if not known:
         if m:
-            return _check_exception_use(m, pr, exceptions, today)
+            return _check_exception_use(m, pr, author, exceptions, today)
         problems = ["PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"]
         problems += [f"{i} is not in the active roadmap" for i in unknown]
         return problems
@@ -166,7 +174,7 @@ def check_pr(title: str, branch: str, author: str, body: str, pr: int | None, po
     return problems
 
 
-def _check_exception_use(eids: list[str], pr: int | None, exceptions: dict[str, dict[str, Any]],
+def _check_exception_use(eids: list[str], pr: int | None, author: str, exceptions: dict[str, dict[str, Any]],
                          today: dt.date) -> list[str]:
     problems = []
     for eid in eids:
@@ -174,8 +182,10 @@ def _check_exception_use(eids: list[str], pr: int | None, exceptions: dict[str, 
         if e is None:
             problems.append(f"{eid} is not a registered, valid exception in governance/work_id_exceptions.yaml")
             continue
-        if pr is None or int(e["pr"]) != pr:
+        if pr is None or e["pr"] != pr:
             problems.append(f"{eid} is registered for PR #{e['pr']}, not this PR")
+        if author and str(e["approved_by"]).strip() == author:
+            problems.append(f"{eid}: approved by the PR author")
         if today > _date(e["link_deadline"], "link_deadline", eid) and not e.get("linked_work_id"):
             problems.append(f"{eid}: link deadline passed")
     return problems

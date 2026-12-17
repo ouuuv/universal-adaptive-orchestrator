@@ -151,7 +151,7 @@ def test_exception_for_another_pr_is_rejected(env):
     assert _pr(env, "hotfix", "hotfix", body="Work-ID-Exception: EX-2026-001\n") == 1
 
 
-@pytest.mark.parametrize("field", ["reason", "approved_by", "evidence", "link_deadline"])
+@pytest.mark.parametrize("field", ["reason", "requested_by", "approved_by", "evidence", "link_deadline"])
 def test_exception_missing_a_required_field_is_rejected(env, field, capsys):
     assert env("check-registry", exceptions=[_exception(**{field: ""})]) == 1
     assert f"missing {field}" in capsys.readouterr().err
@@ -212,3 +212,53 @@ def test_report_counts_compliance(env, capsys):
 
 def test_today_default_is_a_date():
     assert isinstance(dt.date.fromisoformat(TODAY), dt.date)
+
+
+# ---------------------------------------------------------------- independent review of PR #43 (findings 1-6)
+def test_future_approval_date_is_rejected(env, capsys):
+    assert env("check-registry", exceptions=[_exception(approved_on="2030-01-01", link_deadline="2030-01-02")]) == 1
+    assert "in the future" in capsys.readouterr().err
+
+
+def test_missing_requester_no_longer_skips_the_self_approval_check(env):
+    e = _exception()
+    del e["requested_by"]
+    assert env("check-registry", exceptions=[e]) == 1
+
+
+def test_exception_approved_by_the_pr_author_is_rejected(env, capsys):
+    env("check-registry", exceptions=[_exception(approved_by="mallory", requested_by="bob")])
+    assert _pr(env, "anything", "evil", body="Work-ID-Exception: EX-2026-001\n", author="mallory") == 1
+    assert "approved by the PR author" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("entry", ["not-a-mapping", {"id": "EX-2026-001", "pr": "50"}, {"id": "EX-2026-001", "pr": True}])
+def test_malformed_exception_entry_is_a_configuration_error(env, entry):
+    assert env("check-registry", exceptions=[entry]) == 2
+
+
+def test_malformed_correction_entry_is_a_configuration_error(env):
+    assert env("check-registry", corrections=["oops"]) == 2
+
+
+def test_pr_check_reads_policy_and_registers_from_the_base_branch():
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "work-id-policy.yml").read_text(encoding="utf-8"))
+    triggers = wf.get("on") or wf.get(True)
+    assert set(triggers["pull_request"]["types"]) >= {"opened", "edited", "synchronize", "reopened"}
+    assert "schedule" in triggers
+    step = next(s for s in wf["jobs"]["work-id-policy"]["steps"] if "check-pr" in s.get("run", ""))
+    assert '"$RUNNER_TEMP/base/tools/work_id_policy.py" check-pr' in step["run"]
+    assert "${{" not in step["run"]  # PR-controlled text reaches the tool only through env, never the script
+    assert {"PR_TITLE", "PR_BODY", "PR_BRANCH", "PR_AUTHOR", "PR_NUMBER"} <= set(step["env"])
+
+
+def test_self_registered_exception_does_not_help_when_registers_come_from_base(env, tmp_path):
+    # the reviewer's probe: the PR adds its own exception; the base-branch registers do not contain it
+    base_exc = tmp_path / "base_exc.yaml"
+    base_exc.write_text(yaml.safe_dump({"schema": "uao-work-id-exceptions/1", "exceptions": []}))
+    body = tmp_path / "b.md"
+    body.write_text("Work-ID-Exception: EX-2026-009\n")
+    rc = wp.main(["--policy", str(ROOT / "governance/work_id_policy.yaml"), "--exceptions", str(base_exc),
+                  "--today", TODAY, "check-pr", "--title", "anything", "--branch", "evil", "--author", "mallory",
+                  "--pr", "99", "--body-file", str(body)])
+    assert rc == 1
