@@ -1,0 +1,3 @@
+# UAO-P00-003 — registered emergency exceptions to the Work ID rule. Append only; never delete an entry.
+schema: uao-work-id-exceptions/1
+exceptions: []

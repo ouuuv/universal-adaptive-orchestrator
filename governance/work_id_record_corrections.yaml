@@ -1,0 +1,16 @@
+# UAO-P00-003 — after-the-fact Work ID attribution for merged PRs that carried none.
+# The PRs and their history are NOT edited; this file is the correction record (append only).
+schema: uao-work-id-record-corrections/1
+corrections:
+  - pr: 36
+    title: "Admin console: drop superseded async renders"
+    work_id: UAO-P09-101
+    reason: "fix to the admin console delivered under P09-101; merged without a Work ID"
+    acknowledged_by: implementing agent (previous executive agent handover report)
+    recorded_on: 2026-12-17
+  - pr: 37
+    title: "CI: PostgreSQL service image from the ECR Public mirror"
+    work_id: UAO-P03-102
+    reason: "CI PostgreSQL service change under P03-102; merged without a Work ID"
+    acknowledged_by: implementing agent (previous executive agent handover report)
+    recorded_on: 2026-12-17
