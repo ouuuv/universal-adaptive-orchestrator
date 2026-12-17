@@ -23,7 +23,7 @@ because their Work ID cannot be determined without guessing.
 |---|---|---|
 | 1 | policy file `governance/work_id_policy.yaml` | done (DRAFT) |
 | 2 | enforcement tool `tools/work_id_policy.py` (fail closed) | done |
-| 3 | workflow `.github/workflows/work-id-policy.yml`: the registry check runs on push, PR and a daily schedule; the PR check runs under `pull_request_target` on opened/edited/synchronize/reopened, so the workflow definition, tool, policy, registers and roadmap all come from the base branch and no PR code runs | done |
+| 3 | workflow `.github/workflows/work-id-policy.yml`: the registry check runs on push to main and a daily schedule, and on a PR it validates the base branch's registers (a PR's own registers are validated before merge by `tests/test_work_id_policy.py` in the normal test job); the PR check runs under `pull_request_target` on opened/edited/synchronize/reopened, so the workflow definition, tool, policy, registers and roadmap all come from the base branch and no PR code runs | done |
 | 4 | emergency exception register with approver, evidence and link deadline | done |
 | 5 | expired unlinked exception fails the daily scheduled run and every push/PR | done |
 | 6 | record corrections for #36/#37 | done |
