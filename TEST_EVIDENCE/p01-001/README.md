@@ -48,8 +48,19 @@ Round 5 (`6231cbc`, CHANGES_REQUESTED) added more:
 - `Forbidden` must be bound exactly once, by an import from the common module;
 - a listed function may not be rebound or wrapped after its definition.
 
-`mutation_checks.py` applies 27 source mutations (M1–M5, N1–N9, B1–B6, B8, C1–C6) and restores each one. A mutation counts as caught
-only with the expected marker (AssertionError or Unreadable). Output is in `mutation-checks.log`: 27/27 caught, rc 0.
+Round 6 (`b2e4530`, CHANGES_REQUESTED: D1–D4 not caught) added more:
+
+- a def, lambda or transaction body before the guard must be inert at definition time: no decorators, no positional
+  or keyword-only defaults, and annotations without a call, walrus, lambda, await or yield (D1, D2, D3, D5, D6, D8);
+  a class definition before the guard is rejected;
+- a route's principal parameter must default to exactly `Depends(principal)`, with `principal` bound once as a
+  function and `Depends` bound only by an import; a non-route function's principal parameter may not have a
+  default (D4, D7).
+
+`mutation_checks.py` applies 35 source mutations (M1–M5, N1–N9, B1–B6, B8, C1–C6, D1–D8) and restores each one. A
+mutation counts as caught only with the expected marker (AssertionError or Unreadable). Output is in
+`mutation-checks.log`: 35/35 caught, rc 0. D1–D4 come from the round-6 review; D5–D8 are variants of the same
+cause, added by the implementer.
 
 Limits: this is static analysis of the listed functions, not a behavioural test that calls each operation with
 one principal per role. It does not see:
@@ -60,6 +71,7 @@ one principal per role. It does not see:
 - side effects in the right-hand side of an assignment allowed before the guard (for example
   `tenant = self._tenant(actor, ...)`; a called function could do work, or change the principal's internals
   through code outside the analysed function);
+- what `principal()` itself returns (it is pinned by name, not analysed);
 - `setattr(obj, "transition_capability", ...)` with a computed name, or monkey-patching from another module;
 - routes or methods that are not listed in `FUNCTIONS`. A new unguarded endpoint is not detected (review B7);
   an inventory test of every `@app` route and public ControlPlane method against an explicit allow-list is open.

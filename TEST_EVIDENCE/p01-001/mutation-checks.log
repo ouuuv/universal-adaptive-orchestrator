@@ -19,9 +19,17 @@ B4 audit_list gets an extra decorator: CAUGHT (Unreadable) raise Unreadable(f"{f
 B5 audit_list side effect before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
 B6 _TENANT_READERS widened by augmented assignment: CAUGHT (Unreadable) raise Unreadable(f"role constant {name} is rebound at line {getattr(site, 'lineno', '?')}")
 B8 audit_list guard raises StopIteration: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not raise Forbidden")
-C1 revoke_principal transaction body shadows the principal: CAUGHT (Unreadable) raise Unreadable(f"{func}: transaction body {inner.name} shadows or rebinds the principal {who}")
+C1 revoke_principal transaction body shadows the principal: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
 C2 audit_list principal mutated through object.__setattr__ in an assignment: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
 C3 audit_list principal rebound by a walrus: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
 C4 _TENANT_READERS rebound by tuple unpacking: CAUGHT (Unreadable) raise Unreadable(f"role constant {name} is rebound at line {getattr(site, 'lineno', '?')}")
 C5 Forbidden rebound in server.py: CAUGHT (Unreadable) raise Unreadable(f"{src}: Forbidden must be bound exactly once, by an import from the common module")
 C6 transition_capability wrapped after its definition: CAUGHT (Unreadable) raise Unreadable(f"{src}: listed function {nm} is rebound at line {getattr(site, 'lineno', '?')}")
+D1 revoke_principal transaction body mutates the principal in a default: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+D2 audit_list prelude def whose default mutates the principal: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+D3 audit_list prelude def with a decorator that runs at definition: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+D4 audit_list principal from another dependency: CAUGHT (Unreadable) raise Unreadable(f"{func}: route principal {who} must come from exactly Depends(principal), "
+D5 audit_list prelude lambda whose default mutates the principal: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+D6 audit_list prelude def with a keyword-only default call: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+D7 revoke_principal principal parameter gets a default: CAUGHT (Unreadable) raise Unreadable(f"{func}: principal parameter {who} has a default: {ast.unparse(d)}")
+D8 audit_list annotation that calls code at definition: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "

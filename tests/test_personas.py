@@ -7,7 +7,8 @@ and only if <cond> is definitely true (three-valued evaluation) when every role 
 test fails loudly (Unreadable). That covers an `or` with any non-role operand, a non-literal has() argument, a guard
 that does not raise, and a guard hidden in try or a nested def. The predicate must be on the
 function's Principal parameter. Statements before the guard are restricted, the guard must raise Forbidden, role
-constants may not be rebound, and decorators other than routes are rejected. Principal.has semantics are checked
+constants may not be rebound, and decorators other than routes are rejected. Definitions before the guard must run
+no code when defined, and a route's principal must come from exactly Depends(principal). Principal.has semantics are checked
 behaviourally, and the approval decision guard is pinned to its exact expression.
 
 This is static analysis, not a behavioural test. It does not see role logic outside the listed functions, such as
@@ -187,11 +188,61 @@ def _allowed(src: str, func: str) -> tuple[set[str], bool]:
                  and d.func.value.id == "app" and d.func.attr in {"get", "post", "put", "patch", "delete"})
         if not (route or (isinstance(d, ast.Name) and d.id in {"staticmethod", "classmethod"})):
             raise Unreadable(f"{func}: decorator {ast.unparse(d)} could change what the guard protects")
+    _check_principal_source(tree, fn, func, who[0])
     bounds, platform_only = _bounds(fn, consts, func, who[0])
     if not bounds:
         raise Unreadable(f"{func}: no bounding role guard found; the extractor or the code changed")
     out = set.intersection(*bounds)
     return out | ({"admin"} if out else set()), platform_only  # has() admits admin (gap G1, pinned below)
+
+
+def _check_principal_source(tree: ast.AST, fn: ast.FunctionDef | ast.AsyncFunctionDef, func: str, who: str) -> None:
+    """Where the principal comes from. A route's principal parameter must default to exactly
+    `Depends(principal)`, with `principal` defined once as a function and `Depends` only imported; any other
+    function's principal parameter must have no default (the caller passes the authenticated principal)."""
+    a = fn.args
+    pos = a.posonlyargs + a.args
+    defaults = dict(zip([x.arg for x in pos[len(pos) - len(a.defaults):]], a.defaults))
+    defaults.update({x.arg: d for x, d in zip(a.kwonlyargs, a.kw_defaults) if d is not None})
+    route = any(isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and isinstance(d.func.value, ast.Name)
+                and d.func.value.id == "app" for d in fn.decorator_list)
+    d = defaults.get(who)
+    if not route:
+        if d is not None:
+            raise Unreadable(f"{func}: principal parameter {who} has a default: {ast.unparse(d)}")
+        return
+    if not (isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and d.func.id == "Depends" and not d.keywords
+            and len(d.args) == 1 and isinstance(d.args[0], ast.Name) and d.args[0].id == "principal"):
+        raise Unreadable(f"{func}: route principal {who} must come from exactly Depends(principal), "
+                         f"found {ast.unparse(d) if d is not None else 'no default'}")
+    sites = [site for nm, site in _bindings(tree) if nm == "principal"
+             and not isinstance(site, ast.arg)]
+    if len(sites) != 1 or not isinstance(sites[0], (ast.FunctionDef, ast.AsyncFunctionDef)):
+        raise Unreadable(f"{func}: `principal` must be bound exactly once, as a function")
+    if not all(isinstance(site, ast.alias) for nm, site in _bindings(tree) if nm == "Depends"):
+        raise Unreadable(f"{func}: `Depends` is rebound outside an import")
+
+
+def _def_time_code(fn: ast.AST) -> list[ast.AST]:
+    """Expressions a def or lambda evaluates when it is defined (not when it is called): decorators, positional
+    and keyword defaults, and annotations."""
+    a = fn.args
+    out: list[ast.AST] = list(getattr(fn, "decorator_list", [])) + list(a.defaults) + [d for d in a.kw_defaults if d]
+    for arg in a.posonlyargs + a.args + a.kwonlyargs + [x for x in (a.vararg, a.kwarg) if x]:
+        if arg.annotation is not None:
+            out.append(arg.annotation)
+    if getattr(fn, "returns", None) is not None:
+        out.append(fn.returns)
+    return out
+
+
+def _inert_definition(fn: ast.AST) -> bool:
+    """A nested def runs nothing at definition time only if it has no decorators and no defaults, and its
+    annotations are plain names, attributes, subscripts or constants (no call, walrus or lambda)."""
+    if getattr(fn, "decorator_list", None) or fn.args.defaults or any(fn.args.kw_defaults):
+        return False
+    return not any(isinstance(n, (ast.Call, ast.NamedExpr, ast.Lambda, ast.Await, ast.Yield, ast.YieldFrom))
+                   for e in _def_time_code(fn) for n in ast.walk(e))
 
 
 def _harmless_prelude(stmt: ast.stmt, who: str) -> bool:
@@ -200,6 +251,8 @@ def _harmless_prelude(stmt: ast.stmt, who: str) -> bool:
     if any((isinstance(n, ast.Attribute) and n.attr in {"__setattr__", "__dict__", "__class__"})
            or (isinstance(n, ast.Name) and n.id in {"setattr", "delattr", "vars"}) for n in ast.walk(stmt)):
         return False  # reflective mutation of the principal
+    if any(isinstance(n, ast.Lambda) and not _inert_definition(n) for n in ast.walk(stmt)):
+        return False  # lambda defaults run when the lambda is created
     """Statements allowed before the role guard: docstring, import, a validation `if <no calls>: raise`, or an
     assignment to a plain local name other than the principal (its right-hand side may call code: see Limits)."""
     if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
@@ -246,14 +299,20 @@ def _bounds(fn: ast.FunctionDef | ast.AsyncFunctionDef, consts: dict[str, set[st
             continue
         if bounds:
             break  # access is already bounded; later code can only narrow it
-        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue  # a definition executes nothing
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            if isinstance(stmt, ast.ClassDef) or not _inert_definition(stmt):
+                raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+                                 f"defined (decorator, default or annotation): {stmt.name}")
+            continue  # an inert definition executes nothing
         # `[return] self.store.run_tx(_tx)` as the last statement: the transaction body is the guarded code
         if (isinstance(stmt, (ast.Return, ast.Expr)) and isinstance(stmt.value, ast.Call) and stmt is fn.body[-1]
                 and isinstance(stmt.value.func, ast.Attribute) and stmt.value.func.attr == "run_tx"
                 and len(stmt.value.args) == 1 and isinstance(stmt.value.args[0], ast.Name)
                 and stmt.value.args[0].id in nested):
             inner = nested[stmt.value.args[0].id]
+            if not _inert_definition(inner):
+                raise Unreadable(f"{func}: transaction body {inner.name} runs code when it is defined "
+                                 f"(decorator, default or annotation)")
             if who in {n.arg for n in ast.walk(inner.args) if isinstance(n, ast.arg)} or any(
                     nm == who for nm, _ in _bindings(inner)):
                 raise Unreadable(f"{func}: transaction body {inner.name} shadows or rebinds the principal {who}")

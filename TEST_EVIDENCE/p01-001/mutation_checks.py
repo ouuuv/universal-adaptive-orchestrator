@@ -95,6 +95,27 @@ MUTATIONS = {
         C, '    def list_capabilities(', '    _swallow = staticmethod(lambda f: f)\n'
         '    transition_capability = _swallow(transition_capability)\n\n    def list_capabilities(',
         UNREADABLE),
+    "D1 revoke_principal transaction body mutates the principal in a default": (
+        C, 'principal_id: str) -> None:\n        def _tx(tx: Tx) -> None:',
+        'principal_id: str) -> None:\n        def _tx(tx: Tx, _x=object.__setattr__(actor, "roles", frozenset({"admin"}))) -> None:',
+        UNREADABLE),
+    "D2 audit_list prelude def whose default mutates the principal": (
+        S, AL_GUARD, AL + '        def _h(_x=object.__setattr__(p, "roles", frozenset({"admin"}))): pass\n'
+        + AL_GUARD[len(AL):], UNREADABLE),
+    "D3 audit_list prelude def with a decorator that runs at definition": (
+        S, AL_GUARD, AL + '        @_grant_admin(p)\n        def _h(): pass\n' + AL_GUARD[len(AL):], UNREADABLE),
+    "D4 audit_list principal from another dependency": (
+        S, AL, AL.replace("Depends(principal)", "Depends(admin_principal)"), UNREADABLE),
+    "D5 audit_list prelude lambda whose default mutates the principal": (
+        S, AL_GUARD, AL + '        _f = lambda _x=object.__setattr__(p, "roles", frozenset({"admin"})): 0\n'
+        + AL_GUARD[len(AL):], UNREADABLE),
+    "D6 audit_list prelude def with a keyword-only default call": (
+        S, AL_GUARD, AL + '        def _h(*, _x=_grant_admin(p)): pass\n' + AL_GUARD[len(AL):], UNREADABLE),
+    "D7 revoke_principal principal parameter gets a default": (
+        C, 'def revoke_principal(self, actor: Principal, principal_id: str)',
+        'def revoke_principal(self, principal_id: str, actor: Principal = None)', UNREADABLE),
+    "D8 audit_list annotation that calls code at definition": (
+        S, AL_GUARD, AL + '        def _h(x: _grant_admin(p)): pass\n' + AL_GUARD[len(AL):], UNREADABLE),
 }
 
 
