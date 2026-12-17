@@ -143,9 +143,9 @@ def test_accept_everything_validator_is_caught_and_weighted(settings, monkeypatc
     m = report["metrics"]
     assert report["verdict"]["result"] == "FAIL"
     assert m["tag_pass_rate"]["reject"] == 0.0 and m["tag_pass_rate"]["accept"] == 1.0
-    # the four false accepts (three invalid documents and, since review F12, an invalid schema) carry weight 2
-    # each: weighted score 2/10 is below the plain pass rate 2/6
-    assert m["pass_rate"] == pytest.approx(2 / 6) and m["weighted_score"] == pytest.approx(2 / 10)
+    # the five false accepts (three invalid documents, since review F12 an invalid schema, and since the PR #49
+    # review follow-up an unresolvable $ref) carry weight 2 each: weighted score 2/12 is below the pass rate 2/7
+    assert m["pass_rate"] == pytest.approx(2 / 7) and m["weighted_score"] == pytest.approx(2 / 12)
 
 
 def test_off_by_one_counter_is_caught(settings, monkeypatch):

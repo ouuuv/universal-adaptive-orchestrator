@@ -14,6 +14,8 @@ import time
 from typing import Any, Callable
 
 import jsonschema
+import referencing
+import referencing.exceptions
 
 from ..errors import ConnectorError, ErrorCategory
 from ..models import Envelope
@@ -44,15 +46,46 @@ def _count(payload: dict[str, Any]) -> dict[str, Any]:
 
 def _validate_json(payload: dict[str, Any]) -> dict[str, Any]:
     document = payload.get("document")
-    schema = payload.get("schema") or {}
+    # PR #49 review MEDIUM-2: only an absent schema means "no constraints". A present schema is used as given, so
+    # the boolean schema false (reject everything) is not turned into accept-all by `or {}`; 0, "" and [] are not
+    # JSON Schemas and are rejected by check_schema below.
+    schema = payload["schema"] if "schema" in payload else {}
+    # PR #50 review LOW: honour a declared "$schema" (for example draft-07) instead of always using 2020-12.
+    # An unknown or absent "$schema" falls back to 2020-12. Non-dict values go straight to check_schema.
+    # PR #50 re-review MEDIUM-1: only a string "$schema" is looked up; [] or {} (unhashable) and 5 used to crash
+    # validator_for, so any other value goes to the 2020-12 check_schema, which rejects it as INVALID_INPUT.
+    cls = (jsonschema.validators.validator_for(schema, default=jsonschema.Draft202012Validator)
+           if isinstance(schema, dict) and isinstance(schema.get("$schema"), str)
+           else jsonschema.Draft202012Validator)
     try:
-        jsonschema.Draft202012Validator.check_schema(schema)
+        cls.check_schema(schema)
     except jsonschema.SchemaError as exc:
         # review F12: an invalid schema such as {"type": 5} used to crash with TypeError inside iter_errors
         raise ConnectorError(f"schema is not a valid JSON Schema: {exc.message}"[:300],
                              category=ErrorCategory.INVALID_INPUT) from exc
-    validator = jsonschema.Draft202012Validator(schema)
-    errors = [f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}" for e in validator.iter_errors(document)]
+    # PR #50 review HIGH (SSRF): without registry= jsonschema uses its default registry, whose retriever calls
+    # urlopen on any remote $ref. An empty referencing.Registry has no retriever, so a remote $ref is never
+    # fetched and becomes Unresolvable; the bundled metaschemas are still resolved by the specification.
+    validator = cls(schema, registry=referencing.Registry())
+    try:
+        errors = [f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}"
+                  for e in validator.iter_errors(document)]
+    except referencing.exceptions.Unresolvable as exc:
+        # PR #49 review MEDIUM-1: a dangling or remote $ref passes check_schema and fails only while validating.
+        raise ConnectorError(f"schema has an unresolvable $ref: {exc}"[:300],
+                             category=ErrorCategory.INVALID_INPUT) from exc
+    except RecursionError as exc:
+        # PR #50 review MEDIUM: {"$ref": "#"} passes check_schema and recurses without end; a legitimately
+        # recursive schema applied to a very deeply nested document ends the same way, so the message names both.
+        raise ConnectorError("schema could not be applied: recursion limit reached ($ref cycle or document nested "
+                             "too deeply)", category=ErrorCategory.INVALID_INPUT) from exc
+    except (TypeError, AttributeError, OverflowError) as exc:
+        # PR #50 reviews: a schema that passed check_schema can still fail while it is applied, for example a $ref to
+        # a number ({"minimum": 5, "$ref": "#/minimum"}: TypeError), to a string or list ({"$ref": "#/required"}:
+        # AttributeError), or multipleOf 0.1 against 10**400 (OverflowError). Only iter_errors on the caller's
+        # schema and document is covered here, and the cause stays chained.
+        raise ConnectorError(f"schema could not be applied: {type(exc).__name__}: {exc}"[:300],
+                             category=ErrorCategory.INVALID_INPUT) from exc
     return {"valid": not errors, "errors": errors}
 
 

@@ -63,3 +63,12 @@ cases:
     checks:
       - {type: status, value: failed}
       - {type: error_category, value: INVALID_INPUT}
+  - id: unresolvable-ref-rejected
+    operation: validate
+    # PR #49 review MEDIUM-1: a dangling $ref passes check_schema but cannot be resolved; a caller error, not a crash
+    input: {document: [1], schema: {$ref: "#/nope"}}
+    tags: [reject, edge]
+    weight: 2
+    checks:
+      - {type: status, value: failed}
+      - {type: error_category, value: INVALID_INPUT}

@@ -630,6 +630,20 @@
               "value"
             ]
           }
+        },
+        {
+          "if": {
+            "required": [
+              "numeric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "equals"
+              }
+            }
+          }
         }
       ]
     }
