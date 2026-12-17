@@ -19,14 +19,33 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 GOV = ROOT / "governance"
-sys.path.insert(0, str(ROOT / "src"))
-from uao.distributed.common import ROLES as PLATFORM_ROLES  # noqa: E402
+
+
+
+def _platform_roles() -> set[str]:
+    """ROLES from src/uao/distributed/common.py, loaded by file path.
+
+    Importing it as `uao.distributed.common` runs the package __init__ chain (pydantic, jsonschema, ...), so the
+    tool failed wherever only PyYAML is installed (the reported 'jsonschema' error). common.py itself uses the
+    standard library only; the ROLES literal is read with ast, without executing any code.
+    """
+    import ast
+
+    tree = ast.parse((ROOT / "src" / "uao" / "distributed" / "common.py").read_text(encoding="utf-8"))
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "ROLES" for t in node.targets):
+            return set(ast.literal_eval(node.value))
+    raise GovernanceError("ROLES not found in src/uao/distributed/common.py")
+
 
 RACI_KEYS = ("A", "R", "C", "I")
 
 
 class GovernanceError(ValueError):
     pass
+
+
+PLATFORM_ROLES = _platform_roles()
 
 
 def validate_matrix(doc: dict) -> list[str]:
@@ -117,7 +136,8 @@ def render_matrix(doc: dict) -> str:
     return "\n".join(out) + "\n"
 
 
-PERSONA_KEYS = ("id", "role", "goals", "tasks", "permissions", "context")
+PERSONA_KEYS = ("id", "role", "goals", "tasks", "permissions", "context", "information_needs", "risks",
+                "success_metrics")
 
 
 def validate_personas(doc: dict, matrix: dict | None = None) -> list[str]:
@@ -159,7 +179,13 @@ def render_personas(doc: dict) -> str:
                 "**الأهداف:** " + "؛ ".join(p["goals"]), "", "**المهام:** " + "؛ ".join(p["tasks"]), "",
                 "**الصلاحيات:** أدوار المنصة " + (", ".join(f"`{r}`" for r in perms.get("platform_roles") or []) or "لا شيء")
                 + (" — " + perms["allowed"] if perms.get("allowed") else ""), "",
-                "**ممنوع عليه:** " + "؛ ".join(perms["denied"]), ""]
+                "**ممنوع عليه:** " + "؛ ".join(perms["denied"]), "",
+                "**المعلومات التي يحتاجها:** " + "؛ ".join(p["information_needs"]), "",
+                "**حالات الموافقة:** " + ("؛ ".join(p.get("approvals") or []) or "لا شيء"), "",
+                "**المخاطر:** " + "؛ ".join(p["risks"]), "",
+                "**مؤشرات النجاح:** " + "؛ ".join(p["success_metrics"]), ""]
+    if doc.get("gaps"):
+        out += ["## فجوات بين الميثاق والشيفرة", ""] + [f"- **{k}:** {v}" for k, v in doc["gaps"].items()] + [""]
     return "\n".join(out)
 
 

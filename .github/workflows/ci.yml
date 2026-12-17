@@ -39,6 +39,8 @@ jobs:
           python3 tools/roadmap_audit.py roadmap/ROADMAP.active.csv --json > /dev/null || (echo "active roadmap audit failed" && exit 1)
       - name: Traceability matrix is current and references real paths
         run: python3 tools/build_traceability.py --check
+      - name: Governance views are current (responsibility matrix, personas; UAO-P00-002, UAO-P01-001)
+        run: python3 tools/build_governance.py --check
 
   tests:
     name: tests (py${{ matrix.python }})
