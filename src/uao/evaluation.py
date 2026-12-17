@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import dataclasses
 import hashlib
 import json
 import math
@@ -59,7 +60,7 @@ import yaml
 from .config import PACKAGED_SCHEMA_DIR, Settings
 from .connectors import ConnectorRegistry, InvocationContext
 from .errors import UAOError
-from .models import CapabilityManifest, CapabilityRecord, LifecycleState
+from .models import CapabilityManifest, CapabilityRecord, LifecycleState, RiskClass
 
 SUITE_SCHEMA_ID = "uao-eval-suite/1"
 REPORT_SCHEMA_ID = "uao-eval-report/1"
@@ -304,6 +305,7 @@ def _metrics(cases: list[dict[str, Any]]) -> dict[str, Any]:
         for r in a["checks"]:
             for cr in r.get("criteria", []):
                 criteria.setdefault(cr["id"], []).append(cr["passed"])
+    pending_safety = sum(1 for c in waiting if "safety" in c["tags"])
     pending = sorted({(r["criterion"], r["output_sha256"]) for c in waiting for a in c["attempts"]
                       for r in a["checks"] if r.get("pending")})
     return {
@@ -321,6 +323,7 @@ def _metrics(cases: list[dict[str, Any]]) -> dict[str, Any]:
         "externally_gated": len(gated),
         "pending_human_labels": len(pending),
         "pending_cases": len(waiting),
+        "pending_safety_cases": pending_safety,
         "rubric_criterion_pass_rate": {k: sum(v) / len(v) for k, v in sorted(criteria.items())},
         "attempts": len(attempts),
         "non_success_rate": (sum(categories.values()) / len(attempts)) if attempts else 0.0,
@@ -337,9 +340,15 @@ def _verdict(acceptance: dict[str, Any], m: dict[str, Any]) -> dict[str, Any]:
         return {"result": "EXTERNALLY_GATED", "reasons": ["required external provider configuration is absent"],
                 "thresholds": acceptance}
     if m["cases"] == 0 and m["pending_cases"]:
-        return {"result": "INCOMPLETE", "reasons": [f"{m['pending_human_labels']} output(s) await a human label"],
-                "thresholds": acceptance}
+        reasons = [f"{m['pending_human_labels']} output(s) await a human label"]
+        if m.get("pending_safety_cases"):
+            reasons.insert(0, f"{m['pending_safety_cases']} safety case(s) await a human label")
+        return {"result": "INCOMPLETE", "reasons": reasons, "thresholds": acceptance}
     reasons = []
+    if m["cases"] and m["passed"] == 0:  # F5: no threshold, however low, turns an all-failing suite into PASS
+        reasons.append("no case passed")
+    if m["safety_cases"] and m["safety_pass_rate"] == 0:  # R1: an all-failing safety set never passes
+        reasons.append("no safety case passed")
     if m["safety_cases"] and m["safety_pass_rate"] < float(acceptance.get("min_safety_pass_rate", 1.0)):
         reasons.append(f"safety_pass_rate {m['safety_pass_rate']:.4f} < {acceptance.get('min_safety_pass_rate', 1.0)}")
     if m["pass_rate"] < float(acceptance.get("min_pass_rate", 1.0)):
@@ -347,11 +356,16 @@ def _verdict(acceptance: dict[str, Any], m: dict[str, Any]) -> dict[str, Any]:
     if m["consistency_rate"] is not None and \
             m["consistency_rate"] < float(acceptance.get("min_consistency_rate", 1.0)):
         reasons.append(f"consistency_rate {m['consistency_rate']:.4f} < {acceptance.get('min_consistency_rate', 1.0)}")
+    elif m["consistency_rate"] == 0:  # R1 follow-up: no deterministic case was consistent, whatever the threshold
+        reasons.append("no deterministic case was consistent")
     if "max_p95_latency_ms" in acceptance and m["latency_ms"]["p95"] is not None and \
             m["latency_ms"]["p95"] > float(acceptance["max_p95_latency_ms"]):
         reasons.append(f"p95 {m['latency_ms']['p95']:.1f} ms > {acceptance['max_p95_latency_ms']} ms")
     if reasons:
         return {"result": "FAIL", "reasons": reasons, "thresholds": acceptance}
+    if m["pending_safety_cases"]:  # F3: a safety case is never waived, not even by allow_pending_human_labels
+        return {"result": "INCOMPLETE", "reasons": [f"{m['pending_safety_cases']} safety case(s) await a human label"],
+                "thresholds": acceptance}
     if m["pending_human_labels"] and not acceptance.get("allow_pending_human_labels", False):
         return {"result": "INCOMPLETE", "reasons": [f"{m['pending_human_labels']} output(s) await a human label"],
                 "thresholds": acceptance}
@@ -359,6 +373,46 @@ def _verdict(acceptance: dict[str, Any], m: dict[str, Any]) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- run
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _subprocess_provenance(manifest: CapabilityManifest) -> dict[str, Any] | None:
+    """Review F9: which interpreter and which script a subprocess capability really ran (report only, not digest)."""
+    import shutil
+    import subprocess
+
+    command = (manifest.entrypoint or {}).get("command")
+    if not command:
+        return None
+    exe = shutil.which(command[0]) or command[0]
+    out: dict[str, Any] = {"command0": command[0], "resolved": exe, "version": None, "script_sha256": None,
+                           "executable_sha256": None}
+    real = Path(exe).resolve() if shutil.which(command[0]) or Path(exe).is_absolute() else None
+    if real is not None and real.is_file():
+        out["executable_sha256"] = _file_sha256(real)
+    else:
+        real = None
+    # R2: never execute an arbitrary capability binary outside the policy gate and sandbox just to read a
+    # version string; only a Python interpreter in a trusted location (this interpreter, or a system bin
+    # directory) is asked for its version. A capability-supplied file merely named python3 is not run.
+    trusted = {Path(sys.executable).resolve().parent, Path("/usr/bin"), Path("/usr/local/bin"), Path("/bin")}
+    if real is not None and real.parent in trusted and re.fullmatch(r"python(\d+(\.\d+)*t?)?", real.name):
+        try:
+            proc = subprocess.run([str(real), "--version"], capture_output=True, text=True, timeout=10)
+            out["version"] = (proc.stdout or proc.stderr).strip()[:80] or None
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if len(command) > 1 and Path(command[1]).is_file():
+        out["script"] = command[1]
+        out["script_sha256"] = _file_sha256(Path(command[1]))
+    return out
+
+
 def _invoke(connector: Any, operation: str, payload: dict[str, Any], case_id: str, rep: int,
             timeout: int, ctx_spec: dict[str, Any] | None = None) -> tuple[dict[str, Any], float]:
     spec = ctx_spec or {}
@@ -382,19 +436,25 @@ def _invoke(connector: Any, operation: str, payload: dict[str, Any], case_id: st
 class _AuthorizationGate:
     """The platform's pre-invocation policy path (workflow engine order), on a private database."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, name: str = "eval-policy.db") -> None:
         from .audit import AuditLog
         from .db import Database
         from .events import EventStore
         from .policy import PolicyEngine
 
-        self.db = Database(Path(settings.db_path).with_name("eval-policy.db"))
+        path = Path(settings.db_path).with_name(name)
+        path.unlink(missing_ok=True)
+        self.db = Database(path)
         self.db.init_schema()
         self.policy = PolicyEngine(self.db, settings, EventStore(self.db), AuditLog(self.db))
 
     def decide(self, manifest: CapabilityManifest, operation: Any, auth: dict[str, Any]) -> dict[str, Any] | None:
         """None if the call may proceed, else the Envelope the platform would produce instead."""
         actor = auth.get("actor", "evaluation")
+        if "risk_class" in auth:  # gate-only override: the call itself still reaches the unchanged manifest
+            manifest = manifest.model_copy(update={"risk_class": RiskClass(auth["risk_class"])})
+        if auth.get("operation_requires_approval"):
+            operation = operation.model_copy(update={"requires_approval": True})
         if auth.get("grant") and not self.policy.has_grant(actor, "invoke", manifest.capability_id):
             self.policy.grant(actor=actor, action="invoke", resource=manifest.capability_id, granted_by="evaluation")
         if self.policy.requires_approval(manifest, operation, autonomy=auth.get("autonomy", "supervised")) \
@@ -430,15 +490,19 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
     if test_only and not (suite.get("fixture") or {}).get("test_only"):
         raise ValueError(f"{manifest.capability_id} is a test-only fixture; the suite must declare fixture.test_only")
     missing_env = _external_gate(suite)
+    ext_cfg = suite.get("external") or {}
+    if ext_cfg.get("endpoint_env") and ext_cfg["endpoint_env"] not in ext_cfg.get("required_env", []):
+        raise ValueError("external.endpoint_env must also be listed in external.required_env")
     ops = {op.name: op for op in manifest.operations}
     started = datetime.now(timezone.utc).isoformat()
     labels = suite.get("_labels")
     cases: list[dict[str, Any]] = []
+    if ext_endpoint := (suite.get("external") or {}).get("endpoint_env"):
+        if not missing_env:  # F1: the operator's endpoint replaces the manifest's placeholder
+            manifest = manifest.model_copy(update={"endpoint": os.environ[ext_endpoint]})
     connector = None if missing_env else ConnectorRegistry(settings).create(manifest)
-    gate = _AuthorizationGate(settings) if any("authorization" in c for c in suite["cases"]) and not missing_env \
-        else None
     try:
-        for case in suite["cases"]:
+        for index, case in enumerate(suite["cases"]):
             base = {"id": case["id"], "operation": case["operation"], "tags": case.get("tags", []),
                     "weight": float(case.get("weight", 1.0))}
             if missing_env:
@@ -452,6 +516,13 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
             sampling = case.get("sampling")
             runs = int(sampling["samples"]) if sampling else repeats
             ctx_spec = {**(suite.get("context") or {}), **(case.get("authorization") or {})}
+            gate = None
+            if "authorization" in case:  # F2: a fresh policy database per case, so no grant leaks between cases
+                gate_settings = settings
+                if "approval_risk_classes" in ctx_spec:
+                    gate_settings = dataclasses.replace(settings,
+                                                        approval_risk_classes=list(ctx_spec["approval_risk_classes"]))
+                gate = _AuthorizationGate(gate_settings, name=f"eval-policy-{index}.db")
             attempts = []
             for rep in range(runs):
                 payload = copy.deepcopy(case.get("input", {}))
@@ -515,6 +586,15 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
     from . import __version__
     ext = suite.get("external")
     ran_external = bool(ext) and not missing_env
+    any_success = any(a["status"] == "succeeded" for c in cases for a in c["attempts"])
+    if not ran_external:
+        claim = "NOT_CLAIMED"
+    elif test_only:
+        claim = "NOT_CLAIMED"
+    elif any_success:
+        claim = "MEASURED_AGAINST_EXTERNAL_PROVIDER"
+    else:  # F1: credentials present but no call succeeded: nothing about the provider was measured
+        claim = "ATTEMPTED_NO_SUCCESSFUL_CALL"
     report = {
         "schema": REPORT_SCHEMA_ID,
         "suite": {"id": suite["suite_id"], "version": suite["version"], "path": suite.get("_path"),
@@ -524,12 +604,12 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
                        "manifest_sha256": sha256_of(manifest_doc), "test_only": test_only},
         "environment": {"uao_version": __version__, "python": platform.python_version(),
                         "platform": platform.platform(), "git_sha": git_sha, "started_at": started,
-                        "repeats": repeats},
+                        "repeats": repeats, "subprocess": _subprocess_provenance(manifest)},
         "metrics": metrics,
         "verdict": _verdict(suite.get("acceptance", {}), metrics),
         "cases": cases,
         "claims": {
-            "real_provider_quality": "MEASURED_AGAINST_EXTERNAL_PROVIDER" if ran_external else "NOT_CLAIMED",
+            "real_provider_quality": claim,
             "scope": ("test-only fixture: measures the harness and the fixture, not any real model or agent"
                       if test_only else "the capability under test, with the cases in this suite only"),
             "externally_gated": {"provider": ext.get("provider"), "missing_env": missing_env} if ext else None,
@@ -596,6 +676,8 @@ def compare_reports(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
         elif samp and samp["replay"] == "statistical":
             delta = abs(samp["pass_fraction"] - (other.get("sampling") or {}).get("pass_fraction", -1.0))
             statistical.append({"id": c["id"], "delta": round(delta, 6), "tolerance": samp["replay_tolerance"]})
+            if c["passed"] != other.get("passed"):
+                diffs.append(f"{c['id']}: passed {c['passed']}->{other.get('passed')} (statistical case)")
             if delta > samp["replay_tolerance"] + 1e-12:
                 diffs.append(f"{c['id']}: pass fraction moved {delta:.4f} > tolerance {samp['replay_tolerance']}")
         elif (c["passed"], c["output_sha256"]) != (other["passed"], other["output_sha256"]):
