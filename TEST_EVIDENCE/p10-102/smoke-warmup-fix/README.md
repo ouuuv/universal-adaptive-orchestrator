@@ -33,3 +33,18 @@ runs in the CI job distributed-postgres.
 ## Limits
 This removes the dependency on a fixed 1 s warm-up. It does not make the benchmark's absolute numbers comparable
 across hosts (already stated in TEST_EVIDENCE/p10-102/benchmark.md).
+
+## Review round 6 (independent_agent_review APPROVE on c177edf, LOW-1 and LOW-2 fixed)
+- LOW-1: when the minimum is not reached by the `--wf-timeout` bound, the run still continues, but it now prints a
+  warning to stderr and records `warmup.min_workflows_met: false` and `warmup.completed_at_window_start`. Local
+  probe (`--warmup-min-workflows 100000 --wf-timeout 3`, sqlite): warning printed,
+  `{'completed_at_window_start': 3, 'min_workflows': 100000, 'min_workflows_met': False, ...}`. The smoke test
+  asserts `min_workflows_met is True`.
+- LOW-2: `--warmup-min-workflows` rejects negative values (argparse type). `tests/test_perf_bench.py` checks that -1
+  exits and 0 is accepted.
+- Local runs after the change (Python 3.14.8, sandbox): `tests/test_perf_bench.py` plus the sqlite smoke test gave
+  12 passed; the sqlite smoke test alone passed 3 times in a row, and 6 more times in a separate worktree (some
+  of them while CPU-heavy mutation runs were going in parallel).
+- Open: the first local run after the change failed once in the sqlite smoke test. Its output was not saved, so
+  the cause is not known and is not claimed to be this flake or a different one. The failure did not happen in
+  the 11 runs after it. If CI shows it again, the assertion text will be recorded here.
