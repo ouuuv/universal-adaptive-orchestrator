@@ -23,14 +23,14 @@ because their Work ID cannot be determined without guessing.
 |---|---|---|
 | 1 | policy file `governance/work_id_policy.yaml` | done (DRAFT) |
 | 2 | enforcement tool `tools/work_id_policy.py` (fail closed) | done |
-| 3 | workflow `.github/workflows/work-id-policy.yml`: the registry check runs on push to main and a daily schedule, and on a PR it validates the base branch's registers (a PR's own registers are validated before merge by `tests/test_work_id_policy.py` in the normal test job); the PR check runs under `pull_request_target` on opened/edited/synchronize/reopened, so the workflow definition, tool, policy, registers and roadmap all come from the base branch and no PR code runs | done |
+| 3 | workflow `.github/workflows/work-id-policy.yml`: the registry check runs on push to main and a daily schedule, and on a PR it validates the base branch's registers (a PR's own registers are validated before merge by `tests/test_work_id_policy.py` in the normal test job); the PR check runs under `pull_request_target` on opened/edited/synchronize/reopened, so the workflow definition, tool, policy, registers and roadmap all come from the base branch and no PR code runs | partial: the registry check runs (push run on `a738636` succeeded); the PR check is blocked by GitHub's default `pull_request_target` policy (see below) |
 | 4 | emergency exception register with approver, evidence and link deadline | done |
 | 5 | expired unlinked exception fails the daily scheduled run and every push/PR | done |
 | 6 | record corrections for #36/#37 | done |
-| 7 | negative tests (`tests/test_work_id_policy.py`, 45) | done |
+| 7 | negative tests (`tests/test_work_id_policy.py`, 46 including the advisory-workflow test) | done |
 | 8 | owner adoption recorded in `roadmap/decisions/` | open (owner) |
 | 9 | `work-id-policy` made a required status check | open (repository admin) |
-| 10 | first PR enforced by the merged check | open (after merge) |
+| 10 | first PR enforced by the merged check | open: PR #43 merged as `a738636`, but every PR run since then ended in startup_failure |
 
 ## Independent review (`independent_agent_review`, not human)
 
@@ -56,6 +56,28 @@ Re-review of `a137ade` (CHANGES_REQUESTED) and the follow-up commit:
   logins (trimmed, without a leading `@`, casefolded). The two new tests fail with the old comparison (mutation
   checked).
 - C (LOW): the test count is corrected.
+
+## Post-merge defect: GitHub blocks `pull_request_target` (found 2026-12-17)
+After PR #43 was merged (`a738636`), work-id-policy.yml ran on PRs #44, #45, #46 and #47 (for example run
+50110745290 on #47 at `a1f1775`). Each run ended with conclusion `startup_failure` and 0 jobs. The run page
+annotation says: "GitHub restricts `pull_request_target` on public repositories by default. To allow the event
+trigger, configure an Actions policy." GitHub has enforced this default rule in public repositories since
+2026-12-02: https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/ and
+https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target . The push run on main
+(`check-registry`) succeeded.
+
+Why it was missed: the bootstrap limit below meant the PR check could not run on PR #43 itself, and the local and
+reviewer simulations do not exercise GitHub's event policies.
+
+Owner/admin decision needed (not taken by the agent, because it changes the repository's Actions security policy):
+either create a repository Actions event policy that allows `pull_request_target` only for
+`.github/workflows/work-id-policy.yml`, or decide on a different design.
+
+Interim (this change): `.github/workflows/work-id-policy-advisory.yml` runs the same `check-pr` under
+`pull_request`, checking out only the base commit (`pull_request.base.sha`, `persist-credentials: false`), with PR
+text passed only through env. It is ADVISORY. Under `pull_request` the workflow file comes from the PR head, so a
+PR can edit or remove it (review finding A on `a137ade` still applies to it). It uses a different job name so it
+cannot be confused with the authoritative check. Test: `test_advisory_pr_check_runs_base_commit_code_only`.
 
 ## Limits
 - Bootstrap: `pull_request_target` runs only workflows that already exist on the base branch. The PR that

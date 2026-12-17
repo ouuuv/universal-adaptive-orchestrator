@@ -287,3 +287,22 @@ def test_pr_check_runs_the_base_branch_workflow_definition():
             assert "ref" not in step.get("with", {}), "must not check out the PR head"
             assert step["with"]["persist-credentials"] is False
     assert wf["permissions"] == {"contents": "read"}
+
+
+# ---------------------------------------------------------------- pull_request_target blocked by GitHub (2026-12-02)
+def test_advisory_pr_check_runs_base_commit_code_only():
+    """Interim check while GitHub blocks pull_request_target here. It is advisory, because a PR can edit this file.
+    It still must not run PR code and must not interpolate PR text into the script."""
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "work-id-policy-advisory.yml").read_text(encoding="utf-8"))
+    triggers = wf.get("on") or wf.get(True)
+    assert set(triggers) == {"pull_request"}
+    assert set(triggers["pull_request"]["types"]) >= {"opened", "edited", "synchronize", "reopened"}
+    assert wf["permissions"] == {"contents": "read"}
+    [job] = wf["jobs"].values()
+    assert job["name"] == "work-id-policy-advisory"  # never the authoritative check's name
+    co = next(s for s in job["steps"] if "actions/checkout" in s.get("uses", ""))
+    assert co["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
+    assert co["with"]["persist-credentials"] is False
+    step = next(s for s in job["steps"] if "check-pr" in s.get("run", ""))
+    assert "${{" not in step["run"]
+    assert {"PR_TITLE", "PR_BODY", "PR_BRANCH", "PR_AUTHOR", "PR_NUMBER"} <= set(step["env"])

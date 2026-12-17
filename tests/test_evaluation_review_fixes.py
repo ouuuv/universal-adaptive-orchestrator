@@ -311,6 +311,210 @@ def test_packaged_schema_copy_is_identical():
     assert (ROOT / "schemas" / "eval-suite.schema.json").read_bytes() == packaged.read_bytes()
 
 
+# ---------------------------------------------------------------- F10: equals respects JSON types
+@pytest.mark.parametrize("got,want,ok", [
+    (True, 1, False), (1, True, False), (1.0, 1, False), (1, 1.0, False), (2, 2, True), (2.5, 2.5, True),
+    ({"n": 1.0}, {"n": 1}, False), ([True], [1], False), ([1, 2], [1, 2], True), ("1", 1, False),
+    (None, None, True), (None, False, False), ({"a": 1}, {"a": 1, "b": 2}, False),
+])
+def test_f10_strict_equal(got, want, ok):
+    assert ev.strict_equal(got, want) is ok
+
+
+def test_f10_loose_numeric_only_relaxes_int_versus_float():
+    assert ev.strict_equal(3, 3.0, numeric="loose") is True
+    assert ev.strict_equal(True, 1, numeric="loose") is False
+
+
+def test_f10_equals_check_rejects_a_float_count():
+    ok, _ = ev._check_basic("equals", {"type": "equals", "path": "n", "value": 3}, {}, {"n": 3.0}, 0.0, None)
+    assert ok is False
+    ok, _ = ev._check_basic("equals", {"type": "equals", "path": "n", "value": 3, "numeric": "loose"}, {},
+                            {"n": 3.0}, 0.0, None)
+    assert ok is True
+
+
+def test_f10_rubric_equals_is_strict_too():
+    ok, _ = ev._criterion({"id": "c", "kind": "equals", "value": 1}, True)
+    assert ok is False
+
+
+# ---------------------------------------------------------------- F12: json-validator invalid schema
+def test_f12_invalid_schema_is_invalid_input_not_a_crash():
+    from uao.connectors.builtin import _validate_json
+    from uao.errors import ConnectorError, ErrorCategory
+    with pytest.raises(ConnectorError) as e:
+        _validate_json({"document": [1], "schema": {"type": 5}})
+    assert e.value.category == ErrorCategory.INVALID_INPUT
+
+
+def test_f12_suite_passes_schema_explicitly_and_has_an_invalid_schema_case():
+    import yaml
+    suite = yaml.safe_load((ROOT / "evaluation/suites/builtin-json-validator.yaml").read_text(encoding="utf-8"))
+    cases = {c["id"]: c for c in suite["cases"]}
+    assert cases["empty-schema-accepts"]["input"]["schema"] == {}
+    inv = cases["invalid-schema-rejected"]
+    assert {"type": "error_category", "value": "INVALID_INPUT"} in inv["checks"]
+
+
+# --------------------------------------------- PR #49 review follow-up: MEDIUM-1, MEDIUM-2, LOW-2
+@pytest.mark.parametrize("schema", [{"$ref": "#/nope"}, {"$ref": "https://example.invalid/s.json"},
+                                    {"properties": {"a": {"$ref": "#/$defs/missing"}}}])
+def test_pr49_m1_unresolvable_ref_is_invalid_input_not_a_crash(schema, monkeypatch):
+    import socket
+    from uao.connectors.builtin import _validate_json
+    from uao.errors import ConnectorError, ErrorCategory
+
+    import urllib.request
+    attempts = []
+
+    def no_network(*a, **k):  # record instead of raising: an exception here would itself become Unresolvable
+        attempts.append(a)
+        raise OSError("network access attempted")
+    monkeypatch.setattr(socket, "create_connection", no_network)
+    monkeypatch.setattr(socket, "getaddrinfo", no_network)
+    monkeypatch.setattr(urllib.request, "urlopen", no_network)
+    with pytest.raises(ConnectorError) as e:
+        _validate_json({"document": {"a": 1}, "schema": schema})
+    assert e.value.category == ErrorCategory.INVALID_INPUT
+    assert attempts == []   # PR #50 review HIGH: the old test passed although urlopen was called
+
+
+def test_pr50_h1_remote_ref_is_not_fetched_from_a_live_server():
+    """PR #50 review HIGH (SSRF): count requests on a real local HTTP server; the remote schema must not be used."""
+    import http.server
+    import threading
+    from uao.connectors.builtin import _validate_json
+    from uao.errors import ConnectorError, ErrorCategory
+    hits = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            hits.append(self.path)
+            body = b'{"type": "string"}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/schema+json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/internal/s.json"
+        with pytest.raises(ConnectorError) as e:
+            _validate_json({"document": 1, "schema": {"$ref": url}})
+        assert e.value.category == ErrorCategory.INVALID_INPUT
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert hits == []
+
+
+@pytest.mark.parametrize("schema", [{"$ref": "#"}, {"minimum": 5, "$ref": "#/minimum"},
+                                    {"$defs": {"a": {"$ref": "#/$defs/b"}, "b": {"$ref": "#/$defs/a"}},
+                                     "$ref": "#/$defs/a"},
+                                    # re-review MEDIUM-2: $ref to a string or a list raised AttributeError
+                                    {"$comment": "x", "$ref": "#/$comment"},
+                                    {"required": ["a"], "$ref": "#/required"},
+                                    # re-review LOW-5: OverflowError
+                                    {"multipleOf": 0.1}])
+def test_pr50_m1_self_referencing_schemas_are_invalid_input_not_a_crash(schema):
+    from uao.connectors.builtin import _validate_json
+    from uao.errors import ConnectorError, ErrorCategory
+    document = 10 ** 400 if schema == {"multipleOf": 0.1} else 7
+    with pytest.raises(ConnectorError) as e:
+        _validate_json({"document": document, "schema": schema})
+    assert e.value.category == ErrorCategory.INVALID_INPUT
+    assert str(e.value).startswith("schema could not be applied")
+
+
+@pytest.mark.parametrize("bad", [[], {}, 5, None, True])
+def test_pr50_rr_m1_non_string_dollar_schema_is_invalid_input(bad):
+    """PR #50 re-review MEDIUM-1: validator_for crashed on an unhashable or non-string $schema (regression)."""
+    from uao.connectors.builtin import _validate_json
+    from uao.errors import ConnectorError, ErrorCategory
+    with pytest.raises(ConnectorError) as e:
+        _validate_json({"document": 1, "schema": {"$schema": bad}})
+    assert e.value.category == ErrorCategory.INVALID_INPUT
+
+
+def test_pr50_l1_declared_draft07_is_honoured():
+    from uao.connectors.builtin import _validate_json
+    d7 = {"$schema": "http://json-schema.org/draft-07/schema#", "items": [{"type": "string"}]}
+    assert _validate_json({"document": [1], "schema": d7})["valid"] is False     # draft-07 tuple items
+    assert _validate_json({"document": ["a"], "schema": d7})["valid"] is True
+    # the 2020-12 metaschema rejects array-form items, so without $schema this schema is INVALID_INPUT
+    from uao.errors import ConnectorError
+    with pytest.raises(ConnectorError):
+        _validate_json({"document": [1], "schema": {"items": [{"type": "string"}]}})
+
+
+def test_pr49_m1_suite_has_the_unresolvable_ref_case():
+    suite = yaml.safe_load((SUITES / "builtin-json-validator.yaml").read_text(encoding="utf-8"))
+    case = {c["id"]: c for c in suite["cases"]}["unresolvable-ref-rejected"]
+    assert case["input"]["schema"] == {"$ref": "#/nope"}
+    assert {"type": "error_category", "value": "INVALID_INPUT"} in case["checks"]
+
+
+def test_pr49_m2_false_schema_rejects_and_absent_schema_accepts():
+    from uao.connectors.builtin import _validate_json
+    assert _validate_json({"document": 1, "schema": False})["valid"] is False   # was accept-all via `or {}`
+    assert _validate_json({"document": 1, "schema": True})["valid"] is True
+    assert _validate_json({"document": 1})["valid"] is True                      # absent: no constraints
+    assert _validate_json({"document": 1, "schema": {}})["valid"] is True
+
+
+@pytest.mark.parametrize("bad", [0, "", [], None, 1.5])
+def test_pr49_m2_non_schema_values_are_invalid_input(bad):
+    from uao.connectors.builtin import _validate_json
+    from uao.errors import ConnectorError, ErrorCategory
+    with pytest.raises(ConnectorError) as e:
+        _validate_json({"document": 1, "schema": bad})
+    assert e.value.category == ErrorCategory.INVALID_INPUT
+
+
+@pytest.mark.parametrize("kind,extra,ok", [("equals", {"value": 1}, True),
+                                           ("contains_all", {"value": ["a"]}, False),
+                                           ("reference_f1", {"value": 0.5, "reference": "a b"}, False)])
+def test_pr49_l2_rubric_numeric_only_on_equals(kind, extra, ok):
+    suite = yaml.safe_load((SUITES / "test-only-model.yaml").read_text(encoding="utf-8"))
+    rubric = next(ch for c in suite["cases"] for ch in c["checks"] if ch["type"] == "rubric")
+    rubric["criteria"][0] = {"id": "probe", "kind": kind, "numeric": "loose", **extra}
+    if ok:
+        jsonschema.validate(suite, _schema())
+    else:
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(suite, _schema())
+
+
+def test_f10_reviewer_mutant_m1_float_counts_is_caught(monkeypatch, settings):
+    from uao.connectors import builtin as builtin_mod
+    orig = builtin_mod.BUILTINS["uao.builtin.word-counter"]["count"]
+    monkeypatch.setitem(builtin_mod.BUILTINS, "uao.builtin.word-counter",
+                        {"count": lambda p: {k: float(v) if type(v) is int else v for k, v in orig(p).items()}})
+    rep = _run("builtin-word-counter.yaml", "builtin:uao.builtin.word-counter", settings)
+    assert rep["verdict"]["result"] == "FAIL"
+
+
+def test_f10_float_counts_fail_on_equals_alone_without_an_output_schema(monkeypatch, settings):
+    # isolates F10 from F8: with an untyped operation output schema only the type-strict equals can catch it
+    from uao.connectors import builtin as builtin_mod
+    orig = builtin_mod.BUILTINS["uao.builtin.word-counter"]["count"]
+    monkeypatch.setitem(builtin_mod.BUILTINS, "uao.builtin.word-counter",
+                        {"count": lambda p: {k: float(v) if type(v) is int else v for k, v in orig(p).items()}})
+    m = ev._load_manifest("builtin:uao.builtin.word-counter", settings)
+    ops = [o.model_copy(update={"output_schema": {"type": "object"}}) for o in m.operations]
+    m = m.model_copy(update={"operations": ops})
+    rep = ev.run_suite(ev.load_suite(SUITES / "builtin-word-counter.yaml"), m, settings)
+    fails = [a for c in rep["cases"] for a in c["attempts"] if a["status"] != "succeeded"]
+    assert not fails  # the outputs are accepted by the loose schema ...
+    assert rep["verdict"]["result"] == "FAIL"  # ... and the equals checks reject the float counts
+
+
 # ------------------------------------------------------------------ F8 implicit output schema (platform rule)
 def _word_counter_requiring(settings, extra_required, spec="builtin:uao.builtin.word-counter"):
     m = ev._load_manifest(spec, settings)

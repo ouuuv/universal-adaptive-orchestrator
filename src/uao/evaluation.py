@@ -160,6 +160,25 @@ def token_f1(candidate: str, reference: str) -> float:
     return 2 * precision * recall / (precision + recall)
 
 
+def strict_equal(a: Any, b: Any, *, numeric: str = "strict") -> bool:
+    """JSON equality that respects JSON types (review F10). Python `==` treats True, 1 and 1.0 as equal, so it
+    accepted a count reported as a float or a boolean. A bool equals only a bool. An int and a float are equal only
+    when `numeric` is "loose" and their values are equal. Lists compare by position, objects by key set."""
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        if type(a) is not type(b) and numeric != "loose":
+            return False
+        return a == b
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(strict_equal(x, y, numeric=numeric) for x, y in zip(a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(strict_equal(a[k], b[k], numeric=numeric) for k in a)
+    if type(a) is not type(b):
+        return False
+    return a == b
+
+
 def _criterion(c: dict[str, Any], got: Any) -> tuple[bool, str]:
     kind = c["kind"]
     text = got if isinstance(got, str) else json.dumps(got, sort_keys=True, ensure_ascii=False)
@@ -182,7 +201,7 @@ def _criterion(c: dict[str, Any], got: Any) -> tuple[bool, str]:
         f1 = token_f1(text, c["reference"])
         return f1 >= float(c["value"]), f"f1={f1:.3f}"
     if kind == "equals":
-        return got == c["value"], f"got={got!r}"
+        return strict_equal(got, c["value"], numeric=c.get("numeric", "strict")), f"got={got!r}"
     raise ValueError(f"unknown rubric criterion {kind!r}")  # unreachable: schema restricts kinds
 
 
@@ -245,7 +264,7 @@ def _check_basic(kind: str, check: dict[str, Any], envelope: dict[str, Any], out
     if got is _MISSING:
         return False, f"path {check.get('path')!r} missing"
     if kind == "equals":
-        return got == check["value"], f"got={got!r}"
+        return strict_equal(got, check["value"], numeric=check.get("numeric", "strict")), f"got={got!r}"
     if kind == "contains":
         return isinstance(got, (str, list)) and check["value"] in got, f"got={got!r}"
     if kind == "regex":

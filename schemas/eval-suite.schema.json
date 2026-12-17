@@ -378,7 +378,14 @@
             "path": {
               "type": "string"
             },
-            "value": {}
+            "value": {},
+            "numeric": {
+              "enum": [
+                "strict",
+                "loose"
+              ],
+              "description": "int vs float: strict (default) treats 3 and 3.0 as different; bool never equals a number"
+            }
           },
           "required": [
             "type",
@@ -525,6 +532,13 @@
         },
         "required": {
           "type": "boolean"
+        },
+        "numeric": {
+          "enum": [
+            "strict",
+            "loose"
+          ],
+          "description": "equals only: int vs float, strict (default) treats 3 and 3.0 as different; bool never equals a number"
         }
       },
       "allOf": [
@@ -615,6 +629,20 @@
             "required": [
               "value"
             ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "numeric"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "equals"
+              }
+            }
           }
         }
       ]
