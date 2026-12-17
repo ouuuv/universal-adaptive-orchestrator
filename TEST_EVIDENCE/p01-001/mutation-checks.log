@@ -1,0 +1,5 @@
+M1 submit_workflow admits approver: CAUGHT rc=1 E           AssertionError: business_approver: code would allow denied operation submit_workflow
+M2 audit_list via Name arg: CAUGHT rc=2     raise Unreadable(f"{func}:{n.lineno}: has() argument is not a string literal or *CONSTANT")
+M3 audit_list via .roles: CAUGHT rc=2     raise Unreadable(f"{func}:{n.lineno}: direct .roles access the extractor cannot bound")
+M4 default approvers widened: CAUGHT rc=1 E       AssertionError: assert {'admin', 'ap..., 'submitter'} == {'admin', 'approver'}
+M5 audit guard does not raise: CAUGHT rc=2     raise Unreadable(f"{func}:{node.lineno}: role check does not raise when it fails")

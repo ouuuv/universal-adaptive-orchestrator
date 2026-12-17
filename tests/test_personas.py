@@ -1,8 +1,13 @@
 """UAO-P01-001: personas are consistent with the permission checks the code actually enforces.
 
-Allowed roles per operation are derived from the source (string literals and role-tuple constants passed to
-Principal.has(), and `actor.is_admin` guards), not copied by hand, so a change in the code that widens or narrows
-an operation makes this test fail until governance/personas.yaml is updated.
+Allowed roles per operation are read from the source with ast, not copied by hand: string literals and role-tuple
+constants passed to Principal.has(), `actor.is_admin` guards, the platform-only `tenant_id == "*"` condition and
+the default approver list. The guard must have a readable shape (`if not ...: raise`, or a returned predicate).
+Anything else fails loudly (Unreadable): a non-literal has() argument, a direct `.roles` test that could widen
+access, a check that does not raise, or a role constant that is ambiguous.
+
+This is static analysis, not a behavioural test. It does not see role logic outside the listed functions, such as
+the callers of a returned predicate or helpers they delegate to. See the limits in TEST_EVIDENCE/p01-001/README.md.
 """
 
 from __future__ import annotations
@@ -21,7 +26,7 @@ import build_governance as bg  # noqa: E402
 from uao.distributed.common import ROLES  # noqa: E402
 from uao.distributed.control import OT_WRITE_APPROVERS  # noqa: E402
 
-# the source that is actually imported (src/ in the repository, the installed wheel in the CI package job)
+# src/ when it exists (the repository), otherwise the installed package (the CI package job has no src/)
 SOURCES = {"control": bg.uao_source("distributed/control.py"), "server": bg.uao_source("distributed/server.py"),
            "domain": bg.uao_source("domain/service.py")}
 # operation -> (source, function) ; the function's role guard is what is extracted
@@ -37,43 +42,131 @@ FUNCTIONS = {
     "audit_list": ("server", "audit_list"), "audit_verify": ("server", "audit_verify"),
     "domain_write": ("domain", "_writer"), "domain_verify": ("domain", "_may_verify"), "export": ("domain", "export"),
 }
-PLATFORM_ONLY = {"create_tenant"}  # needs admin AND tenant "*"
+
+
+class Unreadable(AssertionError):
+    """The extractor met a role check it cannot read soundly. It fails loudly instead of skipping the check."""
+
+
+def _tree(src: str) -> ast.AST:
+    tree = ast.parse(SOURCES[src].read_text(encoding="utf-8"))
+    for n in ast.walk(tree):
+        for c in ast.iter_child_nodes(n):
+            c._parent = n  # type: ignore[attr-defined]
+    return tree
 
 
 def _constants(tree: ast.AST) -> dict[str, set[str]]:
+    """Role-tuple constants by name. Two different values under one name are ambiguous and fail loudly."""
     out: dict[str, set[str]] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and isinstance(node.value, (ast.Tuple, ast.Set, ast.List)):
-            vals = [e.value for e in node.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+            vals = {e.value for e in node.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
             for t in node.targets:
                 name = t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None
                 if name and vals:
-                    out[name] = set(vals)
+                    if name in out and out[name] != vals:
+                        raise Unreadable(f"constant {name} is assigned two different role sets")
+                    out[name] = vals
     return out
 
 
-def _allowed(src: str, func: str) -> set[str]:
-    tree = ast.parse(SOURCES[src].read_text(encoding="utf-8"))
+def _guard_polarity(node: ast.AST, func: str) -> str:
+    """How a role predicate is used: 'deny-if-false' (if not ...: raise), 'and-narrowing' (if ... and ...: raise,
+    which only narrows access) or 'returned' (a predicate function). Any other use fails loudly."""
+    nots, ops, cur = 0, [], node
+    while True:
+        parent = cur._parent  # type: ignore[attr-defined]
+        if isinstance(parent, ast.UnaryOp) and isinstance(parent.op, ast.Not):
+            nots += 1
+        elif isinstance(parent, ast.BoolOp):
+            ops.append(type(parent.op).__name__)
+        elif isinstance(parent, ast.Return) and nots == 0 and not ops:
+            return "returned"
+        elif isinstance(parent, ast.If) and parent.test is cur:
+            if not any(isinstance(s, ast.Raise) for s in parent.body):
+                raise Unreadable(f"{func}:{node.lineno}: role check does not raise when it fails")
+            if nots % 2 == 1:
+                return "deny-if-false"
+            if nots == 0 and set(ops) <= {"And"}:
+                return "and-narrowing"
+            raise Unreadable(f"{func}:{node.lineno}: role check polarity cannot be read")
+        else:
+            raise Unreadable(f"{func}:{node.lineno}: role check used in an unsupported expression")
+        cur = parent
+
+
+def _allowed(src: str, func: str) -> tuple[set[str], bool]:
+    """(roles the code admits, platform-only) for one guarded function."""
+    tree = _tree(src)
     consts = _constants(tree)
     fn = next(n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == func)
     roles: set[str] = set()
-    admin_guard = False
+    admin_guard = platform_only = False
     for n in ast.walk(fn):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "has":
+            if n.keywords:
+                raise Unreadable(f"{func}:{n.lineno}: keyword argument to has()")
             for a in n.args:
-                if isinstance(a, ast.Constant):
+                if isinstance(a, ast.Constant) and isinstance(a.value, str):
                     roles.add(a.value)
-                elif isinstance(a, ast.Starred):
-                    v = a.value
-                    roles |= consts[v.attr if isinstance(v, ast.Attribute) else v.id]
-        if isinstance(n, ast.Attribute) and n.attr == "is_admin":
+                elif isinstance(a, ast.Starred) and isinstance(a.value, (ast.Name, ast.Attribute)):
+                    name = a.value.attr if isinstance(a.value, ast.Attribute) else a.value.id
+                    if name not in consts:
+                        raise Unreadable(f"{func}:{n.lineno}: unknown role constant {name}")
+                    roles |= consts[name]
+                else:
+                    raise Unreadable(f"{func}:{n.lineno}: has() argument is not a string literal or *CONSTANT")
+            if _guard_polarity(n, func) == "and-narrowing":
+                raise Unreadable(f"{func}:{n.lineno}: has() used only as a narrowing condition")
+        elif isinstance(n, ast.Attribute) and n.attr == "is_admin":
+            _guard_polarity(n, func)
             admin_guard = True
-    assert roles or admin_guard, f"{func}: no role guard found; the extractor or the code changed"
-    return roles | {"admin"}  # Principal.has() always admits admin (gap G1)
+        elif isinstance(n, ast.Attribute) and n.attr == "roles":
+            # a direct membership test can widen access unseen; only a pure narrowing ("x" in roles and ...: raise)
+            # is accepted
+            cmp = n._parent  # type: ignore[attr-defined]
+            if not (isinstance(cmp, ast.Compare) and _guard_polarity(cmp, func) == "and-narrowing"):
+                raise Unreadable(f"{func}:{n.lineno}: direct .roles access the extractor cannot bound")
+        elif (isinstance(n, ast.Compare) and isinstance(n.left, ast.Attribute) and n.left.attr == "tenant_id"
+              and any(isinstance(c, ast.Constant) and c.value == "*" for c in n.comparators)):
+            # a tenant "*" test that is not part of a raising guard is data scoping (list_tenants), not access
+            try:
+                platform_only = platform_only or _guard_polarity(n, func) == "deny-if-false"
+            except Unreadable:
+                pass
+    if not (roles or admin_guard):
+        raise Unreadable(f"{func}: no role guard found; the extractor or the code changed")
+    return roles | {"admin"}, platform_only  # Principal.has() always admits admin (gap G1)
 
 
-ALLOWED = {op: _allowed(*sf) for op, sf in FUNCTIONS.items()}
-ALLOWED["decide_approval_generic"] = {"approver", "admin"}  # default approver roles (coordinator: ["approver"])
+def _default_generic_approvers() -> set[str]:
+    """Default approver roles of a generic approval step, from control.py ("approvers": s.get(...) or [...]),
+    plus admin when the decision guard admits is_admin."""
+    tree = _tree("control")
+    found = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Dict):
+            for k, v in zip(n.keys, n.values):
+                if (isinstance(k, ast.Constant) and k.value == "approvers" and isinstance(v, ast.BoolOp)
+                        and isinstance(v.values[-1], ast.List)):
+                    found.append({e.value for e in v.values[-1].elts if isinstance(e, ast.Constant)})
+    if len(found) != 1:
+        raise Unreadable(f"expected one default 'approvers' list in control.py, found {len(found)}")
+    roles = found[0]
+    for n in ast.walk(tree):
+        if (isinstance(n, ast.If) and any(isinstance(s, ast.Raise) and "approver role required" in ast.unparse(s)
+                                          for s in n.body)):
+            if any(isinstance(a, ast.Attribute) and a.attr == "is_admin" for a in ast.walk(n.test)):
+                roles = roles | {"admin"}
+            return roles
+    raise Unreadable("approval decision guard ('approver role required') not found in control.py")
+
+
+_EXTRACTED = {op: _allowed(*sf) for op, sf in FUNCTIONS.items()}
+ALLOWED = {op: r for op, (r, _) in _EXTRACTED.items()}
+PLATFORM_ONLY = {op for op, (_, p) in _EXTRACTED.items() if p}  # also needs tenant "*"
+ALLOWED["decide_approval_generic"] = _default_generic_approvers()
 ALLOWED["decide_approval_ot"] = set(OT_WRITE_APPROVERS)  # admin's roles do not cover OT approver roles
 
 
@@ -85,6 +178,8 @@ PERSONAS = _doc()["personas"]
 
 
 def test_extracted_guards_match_known_code_facts():
+    assert PLATFORM_ONLY == {"create_tenant"}
+    assert ALLOWED["decide_approval_generic"] == {"approver", "admin"}
     assert ALLOWED["transition_capability"] == {"admin"}
     assert ALLOWED["domain_write"] == {"admin", "operator", "steward"}
     assert ALLOWED["observability_scope"] >= {"monitor"} and "monitor" not in ALLOWED["list_tenants"]
