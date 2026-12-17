@@ -17,10 +17,17 @@ decisions, where nothing was invoked). It uses the platform's `ValidationEngine`
 - Mutation: replacing the call with `pass` makes the first test fail (verified locally).
 - Evaluation tests: 92 passed (pytest-py3.14.log).
 
+## Review
+- independent_agent_review APPROVE on `c1df4eb` (round 7; agent review, not human). The reviewer's probe
+  required an impossible output field on every target. Every model and agent attempt that was invoked became
+  OUTPUT_INVALID, while gate decisions (AUTHORIZATION, needs_approval) were unchanged.
+- Its LOW finding (no test for a model target or the gate path) is addressed by
+  `test_f8_model_target_output_is_checked_too` and `test_f8_gate_decisions_keep_their_status`.
+
 ## Baselines
 `tools/eval_suite.py --baseline evaluation/baseline_digests.json`: rc 0, all 12 digests match (eval-summary.txt).
 Every existing tool output already conformed to its declared schema, so no digest changed.
 
 ## Status
-F8 fixed and tested by the implementer. Not yet independently reviewed. UAO-P11-009 stays IN_PROGRESS.
+F8 fixed and tested; independent_agent_review APPROVE (not human). UAO-P11-009 stays IN_PROGRESS.
 F10–F18 are open and F9 is partial.

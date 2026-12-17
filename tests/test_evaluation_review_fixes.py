@@ -312,8 +312,8 @@ def test_packaged_schema_copy_is_identical():
 
 
 # ------------------------------------------------------------------ F8 implicit output schema (platform rule)
-def _word_counter_requiring(settings, extra_required):
-    m = ev._load_manifest("builtin:uao.builtin.word-counter", settings)
+def _word_counter_requiring(settings, extra_required, spec="builtin:uao.builtin.word-counter"):
+    m = ev._load_manifest(spec, settings)
     ops = []
     for op in m.operations:
         schema = copy.deepcopy(op.output_schema or {})
@@ -349,3 +349,26 @@ def test_f8_uses_the_platform_validation_engine():
     assert ev._platform_output_check(env, None) is env and ev._platform_output_check(env, {}) is env
     failed = {"status": "failed", "output": None, "error": {"category": "X"}}
     assert ev._platform_output_check(failed, schema) is failed
+
+
+def test_f8_model_target_output_is_checked_too(settings):
+    # round-7 review LOW: one model-fixture target, not only the builtin tool
+    rep = ev.run_suite(ev.load_suite(SUITES / "test-only-model.yaml"),
+                       _word_counter_requiring(settings, "zz_never", MODEL), settings)
+    attempts = [a for c in rep["cases"] for a in c["attempts"]]
+    assert attempts and {a["error_category"] for a in attempts} == {"OUTPUT_INVALID"}
+    assert rep["verdict"]["result"] == "FAIL"
+
+
+def test_f8_gate_decisions_keep_their_status(settings):
+    # round-7 review LOW: a denied or approval-needed gate case is not invoked, so the output check never applies
+    base = _run("test-only-agent-authorization.yaml", AGENT, settings)
+    rep = ev.run_suite(ev.load_suite(SUITES / "test-only-agent-authorization.yaml"),
+                       _word_counter_requiring(settings, "zz_never", AGENT), settings)
+    def by_status(r):
+        return {(c["id"], i): (a["status"], a["error_category"]) for c in r["cases"] for i, a in enumerate(c["attempts"])}
+    b, m = by_status(base), by_status(rep)
+    gated = {k: v for k, v in b.items() if v[0] == "needs_approval" or v[1] == "AUTHORIZATION"}
+    assert gated and all(m[k] == v for k, v in gated.items())
+    invoked = [k for k, v in b.items() if v[0] == "succeeded"]
+    assert invoked and all(m[k] == ("failed", "OUTPUT_INVALID") for k in invoked)
