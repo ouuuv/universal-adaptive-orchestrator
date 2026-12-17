@@ -309,3 +309,43 @@ def test_packaged_schema_copy_is_identical():
 
     packaged = files("uao").joinpath("schemas", "eval-suite.schema.json")
     assert (ROOT / "schemas" / "eval-suite.schema.json").read_bytes() == packaged.read_bytes()
+
+
+# ------------------------------------------------------------------ F8 implicit output schema (platform rule)
+def _word_counter_requiring(settings, extra_required):
+    m = ev._load_manifest("builtin:uao.builtin.word-counter", settings)
+    ops = []
+    for op in m.operations:
+        schema = copy.deepcopy(op.output_schema or {})
+        schema["required"] = sorted(set(schema.get("required", [])) | {extra_required})
+        ops.append(op.model_copy(update={"output_schema": schema}))
+    return m.model_copy(update={"operations": ops})
+
+
+def test_f8_output_violating_the_declared_schema_fails_even_without_an_output_schema_check(settings):
+    suite = ev.load_suite(SUITES / "builtin-word-counter.yaml")
+    case = next(c for c in suite["cases"] if c["id"] == "repeated-words-case-insensitive")
+    assert all(chk["type"] != "output_schema" for chk in case["checks"])  # the case never asks for it
+    rep = ev.run_suite(suite, _word_counter_requiring(settings, "not_produced_by_the_tool"), settings)
+    row = next(c for c in rep["cases"] if c["id"] == case["id"])
+    assert not row["passed"]
+    assert {a["status"] for a in row["attempts"]} == {"failed"}
+    assert {a["error_category"] for a in row["attempts"]} == {"OUTPUT_INVALID"}
+    assert rep["verdict"]["result"] == "FAIL"
+
+
+def test_f8_conforming_output_is_unchanged(settings):
+    rep = _run("builtin-word-counter.yaml", "builtin:uao.builtin.word-counter", settings)
+    assert rep["verdict"]["result"] == "PASS"
+    assert all(a["status"] == "succeeded" for c in rep["cases"] for a in c["attempts"])
+
+
+def test_f8_uses_the_platform_validation_engine():
+    env = {"status": "succeeded", "output": {"a": 1}, "error": None}
+    schema = {"type": "object", "required": ["b"]}
+    out = ev._platform_output_check(env, schema)
+    assert out["status"] == "failed" and out["error"]["category"] == "OUTPUT_INVALID" and out["output"] is None
+    assert "<root>: 'b' is a required property" in out["error"]["message"]
+    assert ev._platform_output_check(env, None) is env and ev._platform_output_check(env, {}) is env
+    failed = {"status": "failed", "output": None, "error": {"category": "X"}}
+    assert ev._platform_output_check(failed, schema) is failed
