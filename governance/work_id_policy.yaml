@@ -1,0 +1,20 @@
+# UAO-P00-003 — mandatory Work ID policy (enforced by tools/work_id_policy.py in CI).
+# Status: DRAFT_AWAITING_OWNER_APPROVAL. The tool enforces it now; adoption is the owner's decision.
+schema: uao-work-id-policy/1
+status: DRAFT_AWAITING_OWNER_APPROVAL
+id_pattern: "^UAO-P[0-9]{2}-[0-9]{3}$"
+roadmap: roadmap/ROADMAP.active.csv
+rules:
+  - every pull request title names at least one Work ID that exists in the active roadmap
+  - the head branch names the same Work ID, as UAO-Pnn-nnn or pnn-nnn (case-insensitive)
+  - a Work ID in status DONE may be referenced only together with a reason line "Reopens-Work-ID:" in the body
+  - without a Work ID a PR needs a registered emergency exception (governance/work_id_exceptions.yaml)
+emergency:
+  # the exception must be linked to a Work ID within this many days of approval, or CI on main fails
+  link_deadline_days: 3
+  required_fields: [id, pr, reason, approved_by, approved_on, link_deadline, evidence]
+automated_authors:
+  # dependency bumps are supply-chain work; the bot cannot write an ID, so the policy assigns one
+  - author: "dependabot[bot]"
+    branch_prefix: "dependabot/"
+    work_id: UAO-P08-003

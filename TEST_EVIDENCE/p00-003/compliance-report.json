@@ -1,0 +1,376 @@
+{
+  "prs": 42,
+  "compliant": 17,
+  "merged": 40,
+  "merged_compliant": 16,
+  "merged_noncompliant_uncorrected": [
+    1,
+    7,
+    8,
+    9,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    38
+  ],
+  "rows": [
+    {
+      "pr": 1,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "branch 'phase0/baseline-governance' names none of UAO-P01-007 (use e.g. p01-007-short-name)"
+      ]
+    },
+    {
+      "pr": 2,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 3,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 4,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 5,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 6,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 7,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 8,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 9,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 10,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 11,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 12,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 13,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 14,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 15,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 16,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 17,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 18,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 19,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 20,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 21,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "UAO-P06-108 is DONE; add 'Reopens-Work-ID: UAO-P06-108: <reason>' to the PR body"
+      ]
+    },
+    {
+      "pr": 22,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 23,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 24,
+      "state": "CLOSED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "UAO-P06-108 is DONE; add 'Reopens-Work-ID: UAO-P06-108: <reason>' to the PR body"
+      ]
+    },
+    {
+      "pr": 25,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "UAO-P06-108 is DONE; add 'Reopens-Work-ID: UAO-P06-108: <reason>' to the PR body"
+      ]
+    },
+    {
+      "pr": 26,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "UAO-P06-103 is DONE; add 'Reopens-Work-ID: UAO-P06-103: <reason>' to the PR body"
+      ]
+    },
+    {
+      "pr": 27,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "UAO-P07-101 is DONE; add 'Reopens-Work-ID: UAO-P07-101: <reason>' to the PR body"
+      ]
+    },
+    {
+      "pr": 28,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 29,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 30,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 31,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 32,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 33,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 34,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 35,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 36,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": true,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 37,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": true,
+      "problems": [
+        "PR title names no Work ID from the active roadmap (expected UAO-Pnn-nnn)"
+      ]
+    },
+    {
+      "pr": 38,
+      "state": "MERGED",
+      "compliant": false,
+      "corrected": false,
+      "problems": [
+        "UAO-P00-001 is DONE; add 'Reopens-Work-ID: UAO-P00-001: <reason>' to the PR body"
+      ]
+    },
+    {
+      "pr": 39,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 40,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 41,
+      "state": "MERGED",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    },
+    {
+      "pr": 42,
+      "state": "OPEN",
+      "compliant": true,
+      "corrected": false,
+      "problems": []
+    }
+  ]
+}
