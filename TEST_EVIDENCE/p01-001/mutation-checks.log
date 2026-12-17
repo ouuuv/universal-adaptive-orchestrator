@@ -33,3 +33,7 @@ D5 audit_list prelude lambda whose default mutates the principal: CAUGHT (Unread
 D6 audit_list prelude def with a keyword-only default call: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
 D7 revoke_principal principal parameter gets a default: CAUGHT (Unreadable) raise Unreadable(f"{func}: principal parameter {who} has a default: {ast.unparse(d)}")
 D8 audit_list annotation that calls code at definition: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+E1 audit_list sibling dependency mutates the cached principal: CAUGHT (Unreadable) raise Unreadable(f"{func}: route parameter {arg} has a default that may run code per request: "
+E2 audit_list route decorator adds a dependency: CAUGHT (Unreadable) raise Unreadable(f"{func}: route decorator must be exactly app.<method>(\"<path>\"): {ast.unparse(d)}")
+E3 Depends imported from another module: CAUGHT (Unreadable) raise Unreadable(f"{func}: `Depends` must be bound only by `from fastapi import Depends`")
+E4 app-wide dependency: CAUGHT (Unreadable) raise Unreadable(f"{func}: app-wide dependencies run on every route: {ast.unparse(call)[:80]}")

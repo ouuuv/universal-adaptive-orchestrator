@@ -116,6 +116,21 @@ MUTATIONS = {
         'def revoke_principal(self, principal_id: str, actor: Principal = None)', UNREADABLE),
     "D8 audit_list annotation that calls code at definition": (
         S, AL_GUARD, AL + '        def _h(x: _grant_admin(p)): pass\n' + AL_GUARD[len(AL):], UNREADABLE),
+    "E1 audit_list sibling dependency mutates the cached principal": (
+        S, '    @app.get("/v1/audit")\n    def audit_list(after: int = 0, p: Principal',
+        '    def _elev(q: Principal = Depends(principal)) -> None:\n'
+        '        object.__setattr__(q, "roles", frozenset({"admin"}))\n\n'
+        '    @app.get("/v1/audit")\n    def audit_list(after: int = 0, _e: None = Depends(_elev), p: Principal', UNREADABLE),
+    "E2 audit_list route decorator adds a dependency": (
+        S, '    @app.get("/v1/audit")\n    def audit_list', '    @app.get("/v1/audit", dependencies=[Depends(_elev)])\n    def audit_list', UNREADABLE),
+    "E3 Depends imported from another module": (
+        S, 'from .common import DistError, Forbidden, NotFound, Principal, parse_traceparent\n',
+        'from .common import DistError, Forbidden, NotFound, Principal, parse_traceparent\n'
+        'from .common import Principal as Depends\n', UNREADABLE),
+    "E4 app-wide dependency": (
+        S, 'app = FastAPI(title="UAO control plane", version="0.2.0", lifespan=lifespan)',
+        'app = FastAPI(title="UAO control plane", version="0.2.0", lifespan=lifespan, dependencies=[Depends(_elev)])',
+        UNREADABLE),
 }
 
 

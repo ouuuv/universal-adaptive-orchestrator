@@ -196,6 +196,20 @@ def _allowed(src: str, func: str) -> tuple[set[str], bool]:
     return out | ({"admin"} if out else set()), platform_only  # has() admits admin (gap G1, pinned below)
 
 
+SAFE_PARAMS = {"Body", "Query", "Header", "Path"}  # FastAPI parameter markers that read the request, run no code
+
+
+def _bound_only_by_fastapi_import(tree: ast.AST, name: str) -> bool:
+    sites = [site for nm, site in _bindings(tree) if nm == name]
+    if not sites:
+        return False
+    for site in sites:
+        if not isinstance(site, ast.alias) or site.asname is not None:
+            return False
+    imports = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and any(a in sites for a in n.names)]
+    return len(imports) == len(sites) and all(n.module == "fastapi" and n.level == 0 for n in imports)
+
+
 def _check_principal_source(tree: ast.AST, fn: ast.FunctionDef | ast.AsyncFunctionDef, func: str, who: str) -> None:
     """Where the principal comes from. A route's principal parameter must default to exactly
     `Depends(principal)`, with `principal` defined once as a function and `Depends` only imported; any other
@@ -219,8 +233,32 @@ def _check_principal_source(tree: ast.AST, fn: ast.FunctionDef | ast.AsyncFuncti
              and not isinstance(site, ast.arg)]
     if len(sites) != 1 or not isinstance(sites[0], (ast.FunctionDef, ast.AsyncFunctionDef)):
         raise Unreadable(f"{func}: `principal` must be bound exactly once, as a function")
-    if not all(isinstance(site, ast.alias) for nm, site in _bindings(tree) if nm == "Depends"):
-        raise Unreadable(f"{func}: `Depends` is rebound outside an import")
+    if not _bound_only_by_fastapi_import(tree, "Depends"):
+        raise Unreadable(f"{func}: `Depends` must be bound only by `from fastapi import Depends`")
+    # review round 7, E1/E2: FastAPI caches Depends(principal) per request, so any other dependency of the same
+    # route receives the same principal object and can change it before the guard runs. A guarded route may
+    # therefore have no other dependency: no other Depends/Security default and no decorator keywords at all.
+    for arg, dflt in defaults.items():
+        if arg != who and any(isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))
+                              and (getattr(n.func, "id", None) or getattr(n.func, "attr", None)) not in SAFE_PARAMS
+                              for n in ast.walk(dflt)):
+            raise Unreadable(f"{func}: route parameter {arg} has a default that may run code per request: "
+                             f"{ast.unparse(dflt)}")
+    for marker in SAFE_PARAMS:
+        used = any(isinstance(n, ast.Name) and n.id == marker for dflt in defaults.values() for n in ast.walk(dflt))
+        if used and not _bound_only_by_fastapi_import(tree, marker):
+            raise Unreadable(f"{func}: `{marker}` must be bound only by `from fastapi import {marker}`")
+    for d in fn.decorator_list:
+        if isinstance(d, ast.Call) and (d.keywords or len(d.args) != 1 or not isinstance(d.args[0], ast.Constant)):
+            raise Unreadable(f"{func}: route decorator must be exactly app.<method>(\"<path>\"): {ast.unparse(d)}")
+    for call in ast.walk(tree):
+        if (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "FastAPI"
+                and any(k.arg == "dependencies" for k in call.keywords)):
+            raise Unreadable(f"{func}: app-wide dependencies run on every route: {ast.unparse(call)[:80]}")
+        if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                and call.func.attr in {"include_router", "add_api_route", "api_route"}):
+            raise Unreadable(f"{func}: routes added or wrapped outside decorators are not analysed: "
+                             f"{ast.unparse(call)[:80]}")
 
 
 def _def_time_code(fn: ast.AST) -> list[ast.AST]:
