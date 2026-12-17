@@ -132,6 +132,9 @@ def test_parse_args_rejects_unknown_store_and_inconsistent_repeats():
         pb.parse_args(["--out", "x", "--repeats", "1", "--recovery-repeats", "2"])
     a = pb.parse_args(["--out", "x", "--stores", "sqlite,postgresql", "--levels", "1,8"])
     assert a.stores == ["sqlite", "postgresql"] and a.levels == [1, 8]
+    with pytest.raises(SystemExit):
+        pb.parse_args(["--out", "x", "--warmup-min-workflows", "-1"])
+    assert pb.parse_args(["--out", "x", "--warmup-min-workflows", "0"]).warmup_min_workflows == 0
 
 
 def test_runtime_env_matches_runtime_defaults():

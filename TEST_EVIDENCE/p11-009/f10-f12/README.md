@@ -42,3 +42,11 @@ records this.
 
 ## Status
 Fixed and tested by the implementer. Not yet independently reviewed. UAO-P11-009 stays IN_PROGRESS.
+
+## Update onto main 34667d8 (after PR #45 and PR #47, F8)
+- Merge of main into this branch. The only conflict was in `tests/test_evaluation_review_fixes.py`, where both
+  sides appended tests at the same place; both blocks are kept unchanged.
+- With F8 and F10/F12 together (Python 3.14.8, sandbox): evaluation tests (`test_evaluation.py`,
+  `test_evaluation_scope.py`, `test_evaluation_review_fixes.py`) all passed; `PYTHONPATH=src
+  tools/eval_suite.py --out <dir> --baseline evaluation/baseline_digests.json` gave rc 0 and all 12 digests match.
+- The earlier logs in this folder are from the pre-merge head and are kept as they were.
