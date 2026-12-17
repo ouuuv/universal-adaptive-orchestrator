@@ -48,3 +48,11 @@ across hosts (already stated in TEST_EVIDENCE/p10-102/benchmark.md).
 - Open: the first local run after the change failed once in the sqlite smoke test. Its output was not saved, so
   the cause is not known and is not claimed to be this flake or a different one. The failure did not happen in
   the 11 runs after it. If CI shows it again, the assertion text will be recorded here.
+
+## CI failure on f1a091b (introduced by this change, fixed)
+CI run 50110733180, `tests (py3.14)`, failed on `assert ... m["tasks_per_s"] == m["workflows"]["per_s"] * 3`
+with `3.9999999999999623 == 1.3333333333333206 * 3`. Cause: this change moves t0 to a clock reading, so the window
+length is no longer a round number, and `n*3/w` and `(n/w)*3` can differ in the last bits. The benchmark's
+definitions are unchanged. The smoke test now compares with `pytest.approx(..., rel=1e-12)`. In the earlier
+round-6 note, the one local failure whose output was not saved may have had this cause, but that is not
+verified.

@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -34,7 +36,10 @@ def test_perf_bench_smoke_produces_complete_consistent_measurements(store_kind, 
     assert [m["concurrency"] for m in rep["levels"]] == [1, 3]
     for m in rep["levels"]:
         assert m["workflows"]["succeeded"] > 0 and m["workflows"]["failed_or_error"] == 0
-        assert m["workflows"]["per_s"] > 0 and m["tasks_per_s"] == m["workflows"]["per_s"] * 3
+        assert m["workflows"]["per_s"] > 0
+        # both are counts over the same window; since the warm-up end is clock-based the window is not a round
+        # number, so n*3/w and (n/w)*3 can differ in the last bits (CI run 50110733180, py3.14)
+        assert m["tasks_per_s"] == pytest.approx(m["workflows"]["per_s"] * 3, rel=1e-12)
         assert m["requests"]["per_s"] > 0 and m["requests"]["non_2xx"] == 0
         assert m["warmup"]["workflows_discarded"] > 0          # warm-up really happened and was excluded
         assert m["warmup"]["seconds_actual"] >= m["warmup"]["seconds"]
