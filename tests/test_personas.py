@@ -2,9 +2,11 @@
 
 Allowed roles per operation are read from the source with ast, not copied by hand: string literals and role-tuple
 constants passed to Principal.has(), `actor.is_admin` guards, the platform-only `tenant_id == "*"` condition and
-the default approver list. The guard must have a readable shape (`if not ...: raise`, or a returned predicate).
-Anything else fails loudly (Unreadable): a non-literal has() argument, a direct `.roles` test that could widen
-access, a check that does not raise, or a role constant that is ambiguous.
+the default approver list. A guard counts only if it is a top-level `if <cond>: raise` with nothing before it that can return or swallow it,
+and only if <cond> is definitely true (three-valued evaluation) when every role predicate is false. Otherwise the
+test fails loudly (Unreadable). That covers an `or` with any non-role operand, a non-literal has() argument, a guard
+that does not raise, and a guard hidden in try or a nested def. Principal.has semantics are checked
+behaviourally, and the approval decision guard is pinned to its exact expression.
 
 This is static analysis, not a behavioural test. It does not see role logic outside the listed functions, such as
 the callers of a returned predicate or helpers they delegate to. See the limits in TEST_EVIDENCE/p01-001/README.md.
@@ -49,11 +51,7 @@ class Unreadable(AssertionError):
 
 
 def _tree(src: str) -> ast.AST:
-    tree = ast.parse(SOURCES[src].read_text(encoding="utf-8"))
-    for n in ast.walk(tree):
-        for c in ast.iter_child_nodes(n):
-            c._parent = n  # type: ignore[attr-defined]
-    return tree
+    return ast.parse(SOURCES[src].read_text(encoding="utf-8"))
 
 
 def _constants(tree: ast.AST) -> dict[str, set[str]]:
@@ -71,78 +69,125 @@ def _constants(tree: ast.AST) -> dict[str, set[str]]:
     return out
 
 
-def _guard_polarity(node: ast.AST, func: str) -> str:
-    """How a role predicate is used: 'deny-if-false' (if not ...: raise), 'and-narrowing' (if ... and ...: raise,
-    which only narrows access) or 'returned' (a predicate function). Any other use fails loudly."""
-    nots, ops, cur = 0, [], node
-    while True:
-        parent = cur._parent  # type: ignore[attr-defined]
-        if isinstance(parent, ast.UnaryOp) and isinstance(parent.op, ast.Not):
-            nots += 1
-        elif isinstance(parent, ast.BoolOp):
-            ops.append(type(parent.op).__name__)
-        elif isinstance(parent, ast.Return) and nots == 0 and not ops:
-            return "returned"
-        elif isinstance(parent, ast.If) and parent.test is cur:
-            if not any(isinstance(s, ast.Raise) for s in parent.body):
-                raise Unreadable(f"{func}:{node.lineno}: role check does not raise when it fails")
-            if nots % 2 == 1:
-                return "deny-if-false"
-            if nots == 0 and set(ops) <= {"And"}:
-                return "and-narrowing"
-            raise Unreadable(f"{func}:{node.lineno}: role check polarity cannot be read")
+def _has_roles(call: ast.Call, consts: dict[str, set[str]], func: str) -> set[str]:
+    if call.keywords:
+        raise Unreadable(f"{func}:{call.lineno}: keyword argument to has()")
+    roles: set[str] = set()
+    for a in call.args:
+        if isinstance(a, ast.Constant) and isinstance(a.value, str):
+            roles.add(a.value)
+        elif isinstance(a, ast.Starred) and isinstance(a.value, (ast.Name, ast.Attribute)):
+            name = a.value.attr if isinstance(a.value, ast.Attribute) else a.value.id
+            if name not in consts:
+                raise Unreadable(f"{func}:{call.lineno}: unknown role constant {name}")
+            roles |= consts[name]
         else:
-            raise Unreadable(f"{func}:{node.lineno}: role check used in an unsupported expression")
-        cur = parent
+            raise Unreadable(f"{func}:{call.lineno}: has() argument is not a string literal or *CONSTANT")
+    return roles
+
+
+def _is_has(n: ast.AST) -> bool:
+    return isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "has"
+
+
+def _is_admin(n: ast.AST) -> bool:
+    return isinstance(n, ast.Attribute) and n.attr == "is_admin"
+
+
+def _is_platform_tenant(n: ast.AST) -> bool:
+    return (isinstance(n, ast.Compare) and isinstance(n.left, ast.Attribute) and n.left.attr == "tenant_id"
+            and any(isinstance(c, ast.Constant) and c.value == "*" for c in n.comparators))
+
+
+def _kleene(n: ast.AST, role: bool | None, platform: bool | None) -> bool | None:
+    """Three-valued value of a guard condition: every has()/is_admin is `role`, `tenant_id == "*"` is `platform`,
+    and anything else is unknown (None). So a non-role operand can never make a guard look stricter than it is."""
+    if _is_has(n) or _is_admin(n):
+        return role
+    if _is_platform_tenant(n):
+        return platform
+    if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not):
+        v = _kleene(n.operand, role, platform)
+        return None if v is None else not v
+    if isinstance(n, ast.BoolOp):
+        vals = [_kleene(v, role, platform) for v in n.values]
+        if isinstance(n.op, ast.Or):
+            return True if True in vals else (None if None in vals else False)
+        return False if False in vals else (None if None in vals else True)
+    return None
+
+
+def _has_return(stmt: ast.stmt) -> bool:
+    todo = [stmt]
+    while todo:
+        n = todo.pop()
+        if isinstance(n, (ast.Return, ast.Yield, ast.YieldFrom)):
+            return True
+        todo += [c for c in ast.iter_child_nodes(n)
+                 if not isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))]
+    return False
 
 
 def _allowed(src: str, func: str) -> tuple[set[str], bool]:
-    """(roles the code admits, platform-only) for one guarded function."""
+    """(roles the code admits, platform-only) for one guarded function.
+
+    A bounding guard is a top-level `if <cond>: raise` (body exactly one raise, not inside try, not in a nested
+    def), and no statement before it can return. <cond> must be definitely true when every role predicate is
+    false. A predicate function (`return <cond>`) bounds when <cond> is definitely false in that case.
+    The admitted roles are the intersection over the bounding guards of the roles in their has() calls."""
     tree = _tree(src)
     consts = _constants(tree)
-    fn = next(n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == func)
-    roles: set[str] = set()
-    admin_guard = platform_only = False
-    for n in ast.walk(fn):
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "has":
-            if n.keywords:
-                raise Unreadable(f"{func}:{n.lineno}: keyword argument to has()")
-            for a in n.args:
-                if isinstance(a, ast.Constant) and isinstance(a.value, str):
-                    roles.add(a.value)
-                elif isinstance(a, ast.Starred) and isinstance(a.value, (ast.Name, ast.Attribute)):
-                    name = a.value.attr if isinstance(a.value, ast.Attribute) else a.value.id
-                    if name not in consts:
-                        raise Unreadable(f"{func}:{n.lineno}: unknown role constant {name}")
-                    roles |= consts[name]
-                else:
-                    raise Unreadable(f"{func}:{n.lineno}: has() argument is not a string literal or *CONSTANT")
-            if _guard_polarity(n, func) == "and-narrowing":
-                raise Unreadable(f"{func}:{n.lineno}: has() used only as a narrowing condition")
-        elif isinstance(n, ast.Attribute) and n.attr == "is_admin":
-            _guard_polarity(n, func)
-            admin_guard = True
-        elif isinstance(n, ast.Attribute) and n.attr == "roles":
-            # a direct membership test can widen access unseen; only a pure narrowing ("x" in roles and ...: raise)
-            # is accepted
-            cmp = n._parent  # type: ignore[attr-defined]
-            if not (isinstance(cmp, ast.Compare) and _guard_polarity(cmp, func) == "and-narrowing"):
-                raise Unreadable(f"{func}:{n.lineno}: direct .roles access the extractor cannot bound")
-        elif (isinstance(n, ast.Compare) and isinstance(n.left, ast.Attribute) and n.left.attr == "tenant_id"
-              and any(isinstance(c, ast.Constant) and c.value == "*" for c in n.comparators)):
-            # a tenant "*" test that is not part of a raising guard is data scoping (list_tenants), not access
-            try:
-                platform_only = platform_only or _guard_polarity(n, func) == "deny-if-false"
-            except Unreadable:
-                pass
-    if not (roles or admin_guard):
-        raise Unreadable(f"{func}: no role guard found; the extractor or the code changed")
-    return roles | {"admin"}, platform_only  # Principal.has() always admits admin (gap G1)
+    fns = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == func]
+    if len(fns) != 1:
+        raise Unreadable(f"{func}: expected one definition, found {len(fns)}")
+    bounds, platform_only = _bounds(fns[0], consts, func)
+    if not bounds:
+        raise Unreadable(f"{func}: no bounding role guard found; the extractor or the code changed")
+    out = set.intersection(*bounds)
+    return out | ({"admin"} if out else set()), platform_only  # has() admits admin (gap G1, pinned below)
+
+
+def _bounds(fn: ast.FunctionDef | ast.AsyncFunctionDef, consts: dict[str, set[str]],
+            func: str) -> tuple[list[set[str]], bool]:
+    bounds: list[set[str]] = []
+    platform_only = False
+    nested = {n.name: n for n in fn.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    for stmt in fn.body:
+        if isinstance(stmt, ast.If) and len(stmt.body) == 1 and isinstance(stmt.body[0], ast.Raise):
+            cond, raises_when = stmt.test, True
+        elif isinstance(stmt, ast.Return) and stmt.value is not None and stmt is fn.body[-1]:
+            cond, raises_when = stmt.value, False
+        else:
+            cond = None
+        if cond is not None and any(_is_has(n) or _is_admin(n) for n in ast.walk(cond)):
+            if _kleene(cond, role=False, platform=None) is not raises_when:
+                raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
+                                 f"listed role: {ast.unparse(cond)}")
+            roles: set[str] = {"admin"} if any(_is_admin(n) for n in ast.walk(cond)) else set()
+            for n in ast.walk(cond):
+                if _is_has(n):
+                    roles |= _has_roles(n, consts, func)
+            bounds.append(roles)
+            platform_only |= _kleene(cond, role=True, platform=False) is raises_when
+            continue
+        if bounds:
+            break  # access is already bounded; later code can only narrow it
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue  # a definition executes nothing
+        # `[return] self.store.run_tx(_tx)` as the last statement: the transaction body is the guarded code
+        if (isinstance(stmt, (ast.Return, ast.Expr)) and isinstance(stmt.value, ast.Call) and stmt is fn.body[-1]
+                and isinstance(stmt.value.func, ast.Attribute) and stmt.value.func.attr == "run_tx"
+                and len(stmt.value.args) == 1 and isinstance(stmt.value.args[0], ast.Name)
+                and stmt.value.args[0].id in nested):
+            return _bounds(nested[stmt.value.args[0].id], consts, func)
+        if isinstance(stmt, ast.Try) or _has_return(stmt):
+            raise Unreadable(f"{func}:{stmt.lineno}: a statement before the role guard can return or swallow it")
+    return bounds, platform_only
 
 
 def _default_generic_approvers() -> set[str]:
-    """Default approver roles of a generic approval step, from control.py ("approvers": s.get(...) or [...]),
-    plus admin when the decision guard admits is_admin."""
+    """Default approver roles of a generic approval step ("approvers": s.get(...) or [...] in control.py), with
+    the decision guard pinned to `not (actor.is_admin or actor.roles & roles)`."""
     tree = _tree("control")
     found = []
     for n in ast.walk(tree):
@@ -153,14 +198,11 @@ def _default_generic_approvers() -> set[str]:
                     found.append({e.value for e in v.values[-1].elts if isinstance(e, ast.Constant)})
     if len(found) != 1:
         raise Unreadable(f"expected one default 'approvers' list in control.py, found {len(found)}")
-    roles = found[0]
-    for n in ast.walk(tree):
-        if (isinstance(n, ast.If) and any(isinstance(s, ast.Raise) and "approver role required" in ast.unparse(s)
-                                          for s in n.body)):
-            if any(isinstance(a, ast.Attribute) and a.attr == "is_admin" for a in ast.walk(n.test)):
-                roles = roles | {"admin"}
-            return roles
-    raise Unreadable("approval decision guard ('approver role required') not found in control.py")
+    guards = [n for n in ast.walk(tree) if isinstance(n, ast.If) and len(n.body) == 1
+              and isinstance(n.body[0], ast.Raise) and "approver role required" in ast.unparse(n.body[0])]
+    if len(guards) != 1 or ast.unparse(guards[0].test) != "not (actor.is_admin or actor.roles & roles)":
+        raise Unreadable("approval decision guard changed: " + "; ".join(ast.unparse(g.test) for g in guards))
+    return found[0] | {"admin"}
 
 
 _EXTRACTED = {op: _allowed(*sf) for op, sf in FUNCTIONS.items()}
@@ -175,6 +217,18 @@ def _doc():
 
 
 PERSONAS = _doc()["personas"]
+
+
+@pytest.mark.parametrize("role", sorted(ROLES))
+def test_principal_has_semantics_assumed_by_the_extractor(role):
+    # the extractor assumes has(*R) == admin or roles & R, and is_admin == "admin" in roles (gap G1)
+    from uao.distributed.common import Principal
+
+    p = Principal(principal_id="p", tenant_id="acme", kind="user", name="p", roles={role})
+    assert p.is_admin is (role == "admin")
+    for other in sorted(ROLES):
+        assert p.has(other) is (role == "admin" or role == other)
+    assert p.has() is (role == "admin")
 
 
 def test_extracted_guards_match_known_code_facts():

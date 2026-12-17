@@ -1,19 +1,89 @@
-import subprocess, pathlib, sys
-S="src/uao/distributed/server.py"; C="src/uao/distributed/control.py"
-muts={
- "M1 submit_workflow admits approver": (C,'if not actor.has("admin", "operator", "submitter"):\n            raise','if not actor.has("admin", "operator", "submitter", "approver"):\n            raise'),
- "M2 audit_list via Name arg": (S,'if not p.has("admin", "auditor"):','OPS = "operator"\n        if not p.has("admin", "auditor", OPS):'),
- "M3 audit_list via .roles": (S,'if not p.has("admin", "auditor"):','if not (p.has("admin", "auditor") or "operator" in p.roles):'),
- "M4 default approvers widened": (C,'s.get("approvers") or ["approver"]','s.get("approvers") or ["approver", "submitter"]'),
- "M5 audit guard does not raise": (S,'if not p.has("admin", "auditor"):\n            raise Forbidden("forbidden")','if not p.has("admin", "auditor"):\n            pass'),
+"""UAO-P01-001 mutation checks for tests/test_personas.py.
+
+Each mutation is applied to the source, the test file is run, and the source is restored. A mutation counts as
+CAUGHT only if the run fails with the expected marker (an assertion about permissions, or the extractor's
+Unreadable error). An import or collection error for any other reason is reported as UNEXPECTED, not as a catch.
+Run from the repository root: PYTHONPATH=src python3 TEST_EVIDENCE/p01-001/mutation_checks.py
+"""
+import pathlib
+import subprocess
+import sys
+
+S, C, M = "src/uao/distributed/server.py", "src/uao/distributed/control.py", "src/uao/distributed/common.py"
+AL = 'def audit_list(after: int = 0, p: Principal = Depends(principal)) -> list[dict]:\n'
+AL_GUARD = AL + '        if not p.has("admin", "auditor"):\n            raise Forbidden("forbidden")\n'
+ASSERT, UNREADABLE = "AssertionError", "Unreadable"
+
+MUTATIONS = {
+    "M1 submit_workflow also admits approver": (
+        C, 'request: dict) -> dict:\n        if not actor.has("admin", "operator", "submitter"):',
+        'request: dict) -> dict:\n        if not actor.has("admin", "operator", "submitter", "approver"):', ASSERT),
+    "M2 audit_list has() argument through a variable": (
+        S, AL_GUARD, AL + '        OPS = "operator"\n        if not p.has("admin", "auditor", OPS):\n'
+                     '            raise Forbidden("forbidden")\n', UNREADABLE),
+    "M3 audit_list widened by \"operator\" in p.roles": (
+        S, AL_GUARD, AL + '        if not (p.has("admin", "auditor") or "operator" in p.roles):\n'
+                     '            raise Forbidden("forbidden")\n', UNREADABLE),
+    "M4 default generic approvers widened to submitter": (
+        C, 's.get("approvers") or ["approver"]', 's.get("approvers") or ["approver", "submitter"]', ASSERT),
+    "M5 audit_list guard passes instead of raising": (
+        S, AL_GUARD, AL + '        if not p.has("admin", "auditor"):\n            pass\n', UNREADABLE),
+    "N1 audit_list widened through getattr(p, \"roles\")": (
+        S, AL_GUARD, AL + '        if not (p.has("admin", "auditor") or "operator" in getattr(p, "roles")):\n'
+                     '            raise Forbidden("forbidden")\n', UNREADABLE),
+    "N2 audit_list widened through a helper predicate": (
+        S, AL_GUARD, AL + '        if not (p.has("admin", "auditor") or bool(p.name)):\n'
+                     '            raise Forbidden("forbidden")\n', UNREADABLE),
+    "N3 audit_list guard body returns before raising": (
+        S, AL_GUARD, AL + '        if not p.has("admin", "auditor"):\n            return []\n'
+                     '            raise Forbidden("forbidden")\n', UNREADABLE),
+    "N4 audit_list guard only inside a nested def": (
+        S, AL_GUARD, AL + '        def _never():\n            if not p.has("admin", "auditor"):\n'
+                     '                raise Forbidden("forbidden")\n', UNREADABLE),
+    "N5 audit_list guard swallowed by try/except": (
+        S, AL_GUARD, AL + '        try:\n            if not p.has("admin", "auditor"):\n'
+                     '                raise Forbidden("forbidden")\n        except Forbidden:\n            pass\n',
+        UNREADABLE),
+    "N6 audit_list returns before the guard": (
+        S, AL_GUARD, AL + '        if p.name:\n            return []\n        if not p.has("admin", "auditor"):\n'
+                     '            raise Forbidden("forbidden")\n', UNREADABLE),
+    "N7 approval decision guard widened to submitter": (
+        C, 'if not (actor.is_admin or actor.roles & roles):',
+        'if not (actor.is_admin or actor.roles & (roles | {"submitter"})):', UNREADABLE),
+    "N8 Principal.has admits operator for every check": (
+        M, 'return self.is_admin or bool(self.roles & set(roles))',
+        'return self.is_admin or "operator" in self.roles or bool(self.roles & set(roles))', ASSERT),
+    "N9 audit_list guard made vacuous with `or True`": (
+        S, AL_GUARD, AL + '        if not (p.has("admin", "auditor") or True):\n'
+                     '            raise Forbidden("forbidden")\n', UNREADABLE),
 }
-for name,(path,a,b) in muts.items():
-    p=pathlib.Path(path); orig=p.read_text()
-    assert a in orig, name
-    p.write_text(orig.replace(a,b,1))
-    try:
-        r=subprocess.run([sys.executable,"-m","pytest","-q","-p","no:cacheprovider","-x","tests/test_personas.py"],capture_output=True,text=True,env={"PYTHONPATH":"src","PATH":"/usr/bin:/bin"})
-        line=[l for l in r.stdout.splitlines() if "Unreadable" in l or "FAILED" in l or "Error" in l][:1]
-        print(f"{name}: {'CAUGHT' if r.returncode else 'NOT CAUGHT'} rc={r.returncode} {line[0][:160] if line else ''}")
-    finally:
-        p.write_text(orig)
+
+
+def main() -> int:
+    bad = 0
+    for name, (path, old, new, marker) in MUTATIONS.items():
+        p = pathlib.Path(path)
+        orig = p.read_text(encoding="utf-8")
+        if orig.count(old) != 1:
+            print(f"{name}: SETUP ERROR (pattern found {orig.count(old)} times)")
+            bad += 1
+            continue
+        p.write_text(orig.replace(old, new), encoding="utf-8")
+        try:
+            r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-x",
+                                "tests/test_personas.py"], capture_output=True, text=True)
+        finally:
+            p.write_text(orig, encoding="utf-8")
+        out = r.stdout + r.stderr
+        hit = next((l.strip() for l in out.splitlines() if marker in l and ("E " in l or "raise" in l or
+                                                                           "ERROR" in l)), "")
+        if r.returncode and marker in out:
+            print(f"{name}: CAUGHT ({marker}) {hit[:150]}")
+        else:
+            bad += 1
+            print(f"{name}: {'UNEXPECTED rc=' + str(r.returncode) if r.returncode else 'NOT CAUGHT'}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

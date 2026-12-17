@@ -18,20 +18,26 @@ so the previous agent's local draft is not available and was not assumed.
 | 10 | personas reviewed by an independent reviewer | open |
 
 Mutation checks. Earlier, by hand: a persona given an operation the code refuses, a surplus role added to a
-persona, and the code widened. Since the independent review of `c957772` (CHANGES_REQUESTED, agent review, not
-human), `mutation_checks.py` applies five source mutations and reverts each one; output in `mutation-checks.log`.
-Every mutation makes `tests/test_personas.py` fail:
+persona, and the code widened.
 
-- M1 `submit_workflow` also admits `approver`: assertion failure.
-- M2 an `audit_list` has() argument passed through a variable: Unreadable.
-- M3 `audit_list` widened through `"operator" in p.roles`: Unreadable.
-- M4 the default generic approvers widened to `submitter`: assertion failure, since that set is now read from
-  control.py, not hand-coded.
-- M5 `audit_verify` guard with `pass` instead of `raise`: Unreadable.
+Independent agent review (not human) of `c957772` and of `b802eab` came back CHANGES_REQUESTED both times. The
+extractor now reads every guard with three-valued (Kleene) logic:
 
-The platform-only set (`create_tenant`) is also read from the code: the `tenant_id == "*"` condition inside a
-raising guard.
+- A guard counts only if it is a top-level `if <cond>: raise` with nothing before it that can return or swallow it
+  (a `run_tx(_tx)` transaction body is followed).
+- <cond> must be definitely true when every has()/is_admin is false. Any non-role operand is unknown.
+- The approval decision guard is pinned to its exact expression.
+- `Principal.has`/`is_admin` are checked behaviourally, one principal per role.
+- The extracted role sets are identical to those of the previous extractor.
+
+`mutation_checks.py` applies 14 source mutations (M1–M5, N1–N9) and restores each one. A mutation counts as caught
+only with the expected marker (AssertionError or Unreadable). Output is in `mutation-checks.log`: 14/14 caught, rc 0.
 
 Limits: this is static analysis of the listed functions, not a behavioural test that calls each operation with
-one principal per role. It does not see role logic in helpers the guarded functions delegate to, or in the callers
-of a returned predicate (`_may_verify`). A behavioural matrix test remains open.
+one principal per role. It does not see:
+
+- role logic in helpers that a guarded function calls before or after its guard, such as `_tenant()`;
+- the callers of a returned predicate (`_may_verify`);
+- exceptions raised by the guard expression itself.
+
+A behavioural matrix test remains open.
