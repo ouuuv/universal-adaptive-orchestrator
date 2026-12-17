@@ -416,12 +416,29 @@ def test_pr50_h1_remote_ref_is_not_fetched_from_a_live_server():
 
 @pytest.mark.parametrize("schema", [{"$ref": "#"}, {"minimum": 5, "$ref": "#/minimum"},
                                     {"$defs": {"a": {"$ref": "#/$defs/b"}, "b": {"$ref": "#/$defs/a"}},
-                                     "$ref": "#/$defs/a"}])
+                                     "$ref": "#/$defs/a"},
+                                    # re-review MEDIUM-2: $ref to a string or a list raised AttributeError
+                                    {"$comment": "x", "$ref": "#/$comment"},
+                                    {"required": ["a"], "$ref": "#/required"},
+                                    # re-review LOW-5: OverflowError
+                                    {"multipleOf": 0.1}])
 def test_pr50_m1_self_referencing_schemas_are_invalid_input_not_a_crash(schema):
     from uao.connectors.builtin import _validate_json
     from uao.errors import ConnectorError, ErrorCategory
+    document = 10 ** 400 if schema == {"multipleOf": 0.1} else 7
     with pytest.raises(ConnectorError) as e:
-        _validate_json({"document": 7, "schema": schema})
+        _validate_json({"document": document, "schema": schema})
+    assert e.value.category == ErrorCategory.INVALID_INPUT
+    assert str(e.value).startswith("schema could not be applied")
+
+
+@pytest.mark.parametrize("bad", [[], {}, 5, None, True])
+def test_pr50_rr_m1_non_string_dollar_schema_is_invalid_input(bad):
+    """PR #50 re-review MEDIUM-1: validator_for crashed on an unhashable or non-string $schema (regression)."""
+    from uao.connectors.builtin import _validate_json
+    from uao.errors import ConnectorError, ErrorCategory
+    with pytest.raises(ConnectorError) as e:
+        _validate_json({"document": 1, "schema": {"$schema": bad}})
     assert e.value.category == ErrorCategory.INVALID_INPUT
 
 

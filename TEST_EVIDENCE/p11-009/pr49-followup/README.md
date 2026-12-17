@@ -46,10 +46,29 @@ not human).
   so draft-07 array-form `items` works (`test_pr50_l1_declared_draft07_is_honoured`).
 - Mutations, each reverted (local): dropping `registry=` fails 2 tests; not catching RecursionError fails 2; not
   catching TypeError fails 1; always using 2020-12 fails 1.
-- Evaluation tests after the fix: 132 passed (pytest-evaluation-py3.14.log). `eval_suite.py`: rc 0, 12 of 12 digests
+- Evaluation tests after the fix: 132 passed (log since replaced by the 140-test run of the second correction). `eval_suite.py`: rc 0, 12 of 12 digests
   match, so no baseline changed in this correction (eval-summary.txt was regenerated).
 - Not reproduced: the intermittent `test_site_partition_store_and_forward_completes_offline[sqlite]`; the reviewer
   ran it 5/5 passed. It stays an open observation.
+
+## Second correction after the re-review of PR #50 on `b58a599` (CHANGES_REQUESTED)
+Review: https://github.com/ouuuv/universal-adaptive-orchestrator/pull/50#issuecomment-7822602254 (independent_agent_review,
+not human).
+- MEDIUM-1 (regression introduced at `b58a599`): `validator_for` ran on any dict, so `{"$schema": []}` or `{}`
+  (unhashable, TypeError) and `{"$schema": 5}` (AttributeError) crashed; at `173a04a` they were INVALID_INPUT. Now
+  `validator_for` is used only when `$schema` is a string; other values reach the 2020-12 check_schema and are
+  INVALID_INPUT (`test_pr50_rr_m1_non_string_dollar_schema_is_invalid_input`, 5 values).
+- MEDIUM-2: a `$ref` to a string or list (`{"$comment": "x", "$ref": "#/$comment"}`, `{"required": ["a"], "$ref":
+  "#/required"}`) raised an uncaught AttributeError. `iter_errors` now catches `(TypeError, AttributeError,
+  OverflowError)` with the neutral message "schema could not be applied: <type>: <msg>" (reviewer's recommendation 3).
+- LOW-4: the RecursionError message no longer claims a `$ref` cycle; it names a cycle or a too-deeply nested document.
+- LOW-5 (pre-existing): `multipleOf: 0.1` against `10**400` (OverflowError) is INVALID_INPUT, same test.
+- Info-6, not changed: an unknown string `$schema` still falls back to 2020-12 (jsonschema's `validator_for`
+  default); recorded here as a known behaviour.
+- Mutations, each reverted (local): dropping the string check fails 4 tests; not catching AttributeError fails 2;
+  not catching OverflowError fails 1.
+- Evaluation tests: 140 passed (pytest-evaluation-py3.14.log). `eval_suite.py`: rc 0, 12 of 12 match, no baseline
+  change (eval-summary.txt regenerated).
 
 ## Tests (tests/test_evaluation_review_fixes.py, test_pr49_*; tests/test_evaluation.py)
 - `test_pr49_m1_unresolvable_ref_is_invalid_input_not_a_crash` (3 schemas: local dangling, remote, nested),

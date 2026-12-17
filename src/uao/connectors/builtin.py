@@ -52,8 +52,11 @@ def _validate_json(payload: dict[str, Any]) -> dict[str, Any]:
     schema = payload["schema"] if "schema" in payload else {}
     # PR #50 review LOW: honour a declared "$schema" (for example draft-07) instead of always using 2020-12.
     # An unknown or absent "$schema" falls back to 2020-12. Non-dict values go straight to check_schema.
+    # PR #50 re-review MEDIUM-1: only a string "$schema" is looked up; [] or {} (unhashable) and 5 used to crash
+    # validator_for, so any other value goes to the 2020-12 check_schema, which rejects it as INVALID_INPUT.
     cls = (jsonschema.validators.validator_for(schema, default=jsonschema.Draft202012Validator)
-           if isinstance(schema, dict) else jsonschema.Draft202012Validator)
+           if isinstance(schema, dict) and isinstance(schema.get("$schema"), str)
+           else jsonschema.Draft202012Validator)
     try:
         cls.check_schema(schema)
     except jsonschema.SchemaError as exc:
@@ -72,13 +75,16 @@ def _validate_json(payload: dict[str, Any]) -> dict[str, Any]:
         raise ConnectorError(f"schema has an unresolvable $ref: {exc}"[:300],
                              category=ErrorCategory.INVALID_INPUT) from exc
     except RecursionError as exc:
-        # PR #50 review MEDIUM: {"$ref": "#"} passes check_schema and recurses without end while validating.
-        raise ConnectorError("schema has a $ref cycle that never reaches a keyword",
-                             category=ErrorCategory.INVALID_INPUT) from exc
-    except TypeError as exc:
-        # PR #50 review MEDIUM: {"minimum": 5, "$ref": "#/minimum"} passes check_schema, but the $ref resolves to
-        # a value that is not a schema (here the number 5) and jsonschema fails with TypeError while applying it.
-        raise ConnectorError(f"schema has a $ref to a value that is not a schema: {exc}"[:300],
+        # PR #50 review MEDIUM: {"$ref": "#"} passes check_schema and recurses without end; a legitimately
+        # recursive schema applied to a very deeply nested document ends the same way, so the message names both.
+        raise ConnectorError("schema could not be applied: recursion limit reached ($ref cycle or document nested "
+                             "too deeply)", category=ErrorCategory.INVALID_INPUT) from exc
+    except (TypeError, AttributeError, OverflowError) as exc:
+        # PR #50 reviews: a schema that passed check_schema can still fail while it is applied, for example a $ref to
+        # a number ({"minimum": 5, "$ref": "#/minimum"}: TypeError), to a string or list ({"$ref": "#/required"}:
+        # AttributeError), or multipleOf 0.1 against 10**400 (OverflowError). Only iter_errors on the caller's
+        # schema and document is covered here, and the cause stays chained.
+        raise ConnectorError(f"schema could not be applied: {type(exc).__name__}: {exc}"[:300],
                              category=ErrorCategory.INVALID_INPUT) from exc
     return {"valid": not errors, "errors": errors}
 
