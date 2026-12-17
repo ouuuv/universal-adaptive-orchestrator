@@ -22,6 +22,26 @@ GOV = ROOT / "governance"
 
 
 
+def uao_source(rel: str) -> Path:
+    """Path of a uao module's source file, e.g. uao_source("distributed/common.py").
+
+    The repository's src/ copy when present; otherwise the installed package (the CI package job runs the suite
+    on a repository copy without src/). find_spec("uao") locates the top-level package without executing it.
+    """
+    local = ROOT / "src" / "uao" / rel
+    if local.is_file():
+        return local
+    import importlib.util
+
+    spec = importlib.util.find_spec("uao")
+    if spec is None or not spec.submodule_search_locations:
+        raise GovernanceError(f"uao source {rel} not found: no src/ and no installed uao package")
+    path = Path(next(iter(spec.submodule_search_locations))) / rel
+    if not path.is_file():
+        raise GovernanceError(f"uao source {rel} not found at {path}")
+    return path
+
+
 def _platform_roles() -> set[str]:
     """ROLES from src/uao/distributed/common.py, loaded by file path.
 
@@ -31,11 +51,11 @@ def _platform_roles() -> set[str]:
     """
     import ast
 
-    tree = ast.parse((ROOT / "src" / "uao" / "distributed" / "common.py").read_text(encoding="utf-8"))
+    tree = ast.parse(uao_source("distributed/common.py").read_text(encoding="utf-8"))
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "ROLES" for t in node.targets):
             return set(ast.literal_eval(node.value))
-    raise GovernanceError("ROLES not found in src/uao/distributed/common.py")
+    raise GovernanceError("ROLES not found in uao/distributed/common.py")
 
 
 RACI_KEYS = ("A", "R", "C", "I")

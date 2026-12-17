@@ -21,8 +21,9 @@ import build_governance as bg  # noqa: E402
 from uao.distributed.common import ROLES  # noqa: E402
 from uao.distributed.control import OT_WRITE_APPROVERS  # noqa: E402
 
-SOURCES = {"control": ROOT / "src/uao/distributed/control.py", "server": ROOT / "src/uao/distributed/server.py",
-           "domain": ROOT / "src/uao/domain/service.py"}
+# the source that is actually imported (src/ in the repository, the installed wheel in the CI package job)
+SOURCES = {"control": bg.uao_source("distributed/control.py"), "server": bg.uao_source("distributed/server.py"),
+           "domain": bg.uao_source("domain/service.py")}
 # operation -> (source, function) ; the function's role guard is what is extracted
 FUNCTIONS = {
     "create_tenant": ("control", "create_tenant"), "set_quotas": ("control", "set_quotas"),
