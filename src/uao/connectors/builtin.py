@@ -45,6 +45,12 @@ def _count(payload: dict[str, Any]) -> dict[str, Any]:
 def _validate_json(payload: dict[str, Any]) -> dict[str, Any]:
     document = payload.get("document")
     schema = payload.get("schema") or {}
+    try:
+        jsonschema.Draft202012Validator.check_schema(schema)
+    except jsonschema.SchemaError as exc:
+        # review F12: an invalid schema such as {"type": 5} used to crash with TypeError inside iter_errors
+        raise ConnectorError(f"schema is not a valid JSON Schema: {exc.message}"[:300],
+                             category=ErrorCategory.INVALID_INPUT) from exc
     validator = jsonschema.Draft202012Validator(schema)
     errors = [f"{'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}" for e in validator.iter_errors(document)]
     return {"valid": not errors, "errors": errors}

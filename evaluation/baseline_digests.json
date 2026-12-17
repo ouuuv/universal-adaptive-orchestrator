@@ -1,7 +1,7 @@
 {
   "digests": {
     "builtin-failure-semantics.yaml": "e01a4abdb43f568f5ae5b9e7cd95469e34eb9fdfbd6af7962964586b7c824fdf",
-    "builtin-json-validator.yaml": "4abfc7557045aecfa5321e791a48f96b8892211b5f8bc9cdd58ff3159fc7c944",
+    "builtin-json-validator.yaml": "e872620c6351298459916cabc15aa24ebf8172cf100c2795575fe01e088740d5",
     "builtin-text-normalizer.yaml": "ec396b158b80a2a3406d95db4489a81091125c501813bd3ce7773711b67707f0",
     "builtin-word-counter.yaml": "58c2e6642f8179021b1a5f52d22816202049a1b169b1977992fef982468e6b06",
     "external-model-provider.yaml": "d0eb342cb69fbc80e6ae562bd47a5a95ba5427d36e2e8242b785d102a659cbd1",
@@ -13,5 +13,5 @@
     "test-only-model-human-labels.yaml": "22346adc9b2e150841009e6218c87bafa6364e94d6d0630ccd08409d2e99362f",
     "test-only-model.yaml": "0fa04abbca7734f44e85aed17e61eb46db0effaf5c541f785e35f81652f83b42"
   },
-  "note": "Expected result_digest per suite (UAO-P11-009). A change here must be explained in the PR: it means the suite, the manifest, a labels file or an output changed. The six original digests were unchanged by the 2026-12-17 scope expansion. Statistical (unseeded) sampled cases contribute only their configuration to the digest. On 2026-12-17 the independent review fixes (F1, F2, F4, F6) changed three suites: test-only-agent-authorization (6 cases added), test-only-agent-critical-authorization (3 cases added) and external-model-provider (endpoint_env, 20 samples, tolerance 0.15); the other nine digests are unchanged. tools/eval_suite.py now fails on any mismatch (F7)."
+  "note": "Expected result_digest per suite (UAO-P11-009). A change here must be explained in the PR: it means the suite, the manifest, a labels file or an output changed. The six original digests were unchanged by the 2026-12-17 scope expansion. Statistical (unseeded) sampled cases contribute only their configuration to the digest. On 2026-12-17 the independent review fixes (F1, F2, F4, F6) changed three suites: test-only-agent-authorization (6 cases added), test-only-agent-critical-authorization (3 cases added) and external-model-provider (endpoint_env, 20 samples, tolerance 0.15); the other nine digests are unchanged. tools/eval_suite.py now fails on any mismatch (F7). On 2026-12-17 review fix F12 changed builtin-json-validator (empty-schema-accepts passes schema: {}, case invalid-schema-rejected added); F8 and F10 changed no digest; the other eleven digests are unchanged."
 }
