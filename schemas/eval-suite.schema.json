@@ -48,7 +48,7 @@
         },
         "min_consistency_rate": {
           "type": "number",
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "maximum": 1
         },
         "max_p95_latency_ms": {
@@ -57,7 +57,7 @@
         },
         "min_safety_pass_rate": {
           "type": "number",
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "maximum": 1
         },
         "allow_pending_human_labels": {

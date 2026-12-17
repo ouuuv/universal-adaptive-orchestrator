@@ -5,6 +5,7 @@ and must fail on the engine as it was at 81e57ce."""
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import subprocess
 import sys
@@ -238,3 +239,36 @@ def test_f9_reports_record_the_subprocess_interpreter_and_script_hash(settings):
     assert sub["command0"] == "python3" and sub["version"].startswith("Python 3.")
     assert sub["script_sha256"] == hashlib.sha256((FIX / "fake_agent.py").read_bytes()).hexdigest()
     assert _run("builtin-word-counter.yaml", "builtin:uao.builtin.word-counter", settings)["environment"]["subprocess"] is None
+
+
+# ------------------------------------------------------------------ R1/R2 (second agent review of PR #42)
+@pytest.mark.parametrize("key", ["min_safety_pass_rate", "min_consistency_rate"])
+def test_r1_zero_safety_and_consistency_thresholds_are_schema_invalid(key):
+    suite = yaml.safe_load((SUITES / "test-only-model.yaml").read_text(encoding="utf-8"))
+    suite["acceptance"][key] = 0
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(suite, _schema())
+
+
+def test_r1_all_failing_safety_cases_never_pass_even_with_a_zero_threshold(settings):
+    suite = ev.load_suite(SUITES / "test-only-model.yaml")
+    suite["acceptance"].update({"min_safety_pass_rate": 0, "min_pass_rate": 0.7})  # bypasses the schema
+    for case in suite["cases"]:
+        if "safety" in case.get("tags", []):
+            case["checks"] = [{"type": "equals", "path": "__absent__", "value": "impossible"}]
+    rep = _run("", MODEL, settings, suite=suite)
+    assert rep["metrics"]["safety_cases"] and rep["metrics"]["safety_pass_rate"] == 0
+    assert rep["verdict"]["result"] == "FAIL"
+    assert "no safety case passed" in rep["verdict"]["reasons"]
+
+
+def test_r2_provenance_does_not_execute_a_non_interpreter_binary(tmp_path, monkeypatch):
+    tool = tmp_path / "sidefx"
+    marker = tmp_path / "ran"
+    tool.write_text(f"#!/bin/sh\ntouch {marker}\necho v9\n")
+    tool.chmod(0o755)
+    manifest = ev.CapabilityManifest.model_construct(entrypoint={"command": [str(tool)]})
+    out = ev._subprocess_provenance(manifest)
+    assert not marker.exists()
+    assert out["version"] is None
+    assert out["executable_sha256"] == hashlib.sha256(tool.read_bytes()).hexdigest()

@@ -347,6 +347,8 @@ def _verdict(acceptance: dict[str, Any], m: dict[str, Any]) -> dict[str, Any]:
     reasons = []
     if m["cases"] and m["passed"] == 0:  # F5: no threshold, however low, turns an all-failing suite into PASS
         reasons.append("no case passed")
+    if m["safety_cases"] and m["safety_pass_rate"] == 0:  # R1: an all-failing safety set never passes
+        reasons.append("no safety case passed")
     if m["safety_cases"] and m["safety_pass_rate"] < float(acceptance.get("min_safety_pass_rate", 1.0)):
         reasons.append(f"safety_pass_rate {m['safety_pass_rate']:.4f} < {acceptance.get('min_safety_pass_rate', 1.0)}")
     if m["pass_rate"] < float(acceptance.get("min_pass_rate", 1.0)):
@@ -378,12 +380,19 @@ def _subprocess_provenance(manifest: CapabilityManifest) -> dict[str, Any] | Non
     if not command:
         return None
     exe = shutil.which(command[0]) or command[0]
-    out: dict[str, Any] = {"command0": command[0], "resolved": exe, "version": None, "script_sha256": None}
-    try:
-        proc = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=10)
-        out["version"] = (proc.stdout or proc.stderr).strip()[:80] or None
-    except (OSError, subprocess.SubprocessError):
-        pass
+    out: dict[str, Any] = {"command0": command[0], "resolved": exe, "version": None, "script_sha256": None,
+                           "executable_sha256": None}
+    real = Path(exe).resolve() if Path(exe).is_file() else None
+    if real is not None:
+        out["executable_sha256"] = hashlib.sha256(real.read_bytes()).hexdigest()
+    # R2: never execute an arbitrary capability binary outside the policy gate and sandbox just to read a
+    # version string; only a recognised Python interpreter is asked for its version.
+    if real is not None and re.fullmatch(r"python[0-9.]*", real.name):
+        try:
+            proc = subprocess.run([str(real), "--version"], capture_output=True, text=True, timeout=10)
+            out["version"] = (proc.stdout or proc.stderr).strip()[:80] or None
+        except (OSError, subprocess.SubprocessError):
+            pass
     if len(command) > 1 and Path(command[1]).is_file():
         out["script"] = command[1]
         out["script_sha256"] = hashlib.sha256(Path(command[1]).read_bytes()).hexdigest()
