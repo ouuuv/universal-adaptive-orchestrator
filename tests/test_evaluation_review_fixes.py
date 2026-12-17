@@ -304,5 +304,8 @@ def test_r1_zero_consistency_never_passes_even_with_a_zero_threshold(settings):
 
 
 def test_packaged_schema_copy_is_identical():
-    assert (ROOT / "schemas" / "eval-suite.schema.json").read_bytes() == \
-        (ROOT / "src" / "uao" / "schemas" / "eval-suite.schema.json").read_bytes()
+    # the copy inside the imported uao package: src/ in the repository, the installed wheel in the CI package job
+    from importlib.resources import files
+
+    packaged = files("uao").joinpath("schemas", "eval-suite.schema.json")
+    assert (ROOT / "schemas" / "eval-suite.schema.json").read_bytes() == packaged.read_bytes()
