@@ -309,3 +309,73 @@ def test_packaged_schema_copy_is_identical():
 
     packaged = files("uao").joinpath("schemas", "eval-suite.schema.json")
     assert (ROOT / "schemas" / "eval-suite.schema.json").read_bytes() == packaged.read_bytes()
+
+
+# ---------------------------------------------------------------- F10: equals respects JSON types
+@pytest.mark.parametrize("got,want,ok", [
+    (True, 1, False), (1, True, False), (1.0, 1, False), (1, 1.0, False), (2, 2, True), (2.5, 2.5, True),
+    ({"n": 1.0}, {"n": 1}, False), ([True], [1], False), ([1, 2], [1, 2], True), ("1", 1, False),
+    (None, None, True), (None, False, False), ({"a": 1}, {"a": 1, "b": 2}, False),
+])
+def test_f10_strict_equal(got, want, ok):
+    assert ev.strict_equal(got, want) is ok
+
+
+def test_f10_loose_numeric_only_relaxes_int_versus_float():
+    assert ev.strict_equal(3, 3.0, numeric="loose") is True
+    assert ev.strict_equal(True, 1, numeric="loose") is False
+
+
+def test_f10_equals_check_rejects_a_float_count():
+    ok, _ = ev._check_basic("equals", {"type": "equals", "path": "n", "value": 3}, {}, {"n": 3.0}, 0.0, None)
+    assert ok is False
+    ok, _ = ev._check_basic("equals", {"type": "equals", "path": "n", "value": 3, "numeric": "loose"}, {},
+                            {"n": 3.0}, 0.0, None)
+    assert ok is True
+
+
+def test_f10_rubric_equals_is_strict_too():
+    ok, _ = ev._criterion({"id": "c", "kind": "equals", "value": 1}, True)
+    assert ok is False
+
+
+# ---------------------------------------------------------------- F12: json-validator invalid schema
+def test_f12_invalid_schema_is_invalid_input_not_a_crash():
+    from uao.connectors.builtin import _validate_json
+    from uao.errors import ConnectorError, ErrorCategory
+    with pytest.raises(ConnectorError) as e:
+        _validate_json({"document": [1], "schema": {"type": 5}})
+    assert e.value.category == ErrorCategory.INVALID_INPUT
+
+
+def test_f12_suite_passes_schema_explicitly_and_has_an_invalid_schema_case():
+    import yaml
+    suite = yaml.safe_load((ROOT / "evaluation/suites/builtin-json-validator.yaml").read_text(encoding="utf-8"))
+    cases = {c["id"]: c for c in suite["cases"]}
+    assert cases["empty-schema-accepts"]["input"]["schema"] == {}
+    inv = cases["invalid-schema-rejected"]
+    assert {"type": "error_category", "value": "INVALID_INPUT"} in inv["checks"]
+
+
+def test_f10_reviewer_mutant_m1_float_counts_is_caught(monkeypatch, settings):
+    from uao.connectors import builtin as builtin_mod
+    orig = builtin_mod.BUILTINS["uao.builtin.word-counter"]["count"]
+    monkeypatch.setitem(builtin_mod.BUILTINS, "uao.builtin.word-counter",
+                        {"count": lambda p: {k: float(v) if type(v) is int else v for k, v in orig(p).items()}})
+    rep = _run("builtin-word-counter.yaml", "builtin:uao.builtin.word-counter", settings)
+    assert rep["verdict"]["result"] == "FAIL"
+
+
+def test_f10_float_counts_fail_on_equals_alone_without_an_output_schema(monkeypatch, settings):
+    # isolates F10 from F8: with an untyped operation output schema only the type-strict equals can catch it
+    from uao.connectors import builtin as builtin_mod
+    orig = builtin_mod.BUILTINS["uao.builtin.word-counter"]["count"]
+    monkeypatch.setitem(builtin_mod.BUILTINS, "uao.builtin.word-counter",
+                        {"count": lambda p: {k: float(v) if type(v) is int else v for k, v in orig(p).items()}})
+    m = ev._load_manifest("builtin:uao.builtin.word-counter", settings)
+    ops = [o.model_copy(update={"output_schema": {"type": "object"}}) for o in m.operations]
+    m = m.model_copy(update={"operations": ops})
+    rep = ev.run_suite(ev.load_suite(SUITES / "builtin-word-counter.yaml"), m, settings)
+    fails = [a for c in rep["cases"] for a in c["attempts"] if a["status"] != "succeeded"]
+    assert not fails  # the outputs are accepted by the loose schema ...
+    assert rep["verdict"]["result"] == "FAIL"  # ... and the equals checks reject the float counts

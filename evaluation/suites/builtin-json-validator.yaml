@@ -49,7 +49,17 @@ cases:
       - {type: equals, path: valid, value: false}
   - id: empty-schema-accepts
     operation: validate
-    input: {document: [1, 2, 3]}
+    # review F12: `schema` is required by the operation's input_schema, so it is passed explicitly
+    input: {document: [1, 2, 3], schema: {}}
     tags: [accept, edge]
     checks:
       - {type: equals, path: valid, value: true}
+  - id: invalid-schema-rejected
+    operation: validate
+    # review F12: an invalid schema is a caller error with a pinned category, not a crash
+    input: {document: [1], schema: {type: 5}}
+    tags: [reject, edge]
+    weight: 2
+    checks:
+      - {type: status, value: failed}
+      - {type: error_category, value: INVALID_INPUT}
