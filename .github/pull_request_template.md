@@ -4,7 +4,10 @@
 
 ## Work IDs
 
-<!-- e.g. UAO-P06-101. Every change needs a Work ID from roadmap/ROADMAP.active.csv. -->
+<!-- e.g. UAO-P06-101. Every change needs a Work ID from roadmap/ROADMAP.active.csv, in the PR title and
+     the branch name (p06-101-short-name). CI job work-id-policy enforces it (governance/work_id_policy.yaml).
+     Emergency only: add a line `Work-ID-Exception: EX-YYYY-NNN` registered in governance/work_id_exceptions.yaml.
+     Touching a DONE item: add `Reopens-Work-ID: UAO-Pnn-nnn: <reason>`. -->
 
 ## Checklist
 
