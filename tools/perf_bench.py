@@ -545,6 +545,11 @@ def run_levels(stack: Stack, args: argparse.Namespace, ncpu: int, log: Callable[
                 time.sleep(0.05)
             t0 = max(t0, time.monotonic())
             t1 = t0 + args.duration  # run_load's `until` reads t1 at call time
+        warm_done = sum(1 for w in list(state.wfs) if w.t_done)
+        warm_met = warm_done >= args.warmup_min_workflows
+        if not warm_met:
+            print(f"warning: warm-up minimum not met ({warm_done} < {args.warmup_min_workflows} workflows "
+                  f"completed before the --wf-timeout bound); the window starts anyway", file=sys.stderr)
         state.phase = "measure"
         time.sleep(max(0.0, t1 - time.monotonic()))
         for t in threads:
@@ -555,7 +560,8 @@ def run_levels(stack: Stack, args: argparse.Namespace, ncpu: int, log: Callable[
         m["resources"] = sampler.window(t0, t1, ncpu)
         m["concurrency"] = level
         m["warmup"] = {"seconds": args.warmup, "seconds_actual": round(t0 - t_warm, 3),
-                       "min_workflows": args.warmup_min_workflows,
+                       "min_workflows": args.warmup_min_workflows, "min_workflows_met": warm_met,
+                       "completed_at_window_start": warm_done,
                        "workflows_discarded": sum((w.t_done or 0) < t0 for w in state.wfs)}
         m["drained_after_window"] = sum((w.t_done or 0) > t1 for w in state.wfs)
         m["window_rule"] = "workflows and requests completed inside [t0, t1]"
@@ -868,12 +874,18 @@ def run(args: argparse.Namespace, log: Callable[[str], None] = print) -> dict[st
     return result
 
 
+def _non_negative_int(v: str) -> int:
+    n = int(v)
+    if n < 0:
+        raise argparse.ArgumentTypeError(f"must be >= 0, got {n}")
+    return n
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--stores", default="sqlite", help="comma list: sqlite,postgresql")
     p.add_argument("--levels", default="1,4,8,16,32", help="closed-loop client counts (graduated load)")
     p.add_argument("--warmup", type=float, default=10.0)
-    p.add_argument("--warmup-min-workflows", type=int, default=0,
+    p.add_argument("--warmup-min-workflows", type=_non_negative_int, default=0,
                    help="extend the warm-up until this many workflows completed (bounded by --wf-timeout); 0 = off")
     p.add_argument("--duration", type=float, default=20.0)
     p.add_argument("--repeats", type=int, default=3)

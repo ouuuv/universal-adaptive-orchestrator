@@ -38,6 +38,7 @@ def test_perf_bench_smoke_produces_complete_consistent_measurements(store_kind, 
         assert m["requests"]["per_s"] > 0 and m["requests"]["non_2xx"] == 0
         assert m["warmup"]["workflows_discarded"] > 0          # warm-up really happened and was excluded
         assert m["warmup"]["seconds_actual"] >= m["warmup"]["seconds"]
+        assert m["warmup"]["min_workflows_met"] is True and m["warmup"]["completed_at_window_start"] >= 1
         for key, s in m["latency_ms"].items():
             assert s["n"] > 0, key
             assert 0 <= s["min"] <= s["p50"] <= s["p95"] <= s["p99"] <= s["max"], key
