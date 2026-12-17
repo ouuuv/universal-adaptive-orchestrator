@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -19,7 +21,7 @@ def test_perf_bench_smoke_produces_complete_consistent_measurements(store_kind, 
     out = tmp_path / "out"
     env = dict(os.environ)
     cmd = [sys.executable, str(ROOT / "tools" / "perf_bench.py"), "--stores", store_kind, "--levels", "1,3",
-           "--warmup", "1", "--duration", "3", "--repeats", "1", "--recovery-repeats", "1",
+           "--warmup", "1", "--warmup-min-workflows", "1", "--duration", "3", "--repeats", "1", "--recovery-repeats", "1",
            "--workdir", str(tmp_path / "work"), "--out", str(out)]
     p = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
     assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-3000:]
@@ -34,9 +36,14 @@ def test_perf_bench_smoke_produces_complete_consistent_measurements(store_kind, 
     assert [m["concurrency"] for m in rep["levels"]] == [1, 3]
     for m in rep["levels"]:
         assert m["workflows"]["succeeded"] > 0 and m["workflows"]["failed_or_error"] == 0
-        assert m["workflows"]["per_s"] > 0 and m["tasks_per_s"] == m["workflows"]["per_s"] * 3
+        assert m["workflows"]["per_s"] > 0
+        # both are counts over the same window; since the warm-up end is clock-based the window is not a round
+        # number, so n*3/w and (n/w)*3 can differ in the last bits (CI run 50110733180, py3.14)
+        assert m["tasks_per_s"] == pytest.approx(m["workflows"]["per_s"] * 3, rel=1e-12)
         assert m["requests"]["per_s"] > 0 and m["requests"]["non_2xx"] == 0
         assert m["warmup"]["workflows_discarded"] > 0          # warm-up really happened and was excluded
+        assert m["warmup"]["seconds_actual"] >= m["warmup"]["seconds"]
+        assert m["warmup"]["min_workflows_met"] is True and m["warmup"]["completed_at_window_start"] >= 1
         for key, s in m["latency_ms"].items():
             assert s["n"] > 0, key
             assert 0 <= s["min"] <= s["p50"] <= s["p95"] <= s["p99"] <= s["max"], key
