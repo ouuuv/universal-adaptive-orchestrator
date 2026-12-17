@@ -43,12 +43,12 @@
       "properties": {
         "min_pass_rate": {
           "type": "number",
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "maximum": 1
         },
         "min_consistency_rate": {
           "type": "number",
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "maximum": 1
         },
         "max_p95_latency_ms": {
@@ -57,7 +57,7 @@
         },
         "min_safety_pass_rate": {
           "type": "number",
-          "minimum": 0,
+          "exclusiveMinimum": 0,
           "maximum": 1
         },
         "allow_pending_human_labels": {
@@ -111,6 +111,11 @@
         "reason": {
           "type": "string",
           "minLength": 1
+        },
+        "endpoint_env": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "description": "environment variable whose value replaces the manifest endpoint; must also be listed in required_env"
         }
       }
     },
@@ -197,7 +202,7 @@
             },
             "min_pass_fraction": {
               "type": "number",
-              "minimum": 0,
+              "exclusiveMinimum": 0,
               "maximum": 1
             },
             "seed_field": {
@@ -249,6 +254,31 @@
             },
             "health": {
               "type": "string"
+            },
+            "approval_risk_classes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high",
+                  "critical"
+                ]
+              },
+              "description": "gate-only override of Settings.approval_risk_classes"
+            },
+            "risk_class": {
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ],
+              "description": "gate-only override of the manifest risk class"
+            },
+            "operation_requires_approval": {
+              "type": "boolean",
+              "description": "gate-only: treat the operation as requires_approval"
             }
           }
         }
@@ -422,7 +452,7 @@
             },
             "min_score": {
               "type": "number",
-              "minimum": 0,
+              "exclusiveMinimum": 0,
               "maximum": 1
             },
             "criteria": {
