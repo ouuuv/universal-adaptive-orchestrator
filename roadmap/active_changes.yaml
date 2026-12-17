@@ -165,6 +165,23 @@ status_updates:
     blocked_by:
       - "acceptance criterion 'approved': the matrix is a DRAFT; the project owner's approval must be recorded in roadmap/decisions/"
       - "7 of 9 roles have no named holder (5 held by the project owner until assigned; independent reviewer and OT site owner have no holder at all, so OT write approval cannot be given)"
+  - work_id: UAO-P00-003
+    change_id: ST-2026-12-17-P00-003
+    status: IN_PROGRESS
+    percent_complete: 70
+    updated_at: "2026-12-17"
+    evidence:
+      - "hard dependency UAO-P00-001: DONE"
+      - "policy: governance/work_id_policy.yaml (DRAFT_AWAITING_OWNER_APPROVAL); enforcement: tools/work_id_policy.py, workflow .github/workflows/work-id-policy.yml (check-registry on push and daily, on PRs against the base registers; the PR's own registers are checked by tests/test_work_id_policy.py in CI; check-pr under pull_request_target on opened/edited/synchronize/reopened, so the workflow, tool, policy, registers and roadmap come from the base branch); fails closed on missing/malformed policy, roadmap or registers"
+      - "emergency exception: governance/work_id_exceptions.yaml (reason, requester, approver distinct from requester and PR author (case-insensitive logins), no future approval date, evidence, link deadline <= 3 days, expired unlinked exception fails the daily run)"
+      - "record correction without rewriting history: governance/work_id_record_corrections.yaml (PR #36 -> UAO-P09-101, PR #37 -> UAO-P03-102)"
+      - "tests/test_work_id_policy.py: 45 tests (missing, unknown, duplicate, partial-form, branch mismatch, DONE without reopen reason, unregistered/foreign/self-approved/over-long/expired exception, bot spoofing)"
+      - "historical compliance recomputed from GitHub (TEST_EVIDENCE/p00-003/): the previously reported 19/41 is not reproducible"
+      - "percent method: 7 of 10 deliverables in TEST_EVIDENCE/p00-003/README.md done; remaining: owner adoption, CODEOWNERS/branch-protection requirement of the check, first enforced PR after merge"
+    blocked_by:
+      - "acceptance 'اعتماد' (adoption): the policy is a DRAFT until the project owner records approval in roadmap/decisions/ (owner identity question Q1 of UAO-P00-002 is open)"
+      - "making work-id-policy a required status check needs repository admin rights (owner)"
+      - "independent agent review: d95467b CHANGES_REQUESTED (findings 1-6 fixed, confirmed on re-review); a137ade CHANGES_REQUESTED (A workflow editable under pull_request, B case-sensitive logins, C test count) addressed; d5f44ca APPROVE (independent_agent_review, not human)"
   - work_id: UAO-P01-001
     change_id: ST-2026-12-17-P01-001
     status: IN_PROGRESS
