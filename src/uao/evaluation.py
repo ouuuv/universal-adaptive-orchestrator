@@ -61,6 +61,7 @@ from .config import PACKAGED_SCHEMA_DIR, Settings
 from .connectors import ConnectorRegistry, InvocationContext
 from .errors import UAOError
 from .models import CapabilityManifest, CapabilityRecord, LifecycleState, RiskClass
+from .validation import ValidationEngine
 
 SUITE_SCHEMA_ID = "uao-eval-suite/1"
 REPORT_SCHEMA_ID = "uao-eval-report/1"
@@ -433,6 +434,20 @@ def _invoke(connector: Any, operation: str, payload: dict[str, Any], case_id: st
     return env, (time.perf_counter() - start) * 1000.0
 
 
+def _platform_output_check(env: dict[str, Any], output_schema: dict[str, Any] | None) -> dict[str, Any]:
+    """F8: the platform rejects a succeeded envelope whose output violates the operation's output_schema
+    (delegation.py raises OutputInvalid and the task fails). The harness applies the same rule, with the same
+    ValidationEngine, to every invocation, not only to cases that ask for an `output_schema` check."""
+    if env.get("status") != "succeeded" or not output_schema:
+        return env
+    ok, errors = ValidationEngine().validate_output(env.get("output"), output_schema)
+    if ok:
+        return env
+    return {"status": "failed", "output": None,
+            "error": {"category": "OUTPUT_INVALID",
+                      "message": ("output does not match declared schema: " + "; ".join(errors[:3]))[:300]}}
+
+
 class _AuthorizationGate:
     """The platform's pre-invocation policy path (workflow engine order), on a private database."""
 
@@ -538,6 +553,7 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
                     latency = (time.perf_counter() - start) * 1000.0
                 else:
                     env, latency = _invoke(connector, case["operation"], payload, case["id"], rep, timeout, ctx_spec)
+                    env = _platform_output_check(env, output_schema)
                 results = []
                 for chk in case["checks"]:
                     ok, detail, extra = _check(chk, env, latency, output_schema, labels)
