@@ -111,7 +111,7 @@ def check_exceptions(exc_doc: dict[str, Any], policy: dict[str, Any], ids: dict[
             problems.append(f"{ctx}: approved_on {approved} is in the future")
         if deadline < approved or (deadline - approved).days > days:
             problems.append(f"{ctx}: link_deadline must be within {days} day(s) of approved_on")
-        if str(e["requested_by"]).strip() == str(e["approved_by"]).strip():
+        if _login(e["requested_by"]) == _login(e["approved_by"]):
             problems.append(f"{ctx}: the requester cannot approve their own exception")
         linked = str(e.get("linked_work_id", "") or "").strip()
         if linked and linked not in ids:
@@ -184,11 +184,16 @@ def _check_exception_use(eids: list[str], pr: int | None, author: str, exception
             continue
         if pr is None or e["pr"] != pr:
             problems.append(f"{eid} is registered for PR #{e['pr']}, not this PR")
-        if author and str(e["approved_by"]).strip() == author:
+        if author and _login(e["approved_by"]) == _login(author):
             problems.append(f"{eid}: approved by the PR author")
         if today > _date(e["link_deadline"], "link_deadline", eid) and not e.get("linked_work_id"):
             problems.append(f"{eid}: link deadline passed")
     return problems
+
+
+def _login(value: Any) -> str:
+    """GitHub logins are case-insensitive: "Mallory" and "mallory" are the same account."""
+    return str(value).strip().lstrip("@").casefold()
 
 
 def report(prs: list[dict[str, Any]], ids: dict[str, str], corrections: dict[str, Any],

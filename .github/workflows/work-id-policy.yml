@@ -1,9 +1,13 @@
 name: work-id-policy
 
 # UAO-P00-003: no work without a Work ID (governance/work_id_policy.yaml).
-# Separate from CI so that editing a PR title or body re-runs only this check.
+#
+# The pull-request check runs under pull_request_target, so GitHub uses this file as it is on the BASE branch.
+# A PR cannot rewrite the check, or the tool, policy, registers and roadmap it reads. Only the base ref is
+# checked out and no PR code is executed. PR text reaches the tool only through env.
+# The file is separate from CI so that editing a PR's title or body re-runs only this check.
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
     types: [opened, edited, synchronize, reopened]
   push:
@@ -16,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: work-id-${{ github.ref }}
+  group: work-id-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -25,7 +29,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      # pull_request_target: the default ref is the base branch; never check out the PR head here
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -33,22 +40,12 @@ jobs:
         run: python -m pip install PyYAML
       - name: Registry (roadmap IDs, exceptions, record corrections)
         run: python3 tools/work_id_policy.py check-registry
-      - name: Pull request names a Work ID (policy, registers, roadmap and tool from the base branch)
-        if: github.event_name == 'pull_request'
+      - name: Pull request names a Work ID (base-branch tool, policy, registers and roadmap)
+        if: github.event_name == 'pull_request_target'
         env:
-          BASE_REF: ${{ github.base_ref }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_BRANCH: ${{ github.event.pull_request.head.ref }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}:refs/remotes/origin/base"
-          git worktree add --detach "$RUNNER_TEMP/base" origin/base
-          if [ -f "$RUNNER_TEMP/base/tools/work_id_policy.py" ]; then
-            python3 "$RUNNER_TEMP/base/tools/work_id_policy.py" check-pr
-          else
-            # bootstrap only: the base branch has no policy yet (the PR that introduces it)
-            echo "::warning::base branch has no tools/work_id_policy.py; bootstrapping with the PR's own copy"
-            python3 tools/work_id_policy.py check-pr
-          fi
+        run: python3 tools/work_id_policy.py check-pr

@@ -244,10 +244,10 @@ def test_malformed_correction_entry_is_a_configuration_error(env):
 def test_pr_check_reads_policy_and_registers_from_the_base_branch():
     wf = yaml.safe_load((ROOT / ".github" / "workflows" / "work-id-policy.yml").read_text(encoding="utf-8"))
     triggers = wf.get("on") or wf.get(True)
-    assert set(triggers["pull_request"]["types"]) >= {"opened", "edited", "synchronize", "reopened"}
+    assert set(triggers["pull_request_target"]["types"]) >= {"opened", "edited", "synchronize", "reopened"}
     assert "schedule" in triggers
     step = next(s for s in wf["jobs"]["work-id-policy"]["steps"] if "check-pr" in s.get("run", ""))
-    assert '"$RUNNER_TEMP/base/tools/work_id_policy.py" check-pr' in step["run"]
+    assert step["if"] == "github.event_name == 'pull_request_target'"
     assert "${{" not in step["run"]  # PR-controlled text reaches the tool only through env, never the script
     assert {"PR_TITLE", "PR_BODY", "PR_BRANCH", "PR_AUTHOR", "PR_NUMBER"} <= set(step["env"])
 
@@ -262,3 +262,28 @@ def test_self_registered_exception_does_not_help_when_registers_come_from_base(e
                   "--today", TODAY, "check-pr", "--title", "anything", "--branch", "evil", "--author", "mallory",
                   "--pr", "99", "--body-file", str(body)])
     assert rc == 1
+
+
+# ---------------------------------------------------------------- re-review of a137ade (finding B: logins are case-insensitive)
+def test_requester_approving_with_different_case_is_rejected(env):
+    assert env("check-registry", exceptions=[_exception(requested_by="Bob", approved_by="@bob")]) == 1
+
+
+def test_pr_author_approving_with_different_case_is_rejected(env, capsys):
+    env("check-registry", exceptions=[_exception(approved_by="Mallory", requested_by="bob")])
+    assert _pr(env, "anything", "evil", body="Work-ID-Exception: EX-2026-001\n", author="mallory") == 1
+    assert "approved by the PR author" in capsys.readouterr().err
+
+
+def test_pr_check_runs_the_base_branch_workflow_definition():
+    # re-review finding A: under pull_request a PR can rewrite the workflow itself; pull_request_target runs the
+    # base branch's definition, and only the base ref is checked out (no PR code is executed)
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "work-id-policy.yml").read_text(encoding="utf-8"))
+    triggers = wf.get("on") or wf.get(True)
+    assert "pull_request" not in triggers
+    job = wf["jobs"]["work-id-policy"]
+    for step in job["steps"]:
+        if "actions/checkout" in step.get("uses", ""):
+            assert "ref" not in step.get("with", {}), "must not check out the PR head"
+            assert step["with"]["persist-credentials"] is False
+    assert wf["permissions"] == {"contents": "read"}

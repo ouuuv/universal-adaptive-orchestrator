@@ -23,11 +23,11 @@ because their Work ID cannot be determined without guessing.
 |---|---|---|
 | 1 | policy file `governance/work_id_policy.yaml` | done (DRAFT) |
 | 2 | enforcement tool `tools/work_id_policy.py` (fail closed) | done |
-| 3 | workflow `.github/workflows/work-id-policy.yml`: registry on push/PR/daily schedule; PR check on opened/edited/synchronize/reopened, with tool, policy, registers and roadmap read from the base branch | done |
+| 3 | workflow `.github/workflows/work-id-policy.yml`: the registry check runs on push, PR and a daily schedule; the PR check runs under `pull_request_target` on opened/edited/synchronize/reopened, so the workflow definition, tool, policy, registers and roadmap all come from the base branch and no PR code runs | done |
 | 4 | emergency exception register with approver, evidence and link deadline | done |
 | 5 | expired unlinked exception fails the daily scheduled run and every push/PR | done |
 | 6 | record corrections for #36/#37 | done |
-| 7 | negative tests (`tests/test_work_id_policy.py`, 43) | done |
+| 7 | negative tests (`tests/test_work_id_policy.py`, 45) | done |
 | 8 | owner adoption recorded in `roadmap/decisions/` | open (owner) |
 | 9 | `work-id-policy` made a required status check | open (repository admin) |
 | 10 | first PR enforced by the merged check | open (after merge) |
@@ -47,8 +47,26 @@ The first head (`d95467b`) got CHANGES_REQUESTED, and the follow-up commit addre
 Findings 7 (a human commit on a dependabot branch stays exempt) and 9 (regex boundaries) are accepted as low risk
 and listed below.
 
+Re-review of `a137ade` (CHANGES_REQUESTED) and the follow-up commit:
+
+- A (HIGH): under `pull_request`, GitHub runs the workflow definition from the PR's own merge commit, so a PR could
+  rewrite the check. The check now runs under `pull_request_target`, which uses the base-branch definition.
+  Only the base ref is checked out, with `persist-credentials: false`.
+- B (MEDIUM): requester, approver and PR author were compared case-sensitively. They are now compared as GitHub
+  logins (trimmed, without a leading `@`, casefolded). The two new tests fail with the old comparison (mutation
+  checked).
+- C (LOW): the test count is corrected.
+
 ## Limits
-- Bootstrap: on the PR that introduces the policy, the base branch has no tool, so that PR alone is checked with its own copy (warning in the log).
+- Bootstrap: `pull_request_target` runs only workflows that already exist on the base branch. The PR that
+  introduces this workflow therefore gets no PR check; it was verified locally and by the reviewer's simulated base
+  worktree. The check applies from the first PR after the merge.
+- A change to this workflow, the tool, the policy or the registers takes effect only after it is merged to main.
+  Such a change should get a review independent of its author. CODEOWNERS and required reviews are not configured
+  (that needs owner/admin, UAO-P00-002).
+- `work-id-policy` is not a required status check. Even once it is, another workflow added by a PR can report a job
+  with the same name. The owner should pin the required check to the GitHub Actions app and protect
+  `.github/workflows/`.
 - A PR that adds a new Work ID to the roadmap cannot cite it in its own title; it must cite an existing one.
 - A dependabot branch stays exempt even if a human pushes to it (review finding 7).
 - `approved_by` is not checked against the responsibility matrix (holders unassigned, UAO-P00-002).
