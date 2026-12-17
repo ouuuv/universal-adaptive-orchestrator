@@ -5,7 +5,9 @@ constants passed to Principal.has(), `actor.is_admin` guards, the platform-only 
 the default approver list. A guard counts only if it is a top-level `if <cond>: raise` with nothing before it that can return or swallow it,
 and only if <cond> is definitely true (three-valued evaluation) when every role predicate is false. Otherwise the
 test fails loudly (Unreadable). That covers an `or` with any non-role operand, a non-literal has() argument, a guard
-that does not raise, and a guard hidden in try or a nested def. Principal.has semantics are checked
+that does not raise, and a guard hidden in try or a nested def. The predicate must be on the
+function's Principal parameter. Statements before the guard are restricted, the guard must raise Forbidden, role
+constants may not be rebound, and decorators other than routes are rejected. Principal.has semantics are checked
 behaviourally, and the approval decision guard is pinned to its exact expression.
 
 This is static analysis, not a behavioural test. It does not see role logic outside the listed functions, such as
@@ -66,6 +68,14 @@ def _constants(tree: ast.AST) -> dict[str, set[str]]:
                     if name in out and out[name] != vals:
                         raise Unreadable(f"constant {name} is assigned two different role sets")
                     out[name] = vals
+    for node in ast.walk(tree):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] \
+            if isinstance(node, (ast.AugAssign, ast.AnnAssign)) else []
+        literal = isinstance(node, ast.Assign) and isinstance(node.value, (ast.Tuple, ast.Set, ast.List))
+        for t in targets:
+            name = t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None
+            if name in out and not literal:
+                raise Unreadable(f"role constant {name} is rebound at line {node.lineno}: {ast.unparse(node)[:80]}")
     return out
 
 
@@ -86,46 +96,42 @@ def _has_roles(call: ast.Call, consts: dict[str, set[str]], func: str) -> set[st
     return roles
 
 
-def _is_has(n: ast.AST) -> bool:
-    return isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "has"
+def _on(n: ast.AST, who: str | None) -> bool:
+    """`n` is an attribute of the caller's principal (the function's Principal parameter), not of another object."""
+    return who is None or (isinstance(n, ast.Name) and n.id == who)
 
 
-def _is_admin(n: ast.AST) -> bool:
-    return isinstance(n, ast.Attribute) and n.attr == "is_admin"
+def _is_has(n: ast.AST, who: str | None = None) -> bool:
+    return (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "has"
+            and _on(n.func.value, who))
 
 
-def _is_platform_tenant(n: ast.AST) -> bool:
+def _is_admin(n: ast.AST, who: str | None = None) -> bool:
+    return isinstance(n, ast.Attribute) and n.attr == "is_admin" and _on(n.value, who)
+
+
+def _is_platform_tenant(n: ast.AST, who: str | None = None) -> bool:
     return (isinstance(n, ast.Compare) and isinstance(n.left, ast.Attribute) and n.left.attr == "tenant_id"
-            and any(isinstance(c, ast.Constant) and c.value == "*" for c in n.comparators))
+            and _on(n.left.value, who) and any(isinstance(c, ast.Constant) and c.value == "*" for c in n.comparators))
 
 
-def _kleene(n: ast.AST, role: bool | None, platform: bool | None) -> bool | None:
-    """Three-valued value of a guard condition: every has()/is_admin is `role`, `tenant_id == "*"` is `platform`,
-    and anything else is unknown (None). So a non-role operand can never make a guard look stricter than it is."""
-    if _is_has(n) or _is_admin(n):
+def _kleene(n: ast.AST, role: bool | None, platform: bool | None, who: str) -> bool | None:
+    """Three-valued value of a guard condition: every has()/is_admin of the caller's principal `who` is `role`,
+    `who.tenant_id == "*"` is `platform`, and anything else (including has() on another object) is unknown (None).
+    So no other operand can make a guard look stricter than it is."""
+    if _is_has(n, who) or _is_admin(n, who):
         return role
-    if _is_platform_tenant(n):
+    if _is_platform_tenant(n, who):
         return platform
     if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not):
-        v = _kleene(n.operand, role, platform)
+        v = _kleene(n.operand, role, platform, who)
         return None if v is None else not v
     if isinstance(n, ast.BoolOp):
-        vals = [_kleene(v, role, platform) for v in n.values]
+        vals = [_kleene(v, role, platform, who) for v in n.values]
         if isinstance(n.op, ast.Or):
             return True if True in vals else (None if None in vals else False)
         return False if False in vals else (None if None in vals else True)
     return None
-
-
-def _has_return(stmt: ast.stmt) -> bool:
-    todo = [stmt]
-    while todo:
-        n = todo.pop()
-        if isinstance(n, (ast.Return, ast.Yield, ast.YieldFrom)):
-            return True
-        todo += [c for c in ast.iter_child_nodes(n)
-                 if not isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))]
-    return False
 
 
 def _allowed(src: str, func: str) -> tuple[set[str], bool]:
@@ -140,15 +146,42 @@ def _allowed(src: str, func: str) -> tuple[set[str], bool]:
     fns = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == func]
     if len(fns) != 1:
         raise Unreadable(f"{func}: expected one definition, found {len(fns)}")
-    bounds, platform_only = _bounds(fns[0], consts, func)
+    fn = fns[0]
+    who = [a.arg for a in fn.args.posonlyargs + fn.args.args + fn.args.kwonlyargs
+           if isinstance(a.annotation, ast.Name) and a.annotation.id == "Principal"]
+    if len(who) != 1:
+        raise Unreadable(f"{func}: expected exactly one Principal parameter, found {who}")
+    for d in fn.decorator_list:
+        route = (isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and isinstance(d.func.value, ast.Name)
+                 and d.func.value.id == "app" and d.func.attr in {"get", "post", "put", "patch", "delete"})
+        if not (route or (isinstance(d, ast.Name) and d.id in {"staticmethod", "classmethod"})):
+            raise Unreadable(f"{func}: decorator {ast.unparse(d)} could change what the guard protects")
+    bounds, platform_only = _bounds(fn, consts, func, who[0])
     if not bounds:
         raise Unreadable(f"{func}: no bounding role guard found; the extractor or the code changed")
     out = set.intersection(*bounds)
     return out | ({"admin"} if out else set()), platform_only  # has() admits admin (gap G1, pinned below)
 
 
+def _harmless_prelude(stmt: ast.stmt, who: str) -> bool:
+    """Statements allowed before the role guard: docstring, import, a validation `if <no calls>: raise`, or an
+    assignment to a plain local name other than the principal (its right-hand side may call code: see Limits)."""
+    if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
+        return True
+    if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+        return True
+    if (isinstance(stmt, ast.If) and not stmt.orelse and len(stmt.body) == 1 and isinstance(stmt.body[0], ast.Raise)
+            and not any(isinstance(n, ast.Call) for n in ast.walk(stmt.test))):
+        return True
+    if (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name)
+            and stmt.targets[0].id != who
+            and not any(isinstance(n, ast.Attribute) and n.attr == "roles" for n in ast.walk(stmt.value))):
+        return True
+    return False
+
+
 def _bounds(fn: ast.FunctionDef | ast.AsyncFunctionDef, consts: dict[str, set[str]],
-            func: str) -> tuple[list[set[str]], bool]:
+            func: str, who: str) -> tuple[list[set[str]], bool]:
     bounds: list[set[str]] = []
     platform_only = False
     nested = {n.name: n for n in fn.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
@@ -160,15 +193,18 @@ def _bounds(fn: ast.FunctionDef | ast.AsyncFunctionDef, consts: dict[str, set[st
         else:
             cond = None
         if cond is not None and any(_is_has(n) or _is_admin(n) for n in ast.walk(cond)):
-            if _kleene(cond, role=False, platform=None) is not raises_when:
+            if raises_when and not (isinstance(stmt.body[0].exc, ast.Call) and isinstance(stmt.body[0].exc.func, ast.Name)
+                                    and stmt.body[0].exc.func.id == "Forbidden"):
+                raise Unreadable(f"{func}:{stmt.lineno}: role guard does not raise Forbidden")
+            if _kleene(cond, role=False, platform=None, who=who) is not raises_when:
                 raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
                                  f"listed role: {ast.unparse(cond)}")
-            roles: set[str] = {"admin"} if any(_is_admin(n) for n in ast.walk(cond)) else set()
+            roles: set[str] = {"admin"} if any(_is_admin(n, who) for n in ast.walk(cond)) else set()
             for n in ast.walk(cond):
-                if _is_has(n):
+                if _is_has(n, who):
                     roles |= _has_roles(n, consts, func)
             bounds.append(roles)
-            platform_only |= _kleene(cond, role=True, platform=False) is raises_when
+            platform_only |= _kleene(cond, role=True, platform=False, who=who) is raises_when
             continue
         if bounds:
             break  # access is already bounded; later code can only narrow it
@@ -179,9 +215,10 @@ def _bounds(fn: ast.FunctionDef | ast.AsyncFunctionDef, consts: dict[str, set[st
                 and isinstance(stmt.value.func, ast.Attribute) and stmt.value.func.attr == "run_tx"
                 and len(stmt.value.args) == 1 and isinstance(stmt.value.args[0], ast.Name)
                 and stmt.value.args[0].id in nested):
-            return _bounds(nested[stmt.value.args[0].id], consts, func)
-        if isinstance(stmt, ast.Try) or _has_return(stmt):
-            raise Unreadable(f"{func}:{stmt.lineno}: a statement before the role guard can return or swallow it")
+            return _bounds(nested[stmt.value.args[0].id], consts, func, who)
+        if not _harmless_prelude(stmt, who):
+            raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+                             f"rebind or change the principal: {ast.unparse(stmt).splitlines()[0][:80]}")
     return bounds, platform_only
 
 

@@ -30,14 +30,27 @@ extractor now reads every guard with three-valued (Kleene) logic:
 - `Principal.has`/`is_admin` are checked behaviourally, one principal per role.
 - The extracted role sets are identical to those of the previous extractor.
 
-`mutation_checks.py` applies 14 source mutations (M1–M5, N1–N9) and restores each one. A mutation counts as caught
-only with the expected marker (AssertionError or Unreadable). Output is in `mutation-checks.log`: 14/14 caught, rc 0.
+Round 4 (`59464af`, CHANGES_REQUESTED) added further rules:
+
+- the predicate must be on the function's single `Principal` parameter;
+- before the guard, only a docstring, an import, a validation `if <no calls>: raise`, or an assignment to a local
+  name other than the principal without `.roles` is allowed;
+- only route decorators and staticmethod/classmethod are allowed;
+- the guard must raise `Forbidden`;
+- a role constant may not be rebound (AugAssign, AnnAssign or a non-literal Assign).
+
+`mutation_checks.py` applies 21 source mutations (M1–M5, N1–N9, B1–B6, B8) and restores each one. A mutation counts as caught
+only with the expected marker (AssertionError or Unreadable). Output is in `mutation-checks.log`: 21/21 caught, rc 0.
 
 Limits: this is static analysis of the listed functions, not a behavioural test that calls each operation with
 one principal per role. It does not see:
 
 - role logic in helpers that a guarded function calls before or after its guard, such as `_tenant()`;
 - the callers of a returned predicate (`_may_verify`);
-- exceptions raised by the guard expression itself.
+- exceptions raised by the guard expression itself;
+- side effects in the right-hand side of an assignment allowed before the guard (for example
+  `tenant = self._tenant(actor, ...)`; a call there could do work or change the principal's internals);
+- routes or methods that are not listed in `FUNCTIONS`. A new unguarded endpoint is not detected (review B7);
+  an inventory test of every `@app` route and public ControlPlane method against an explicit allow-list is open.
 
 A behavioural matrix test remains open.

@@ -2,13 +2,20 @@ M1 submit_workflow also admits approver: CAUGHT (AssertionError) E           Ass
 M2 audit_list has() argument through a variable: CAUGHT (Unreadable) raise Unreadable(f"{func}:{call.lineno}: has() argument is not a string literal or *CONSTANT")
 M3 audit_list widened by "operator" in p.roles: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
 M4 default generic approvers widened to submitter: CAUGHT (AssertionError) E       AssertionError: assert {'admin', 'ap..., 'submitter'} == {'admin', 'approver'}
-M5 audit_list guard passes instead of raising: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: a statement before the role guard can return or swallow it")
+M5 audit_list guard passes instead of raising: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
 N1 audit_list widened through getattr(p, "roles"): CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
 N2 audit_list widened through a helper predicate: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
-N3 audit_list guard body returns before raising: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: a statement before the role guard can return or swallow it")
-N4 audit_list guard only inside a nested def: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: a statement before the role guard can return or swallow it")
-N5 audit_list guard swallowed by try/except: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: a statement before the role guard can return or swallow it")
-N6 audit_list returns before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: a statement before the role guard can return or swallow it")
+N3 audit_list guard body returns before raising: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+N4 audit_list guard only inside a nested def: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+N5 audit_list guard swallowed by try/except: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+N6 audit_list returns before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
 N7 approval decision guard widened to submitter: CAUGHT (Unreadable) raise Unreadable("approval decision guard changed: " + "; ".join(ast.unparse(g.test) for g in guards))
 N8 Principal.has admits operator for every check: CAUGHT (AssertionError) E           AssertionError: assert True is (('operator' == 'admin'
 N9 audit_list guard made vacuous with `or True`: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
+B1 audit_list principal's roles mutated before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+B2 audit_list principal rebound before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+B3 audit_list guard checks another object: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
+B4 audit_list gets an extra decorator: CAUGHT (Unreadable) raise Unreadable(f"{func}: decorator {ast.unparse(d)} could change what the guard protects")
+B5 audit_list side effect before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+B6 _TENANT_READERS widened by augmented assignment: CAUGHT (Unreadable) raise Unreadable(f"role constant {name} is rebound at line {node.lineno}: {ast.unparse(node)[:80]}")
+B8 audit_list guard raises StopIteration: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not raise Forbidden")

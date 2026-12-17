@@ -56,6 +56,25 @@ MUTATIONS = {
     "N9 audit_list guard made vacuous with `or True`": (
         S, AL_GUARD, AL + '        if not (p.has("admin", "auditor") or True):\n'
                      '            raise Forbidden("forbidden")\n', UNREADABLE),
+    "B1 audit_list principal's roles mutated before the guard": (
+        S, AL_GUARD, AL + '        p.roles.add("auditor")\n        if not p.has("admin", "auditor"):\n'
+                     '            raise Forbidden("forbidden")\n', UNREADABLE),
+    "B2 audit_list principal rebound before the guard": (
+        S, AL_GUARD, AL + '        p = dataclasses.replace(p, roles={"admin"})\n        if not p.has("admin", "auditor"):\n'
+                     '            raise Forbidden("forbidden")\n', UNREADABLE),
+    "B3 audit_list guard checks another object": (
+        S, AL_GUARD, AL + '        if not SYSTEM.has("admin", "auditor"):\n            raise Forbidden("forbidden")\n',
+        UNREADABLE),
+    "B4 audit_list gets an extra decorator": (
+        S, '    @app.get("/v1/audit")\n    def audit_list', '    @app.get("/v1/audit")\n    @swallow_forbidden\n'
+                                                       '    def audit_list', UNREADABLE),
+    "B5 audit_list side effect before the guard": (
+        S, AL_GUARD, AL + '        _leak(replica.store.query("SELECT * FROM uao_audit_chain"))\n'
+                     '        if not p.has("admin", "auditor"):\n            raise Forbidden("forbidden")\n', UNREADABLE),
+    "B6 _TENANT_READERS widened by augmented assignment": (
+        C, '    def list_tenants(', '    _TENANT_READERS += ("submitter",)\n\n    def list_tenants(', UNREADABLE),
+    "B8 audit_list guard raises StopIteration": (
+        S, AL_GUARD, AL + '        if not p.has("admin", "auditor"):\n            raise StopIteration\n', UNREADABLE),
 }
 
 
