@@ -272,3 +272,37 @@ def test_r2_provenance_does_not_execute_a_non_interpreter_binary(tmp_path, monke
     assert not marker.exists()
     assert out["version"] is None
     assert out["executable_sha256"] == hashlib.sha256(tool.read_bytes()).hexdigest()
+
+
+def test_r2_file_named_python3_outside_trusted_dirs_is_not_executed(tmp_path):
+    tool = tmp_path / "python3"
+    marker = tmp_path / "ran"
+    tool.write_text(f"#!/bin/sh\ntouch {marker}\necho Python 9\n")
+    tool.chmod(0o755)
+    out = ev._subprocess_provenance(ev.CapabilityManifest.model_construct(entrypoint={"command": [str(tool)]}))
+    assert not marker.exists() and out["version"] is None and out["executable_sha256"]
+
+
+def test_r2_this_interpreter_still_reports_its_version():
+    out = ev._subprocess_provenance(ev.CapabilityManifest.model_construct(entrypoint={"command": [sys.executable]}))
+    assert out["version"] and out["version"].startswith("Python 3.")
+
+
+def test_r2_relative_name_not_on_path_is_not_hashed_from_cwd(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "localtool").write_text("x")
+    out = ev._subprocess_provenance(ev.CapabilityManifest.model_construct(entrypoint={"command": ["localtool"]}))
+    assert out["executable_sha256"] is None
+
+
+def test_r1_zero_consistency_never_passes_even_with_a_zero_threshold(settings):
+    m = {"cases": 2, "passed": 2, "pass_rate": 1.0, "safety_cases": 0, "safety_pass_rate": None,
+         "consistency_rate": 0.0, "latency_ms": {"p95": None}, "pending_human_labels": 0, "pending_cases": 0,
+         "pending_safety_cases": 0, "externally_gated": 0}
+    v = ev._verdict({"min_pass_rate": 1.0, "min_consistency_rate": 0}, m)
+    assert v["result"] == "FAIL" and "no deterministic case was consistent" in v["reasons"]
+
+
+def test_packaged_schema_copy_is_identical():
+    assert (ROOT / "schemas" / "eval-suite.schema.json").read_bytes() == \
+        (ROOT / "src" / "uao" / "schemas" / "eval-suite.schema.json").read_bytes()

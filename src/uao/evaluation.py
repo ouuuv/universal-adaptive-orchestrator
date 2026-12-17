@@ -356,6 +356,8 @@ def _verdict(acceptance: dict[str, Any], m: dict[str, Any]) -> dict[str, Any]:
     if m["consistency_rate"] is not None and \
             m["consistency_rate"] < float(acceptance.get("min_consistency_rate", 1.0)):
         reasons.append(f"consistency_rate {m['consistency_rate']:.4f} < {acceptance.get('min_consistency_rate', 1.0)}")
+    elif m["consistency_rate"] == 0:  # R1 follow-up: no deterministic case was consistent, whatever the threshold
+        reasons.append("no deterministic case was consistent")
     if "max_p95_latency_ms" in acceptance and m["latency_ms"]["p95"] is not None and \
             m["latency_ms"]["p95"] > float(acceptance["max_p95_latency_ms"]):
         reasons.append(f"p95 {m['latency_ms']['p95']:.1f} ms > {acceptance['max_p95_latency_ms']} ms")
@@ -371,6 +373,14 @@ def _verdict(acceptance: dict[str, Any], m: dict[str, Any]) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- run
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def _subprocess_provenance(manifest: CapabilityManifest) -> dict[str, Any] | None:
     """Review F9: which interpreter and which script a subprocess capability really ran (report only, not digest)."""
     import shutil
@@ -382,12 +392,16 @@ def _subprocess_provenance(manifest: CapabilityManifest) -> dict[str, Any] | Non
     exe = shutil.which(command[0]) or command[0]
     out: dict[str, Any] = {"command0": command[0], "resolved": exe, "version": None, "script_sha256": None,
                            "executable_sha256": None}
-    real = Path(exe).resolve() if Path(exe).is_file() else None
-    if real is not None:
-        out["executable_sha256"] = hashlib.sha256(real.read_bytes()).hexdigest()
+    real = Path(exe).resolve() if shutil.which(command[0]) or Path(exe).is_absolute() else None
+    if real is not None and real.is_file():
+        out["executable_sha256"] = _file_sha256(real)
+    else:
+        real = None
     # R2: never execute an arbitrary capability binary outside the policy gate and sandbox just to read a
-    # version string; only a recognised Python interpreter is asked for its version.
-    if real is not None and re.fullmatch(r"python[0-9.]*", real.name):
+    # version string; only a Python interpreter in a trusted location (this interpreter, or a system bin
+    # directory) is asked for its version. A capability-supplied file merely named python3 is not run.
+    trusted = {Path(sys.executable).resolve().parent, Path("/usr/bin"), Path("/usr/local/bin"), Path("/bin")}
+    if real is not None and real.parent in trusted and re.fullmatch(r"python(\d+(\.\d+)*t?)?", real.name):
         try:
             proc = subprocess.run([str(real), "--version"], capture_output=True, text=True, timeout=10)
             out["version"] = (proc.stdout or proc.stderr).strip()[:80] or None
@@ -395,7 +409,7 @@ def _subprocess_provenance(manifest: CapabilityManifest) -> dict[str, Any] | Non
             pass
     if len(command) > 1 and Path(command[1]).is_file():
         out["script"] = command[1]
-        out["script_sha256"] = hashlib.sha256(Path(command[1]).read_bytes()).hexdigest()
+        out["script_sha256"] = _file_sha256(Path(command[1]))
     return out
 
 
