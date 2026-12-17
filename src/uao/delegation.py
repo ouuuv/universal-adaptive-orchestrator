@@ -17,6 +17,7 @@ from .connectors import ConnectorRegistry, InvocationContext
 from .context import ContextEngine
 from .db import Database, dumps, loads
 from .errors import NotFoundError, OutputInvalid
+from .validation import check_operation_input, check_operation_output
 from .events import EventStore
 from .models import (
     Artifact,
@@ -78,6 +79,9 @@ class DelegationEngine:
         record = self.registry.get(task.capability_id)
         operation = self.operation_for(record, task.operation)
         self.policy.check_invocation(record, operation, actor=task.owner)
+        # UAO-P06-111: the declared input_schema is enforced before the connector is created or invoked, so a
+        # wrong input fails with INVALID_INPUT before any external effect (and before an idempotent cache hit).
+        check_operation_input(record.manifest, task.operation, task.input)
 
         cached = self._cached(task.idempotency_key)
         if cached is not None:
@@ -107,8 +111,8 @@ class DelegationEngine:
         envelope = connector.invoke(task.operation, task.input, context)
 
         if envelope.status == "succeeded":
-            ok, errors = self.validation.validate_output(envelope.output, operation.output_schema)
-            if not ok:
+            errors = check_operation_output(record.manifest, task.operation, envelope.output)
+            if errors:
                 raise OutputInvalid(
                     "output does not match declared schema",
                     detail={"errors": errors},
