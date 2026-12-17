@@ -25,8 +25,9 @@ Source: evaluation/reviews/2026-12-17_evaluation_reviewer.md, F10 (low) and F12 
   `ValidationEngine.validate_input` exists but no execution path calls it. `operation.input_schema` is declared in
   every manifest and never enforced, by either the single-node delegation or the distributed path (checked with
   `rg "validate_input\(|input_schema" src/uao`). A case that pinned an INVALID_INPUT category for a missing input
-  would therefore describe behaviour the platform does not have. Recorded in `active_changes.yaml` as an open
-  defect that needs a Work ID or CR from the owner (candidates: UAO-P04-010, UAO-P06-010 or UAO-P11-001, all
+  would therefore describe behaviour the platform does not have. It will be added to the UAO-P11-009 entry in
+  `active_changes.yaml` after PR #47 merges (both edit that entry). It is an open defect that needs a Work ID or CR
+  from the owner (candidates: UAO-P04-010, UAO-P06-010 or UAO-P11-001, all
   NOT_STARTED).
 
 ## Baselines
