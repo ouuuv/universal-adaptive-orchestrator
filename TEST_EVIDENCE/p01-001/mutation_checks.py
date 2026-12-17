@@ -75,6 +75,26 @@ MUTATIONS = {
         C, '    def list_tenants(', '    _TENANT_READERS += ("submitter",)\n\n    def list_tenants(', UNREADABLE),
     "B8 audit_list guard raises StopIteration": (
         S, AL_GUARD, AL + '        if not p.has("admin", "auditor"):\n            raise StopIteration\n', UNREADABLE),
+    "C1 revoke_principal transaction body shadows the principal": (
+        C, 'principal_id: str) -> None:\n        def _tx(tx: Tx) -> None:',
+        'principal_id: str) -> None:\n        def _tx(tx: Tx, actor=None) -> None:', UNREADABLE),
+    "C2 audit_list principal mutated through object.__setattr__ in an assignment": (
+        S, AL_GUARD, AL + '        _ = object.__setattr__(p, "roles", frozenset({"admin"}))\n'
+                     '        if not p.has("admin", "auditor"):\n            raise Forbidden("forbidden")\n', UNREADABLE),
+    "C3 audit_list principal rebound by a walrus": (
+        S, AL_GUARD, AL + '        _ = (p := ADMIN_PRINCIPAL)\n        if not p.has("admin", "auditor"):\n'
+                     '            raise Forbidden("forbidden")\n', UNREADABLE),
+    "C4 _TENANT_READERS rebound by tuple unpacking": (
+        C, '    def list_tenants(', '    _TENANT_READERS, _unused = ("admin", "operator", "viewer", "auditor", "monitor"), 0'
+                                  '\n\n    def list_tenants(', UNREADABLE),
+    "C5 Forbidden rebound in server.py": (
+        S, 'from .common import DistError, Forbidden, NotFound, Principal, parse_traceparent\n',
+        'from .common import DistError, Forbidden, NotFound, Principal, parse_traceparent\n'
+        'Forbidden = StopIteration\n', UNREADABLE),
+    "C6 transition_capability wrapped after its definition": (
+        C, '    def list_capabilities(', '    _swallow = staticmethod(lambda f: f)\n'
+        '    transition_capability = _swallow(transition_capability)\n\n    def list_capabilities(',
+        UNREADABLE),
 }
 
 

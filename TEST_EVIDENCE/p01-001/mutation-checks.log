@@ -17,5 +17,11 @@ B2 audit_list principal rebound before the guard: CAUGHT (Unreadable) raise Unre
 B3 audit_list guard checks another object: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
 B4 audit_list gets an extra decorator: CAUGHT (Unreadable) raise Unreadable(f"{func}: decorator {ast.unparse(d)} could change what the guard protects")
 B5 audit_list side effect before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
-B6 _TENANT_READERS widened by augmented assignment: CAUGHT (Unreadable) raise Unreadable(f"role constant {name} is rebound at line {node.lineno}: {ast.unparse(node)[:80]}")
+B6 _TENANT_READERS widened by augmented assignment: CAUGHT (Unreadable) raise Unreadable(f"role constant {name} is rebound at line {getattr(site, 'lineno', '?')}")
 B8 audit_list guard raises StopIteration: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not raise Forbidden")
+C1 revoke_principal transaction body shadows the principal: CAUGHT (Unreadable) raise Unreadable(f"{func}: transaction body {inner.name} shadows or rebinds the principal {who}")
+C2 audit_list principal mutated through object.__setattr__ in an assignment: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+C3 audit_list principal rebound by a walrus: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+C4 _TENANT_READERS rebound by tuple unpacking: CAUGHT (Unreadable) raise Unreadable(f"role constant {name} is rebound at line {getattr(site, 'lineno', '?')}")
+C5 Forbidden rebound in server.py: CAUGHT (Unreadable) raise Unreadable(f"{src}: Forbidden must be bound exactly once, by an import from the common module")
+C6 transition_capability wrapped after its definition: CAUGHT (Unreadable) raise Unreadable(f"{src}: listed function {nm} is rebound at line {getattr(site, 'lineno', '?')}")

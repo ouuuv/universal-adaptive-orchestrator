@@ -68,15 +68,45 @@ def _constants(tree: ast.AST) -> dict[str, set[str]]:
                     if name in out and out[name] != vals:
                         raise Unreadable(f"constant {name} is assigned two different role sets")
                     out[name] = vals
-    for node in ast.walk(tree):
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target] \
-            if isinstance(node, (ast.AugAssign, ast.AnnAssign)) else []
-        literal = isinstance(node, ast.Assign) and isinstance(node.value, (ast.Tuple, ast.Set, ast.List))
-        for t in targets:
-            name = t.id if isinstance(t, ast.Name) else t.attr if isinstance(t, ast.Attribute) else None
-            if name in out and not literal:
-                raise Unreadable(f"role constant {name} is rebound at line {node.lineno}: {ast.unparse(node)[:80]}")
+    literal_sites = {id(t) for node in ast.walk(tree)
+                     if isinstance(node, ast.Assign) and isinstance(node.value, (ast.Tuple, ast.Set, ast.List))
+                     for t in node.targets if isinstance(t, (ast.Name, ast.Attribute))}
+    for name, site in _bindings(tree):
+        if name in out and id(site) not in literal_sites:
+            raise Unreadable(f"role constant {name} is rebound at line {getattr(site, 'lineno', '?')}")
     return out
+
+
+def _bindings(tree: ast.AST) -> list[tuple[str, ast.AST]]:
+    """Every place a name (or attribute) is bound: assignment targets at any depth (tuple unpacking, starred,
+    for/with/comprehension targets, walrus, del), imports, and def/class names."""
+    out: list[tuple[str, ast.AST]] = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            out.append((n.id, n))
+        elif isinstance(n, ast.Attribute) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            out.append((n.attr, n))
+        elif isinstance(n, ast.alias):
+            out.append(((n.asname or n.name).split(".")[0], n))
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            out.append((n.name, n))
+        elif isinstance(n, ast.arg):
+            out.append((n.arg, n))
+    return out
+
+
+def _check_module_bindings(src: str, tree: ast.AST, funcs: set[str]) -> None:
+    """`Forbidden` must come only from the shared common module, and a listed function must not be rebound or
+    wrapped after its definition (`name = wrapper(name)` is equivalent to a decorator)."""
+    forbidden = [(nm, site) for nm, site in _bindings(tree) if nm == "Forbidden"]
+    ok = [site for _, site in forbidden if isinstance(site, ast.alias) and site.name == "Forbidden"
+          and site.asname is None]
+    imports = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and any(a in ok for a in n.names)]
+    if len(forbidden) != 1 or len(imports) != 1 or not (imports[0].module or "").endswith("common"):
+        raise Unreadable(f"{src}: Forbidden must be bound exactly once, by an import from the common module")
+    for nm, site in _bindings(tree):
+        if nm in funcs and not isinstance(site, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            raise Unreadable(f"{src}: listed function {nm} is rebound at line {getattr(site, 'lineno', '?')}")
 
 
 def _has_roles(call: ast.Call, consts: dict[str, set[str]], func: str) -> set[str]:
@@ -143,6 +173,7 @@ def _allowed(src: str, func: str) -> tuple[set[str], bool]:
     The admitted roles are the intersection over the bounding guards of the roles in their has() calls."""
     tree = _tree(src)
     consts = _constants(tree)
+    _check_module_bindings(src, tree, {f for s_, f in FUNCTIONS.values() if s_ == src})
     fns = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == func]
     if len(fns) != 1:
         raise Unreadable(f"{func}: expected one definition, found {len(fns)}")
@@ -164,6 +195,11 @@ def _allowed(src: str, func: str) -> tuple[set[str], bool]:
 
 
 def _harmless_prelude(stmt: ast.stmt, who: str) -> bool:
+    if any(isinstance(n, ast.NamedExpr) for n in ast.walk(stmt)):
+        return False  # a walrus can rebind the principal without a call
+    if any((isinstance(n, ast.Attribute) and n.attr in {"__setattr__", "__dict__", "__class__"})
+           or (isinstance(n, ast.Name) and n.id in {"setattr", "delattr", "vars"}) for n in ast.walk(stmt)):
+        return False  # reflective mutation of the principal
     """Statements allowed before the role guard: docstring, import, a validation `if <no calls>: raise`, or an
     assignment to a plain local name other than the principal (its right-hand side may call code: see Limits)."""
     if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant) and isinstance(stmt.value.value, str):
@@ -196,6 +232,8 @@ def _bounds(fn: ast.FunctionDef | ast.AsyncFunctionDef, consts: dict[str, set[st
             if raises_when and not (isinstance(stmt.body[0].exc, ast.Call) and isinstance(stmt.body[0].exc.func, ast.Name)
                                     and stmt.body[0].exc.func.id == "Forbidden"):
                 raise Unreadable(f"{func}:{stmt.lineno}: role guard does not raise Forbidden")
+            if any(isinstance(n, ast.NamedExpr) for n in ast.walk(cond)):
+                raise Unreadable(f"{func}:{stmt.lineno}: assignment expression inside the role guard")
             if _kleene(cond, role=False, platform=None, who=who) is not raises_when:
                 raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
                                  f"listed role: {ast.unparse(cond)}")
@@ -215,7 +253,11 @@ def _bounds(fn: ast.FunctionDef | ast.AsyncFunctionDef, consts: dict[str, set[st
                 and isinstance(stmt.value.func, ast.Attribute) and stmt.value.func.attr == "run_tx"
                 and len(stmt.value.args) == 1 and isinstance(stmt.value.args[0], ast.Name)
                 and stmt.value.args[0].id in nested):
-            return _bounds(nested[stmt.value.args[0].id], consts, func, who)
+            inner = nested[stmt.value.args[0].id]
+            if who in {n.arg for n in ast.walk(inner.args) if isinstance(n, ast.arg)} or any(
+                    nm == who for nm, _ in _bindings(inner)):
+                raise Unreadable(f"{func}: transaction body {inner.name} shadows or rebinds the principal {who}")
+            return _bounds(inner, consts, func, who)
         if not _harmless_prelude(stmt, who):
             raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
                              f"rebind or change the principal: {ast.unparse(stmt).splitlines()[0][:80]}")

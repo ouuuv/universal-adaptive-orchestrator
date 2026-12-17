@@ -39,8 +39,17 @@ Round 4 (`59464af`, CHANGES_REQUESTED) added further rules:
 - the guard must raise `Forbidden`;
 - a role constant may not be rebound (AugAssign, AnnAssign or a non-literal Assign).
 
-`mutation_checks.py` applies 21 source mutations (M1–M5, N1–N9, B1–B6, B8) and restores each one. A mutation counts as caught
-only with the expected marker (AssertionError or Unreadable). Output is in `mutation-checks.log`: 21/21 caught, rc 0.
+Round 5 (`6231cbc`, CHANGES_REQUESTED) added more:
+
+- a constant counts as rebound under any binding form: tuple unpacking, starred, for/with/comprehension targets,
+  walrus, del, import, def/class or parameter;
+- the transaction body may not shadow or rebind the principal;
+- a walrus or reflective mutation (`setattr`, `__setattr__`, `__dict__`) is not allowed before the guard;
+- `Forbidden` must be bound exactly once, by an import from the common module;
+- a listed function may not be rebound or wrapped after its definition.
+
+`mutation_checks.py` applies 27 source mutations (M1–M5, N1–N9, B1–B6, B8, C1–C6) and restores each one. A mutation counts as caught
+only with the expected marker (AssertionError or Unreadable). Output is in `mutation-checks.log`: 27/27 caught, rc 0.
 
 Limits: this is static analysis of the listed functions, not a behavioural test that calls each operation with
 one principal per role. It does not see:
@@ -49,7 +58,9 @@ one principal per role. It does not see:
 - the callers of a returned predicate (`_may_verify`);
 - exceptions raised by the guard expression itself;
 - side effects in the right-hand side of an assignment allowed before the guard (for example
-  `tenant = self._tenant(actor, ...)`; a call there could do work or change the principal's internals);
+  `tenant = self._tenant(actor, ...)`; a called function could do work, or change the principal's internals
+  through code outside the analysed function);
+- `setattr(obj, "transition_capability", ...)` with a computed name, or monkey-patching from another module;
 - routes or methods that are not listed in `FUNCTIONS`. A new unguarded endpoint is not detected (review B7);
   an inventory test of every `@app` route and public ControlPlane method against an explicit allow-list is open.
 
