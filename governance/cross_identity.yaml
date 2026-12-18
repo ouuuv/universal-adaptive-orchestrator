@@ -1,0 +1,9 @@
+# UAO-P00-002: cross-identity review rule (read by tools/cross_identity_review.py audit).
+# The rule itself (who reviews whom) is fixed in the tool: uooouy -> xuuux-voox, xuuux-voox -> uooouy.
+schema: uao-cross-identity/1
+# Every PR merged into main at or after this instant must satisfy the rule, otherwise the audit fails.
+# Branch protection on main was changed to 1 required approval + require_last_push_approval on 2026-12-18
+# between 06:05Z and 06:12:37Z (first approval under the new rule: PR #58 review 6405595872). No PR was merged
+# between 01:28:30Z (PR #56) and that change, so 06:00Z is a safe cutover. Earlier merges had 0 required
+# approvals and are recorded as history in governance/CROSS_IDENTITY_REVIEW.md, not re-judged.
+enforced_since: "2026-12-18T06:00:00Z"
