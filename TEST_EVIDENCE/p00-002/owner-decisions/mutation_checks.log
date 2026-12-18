@@ -1,10 +1,22 @@
 KILLED   rc=1 self-approval allowed
+KILLED   rc=1 missing decider allowed (#57 reviewer mutant)
 KILLED   rc=1 any account may decide
+KILLED   rc=1 OD-01 owner mismatch allowed
 KILLED   rc=1 dependencies ignored
 KILLED   rc=1 record file not required
-KILLED   rc=1 record may live anywhere
+KILLED   rc=1 record may live anywhere / traversal
+KILLED   rc=1 record need not name the decision
+KILLED   rc=1 evidence_url not required
+KILLED   rc=1 review state ignored
+KILLED   rc=1 review author ignored
+KILLED   rc=1 self-review allowed
+KILLED   rc=1 fetch failure ignored
+KILLED   rc=1 implementing account not pinned
+KILLED   rc=1 owner may be the implementer
 KILLED   rc=1 owner set without OD-01
 KILLED   rc=1 matrix approval unchecked
 KILLED   rc=1 any status accepted
 KILLED   rc=1 unknown Work IDs accepted
-9/9 killed
+KILLED   rc=1 blocks ignored (#57 reviewer mutant)
+KILLED   rc=1 CLI always exits 0 (#57 reviewer mutant)
+21/21 killed

@@ -1,7 +1,13 @@
 # UAO-P00-002: owner decisions that gate open Work IDs, recorded as gates instead of being guessed.
-# Prepared by the implementing agent (commits as uooouy). Nothing here is an owner decision. An entry becomes DECIDED
-# only through a record in roadmap/decisions/ made by the confirmed owner account. Until OD-01 is decided, no
-# account is confirmed, so no entry can be DECIDED (enforced by tests/test_owner_decisions_register.py).
+# Prepared by the implementing agent (commits as uooouy). Nothing here is an owner decision.
+# A DECIDED entry needs record: {path, decided_by_account, evidence_url}:
+#   - path: a file inside roadmap/decisions/ that names the decision id and the deciding account;
+#   - evidence_url: an APPROVED pull-request review on this repository, written by decided_by_account.
+# `tools/owner_decisions.py check` (offline, run by pytest) is a CONSISTENCY check only: decided_by_account is
+# self-declared text, and with 0 required approvals the implementing account could write a consistent but false entry.
+# `tools/owner_decisions.py check --online` binds each DECIDED entry to its GitHub review (state APPROVED, review author
+# equal to decided_by_account, not the PR author, not the implementing account). A DECIDED entry is only a claim until
+# the online check has passed and a human has confirmed it.
 schema: uao-owner-decisions/1
 work_id: UAO-P00-002
 implementing_account: uooouy
