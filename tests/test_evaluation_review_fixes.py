@@ -828,3 +828,38 @@ def test_f16_schema_bounds_min_wilson_lower_95(value, valid):
     case["sampling"]["min_wilson_lower_95"] = value
     errs = list(jsonschema.Draft202012Validator(_schema()).iter_errors(suite))
     assert (not errs) == valid, [e.message for e in errs]
+
+
+# ------------------------------------------------------------------ F9 completion: the tool script is in the digest
+def test_f9_the_subprocess_script_hash_is_part_of_the_digest(settings, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    rep = _run("process-echo.yaml", str(ROOT / "examples/capabilities/process-echo.yaml"), settings)
+    sub = rep["environment"]["subprocess"]
+    assert sub["script"] == "examples/tools/echo_tool.py" and len(sub["script_sha256"]) == 64
+    changed = copy.deepcopy(rep)
+    changed["environment"]["subprocess"]["script_sha256"] = "0" * 64  # the tool's code changed, outputs did not
+    assert ev.result_digest(changed) != rep["result_digest"]
+
+
+def test_f9_the_interpreter_does_not_enter_the_digest(settings, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    rep = _run("process-echo.yaml", str(ROOT / "examples/capabilities/process-echo.yaml"), settings)
+    other = copy.deepcopy(rep)
+    other["environment"]["subprocess"].update(resolved="/opt/py3.11/bin/python3", version="Python 3.11.0",
+                                              executable_sha256="1" * 64)
+    assert ev.result_digest(other) == rep["result_digest"]  # CI runs 3.11-3.14 and must reproduce one digest
+
+
+# ------------------------------------------------------------------ PR #58 review LOW: no case key fails closed
+def test_f17_a_case_scoped_check_without_a_case_key_never_matches_an_output_only_label():
+    out = {"summary": "x"}
+    digest = ev.sha256_of("x")
+    label = {"verdict": "pass", "labeller": "synthetic-test-data"}
+    labels = {"table": {("c", digest, None, None): label}}
+    check = {"type": "human_label", "criterion": "c", "path": "summary"}
+    env = {"status": "succeeded", "output": out}
+    for ctx in (None, {}, {"case_id": "k"}, {"input_sha256": "a" * 64}):
+        ok, detail, extra = ev._check(check, env, 1.0, None, labels, ctx)
+        assert ok is False and extra["pending"] is True and "no case key" in detail
+    ok, _, extra = ev._check({**check, "label_scope": "output"}, env, 1.0, None, labels, None)
+    assert ok is True and extra["pending"] is False

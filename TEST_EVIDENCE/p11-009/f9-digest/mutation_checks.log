@@ -1,0 +1,4 @@
+KILLED   M1 script hash left out of the digest
+KILLED   M2 interpreter version enters the digest
+KILLED   M3 no case key falls back to output-only label
+3/3 mutants killed

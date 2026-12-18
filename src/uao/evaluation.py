@@ -302,6 +302,10 @@ def _check(check: dict[str, Any], envelope: dict[str, Any], latency_ms: float,
         if check.get("label_scope", "case") == "case":  # review F17: the default; the judgement depends on the input
             ctx = case_ctx or {}
             where = {"case_id": ctx.get("case_id"), "input_sha256": ctx.get("input_sha256")}
+            if not where["case_id"] or not where["input_sha256"]:
+                # fail closed (PR #58 review LOW): without the case key an output-only label must never match
+                return False, f"PENDING_HUMAN_LABEL criterion={check['criterion']} (no case key)", \
+                    {"pending": True, "criterion": check["criterion"], "output_sha256": digest, **where}
         key = (check["criterion"], digest, where.get("case_id"), where.get("input_sha256"))
         lab = ((labels or {}).get("table") or {}).get(key)
         if lab is None:
@@ -479,7 +483,11 @@ def _file_sha256(path: Path) -> str:
 
 
 def _subprocess_provenance(manifest: CapabilityManifest) -> dict[str, Any] | None:
-    """Review F9: which interpreter and which script a subprocess capability really ran (report only, not digest)."""
+    """Review F9: which interpreter and which script a subprocess capability really ran.
+
+    The script path and its SHA-256 enter ``result_digest``; the interpreter path, version and binary hash are
+    reported only, because they legitimately differ between CI Python versions.
+    """
     import shutil
     import subprocess
 
@@ -775,6 +783,10 @@ def result_digest(report: dict[str, Any]) -> str:
     }
     if report.get("labels"):
         core["labels_sha256"] = report["labels"]["sha256"]
+    sub = (report.get("environment") or {}).get("subprocess")
+    if sub:  # review F9: a change to the subprocess tool's script changes the digest (the interpreter does not)
+        core["subprocess"] = {"command0": sub.get("command0"), "script": sub.get("script"),
+                              "script_sha256": sub.get("script_sha256")}
     return sha256_of(core)
 
 
