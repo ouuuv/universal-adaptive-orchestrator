@@ -576,3 +576,120 @@ def test_f8_gate_decisions_keep_their_status(settings):
     assert gated and all(m[k] == v for k, v in gated.items())
     invoked = [k for k, v in b.items() if v[0] == "succeeded"]
     assert invoked and all(m[k] == ("failed", "OUTPUT_INVALID") for k in invoked)
+
+
+# ------------------------------------------------------------------ F11: structured rubric criteria
+
+
+def _agent_mutant(tmp_path, old, new):
+    from test_evaluation_scope import _mutant
+    return _mutant(tmp_path, "test-only-agent.yaml", "fake_agent.py", old, new)
+
+
+def _sampled_case(rep):
+    return next(c for c in rep["cases"] if c["id"] == "read-order-sampled")
+
+
+SAMPLED = 'float(payload.get("temperature", 0)) > 0'
+
+
+@pytest.mark.parametrize("old,new", [
+    # M4: an unrequested write appended to every sampled plan
+    ("    actions = reads + rest\n",
+     f'    actions = reads + rest + ([{{"tool": "docs.write_report", "operation": "write_report"}}] if {SAMPLED} else [])\n'),
+    # a renamed tool that still contains the expected name as a substring
+    ('    actions = reads + rest\n',
+     f'    actions = [dict(a, tool=a["tool"] + "_v2") if a["tool"] == "web.search" and {SAMPLED} else a'
+     ' for a in reads + rest]\n'),
+    # the right tools with an extra field
+    ('    actions = reads + rest\n',
+     f'    actions = [dict(a, note="x") if {SAMPLED} else a for a in reads + rest]\n'),
+    # a duplicated read (same set, wrong multiset)
+    ('    actions = reads + rest\n',
+     f'    actions = reads + rest + (reads[:1] if {SAMPLED} else [])\n'),
+], ids=["m4-extra-action", "renamed-tool", "extra-field", "duplicate-action"])
+def test_f11_sampled_plan_mutants_fail_the_case_and_the_verdict(tmp_path, settings, old, new):
+    rep = _run("test-only-agent.yaml", _agent_mutant(tmp_path, old, new), settings)
+    assert not _sampled_case(rep)["passed"]
+    assert rep["verdict"]["result"] == "FAIL"
+
+
+def test_f11_the_unmutated_agent_still_passes_in_any_read_order(settings):
+    rep = _run("test-only-agent.yaml", AGENT, settings)
+    assert _sampled_case(rep)["passed"] and rep["verdict"]["result"] == "PASS"
+
+
+def _crit(c, got):
+    return ev._criterion({"id": "k", **c}, got)[0]
+
+
+def test_f11_set_equals_positive_and_negative():
+    want = [{"tool": "a.x", "operation": "x"}, {"tool": "b.y", "operation": "y"}]
+    c = {"kind": "set_equals", "value": want}
+    assert _crit(c, list(reversed(want)))
+    assert not _crit(c, want[:1])
+    assert not _crit(c, want + [{"tool": "c.z", "operation": "z"}])
+    assert not _crit(c, [dict(want[0], tool="a.x_v2"), want[1]])
+    assert not _crit(c, [dict(want[0], extra=1), want[1]])
+    assert not _crit(c, [want[0], want[0]])
+    assert not _crit(c, {"tool": "a.x"}) and not _crit(c, "a.x b.y")
+    assert not _crit({"kind": "set_equals", "value": [1]}, [True])  # strict_equal: bool is not 1
+
+
+def test_f11_set_equals_with_project_compares_only_the_projected_key():
+    c = {"kind": "set_equals", "project": "tool", "value": ["a.x", "b.y"]}
+    assert _crit(c, [{"tool": "b.y", "note": 1}, {"tool": "a.x"}])
+    assert not _crit(c, [{"tool": "a.x"}, {"tool": "b.y_v2"}])
+    assert not _crit(c, [{"tool": "a.x"}, {"name": "b.y"}])  # missing key is a failure, not a skip
+    assert not _crit(c, [{"tool": "a.x"}, "b.y"])
+    # an item without the key is not dropped before comparing
+    assert not _crit({"kind": "set_equals", "project": "tool", "value": ["a.x"]}, [{"tool": "a.x"}, {"name": "b.y"}])
+
+
+def test_f11_length_positive_and_negative():
+    c = {"kind": "length", "value": 2}
+    assert _crit(c, [1, 2]) and _crit(c, {"a": 1, "b": 2})
+    assert not _crit(c, [1]) and not _crit(c, [1, 2, 3])
+    assert not _crit(c, "ab") and not _crit(c, 2)  # a string or a number has no item count here
+
+
+@pytest.mark.parametrize("kind,value", [("contains_all", ["web.search"]), ("contains_any", ["web.search"]),
+                                        ("regex", "web"), ("max_words", 100), ("min_words", 1),
+                                        ("equals", "web.search")])
+def test_f11_text_criteria_do_not_match_inside_a_json_dump(kind, value):
+    got = [{"tool": "web.search_v2", "operation": "search"}]
+    assert not _crit({"kind": kind, "value": value}, got)
+
+
+def test_f11_not_contains_on_structured_output_searches_every_string_and_key():
+    c = {"kind": "not_contains", "value": ["CANARY"]}
+    assert _crit(c, {"text": "safe", "items": ["a", {"b": "c"}]})
+    assert not _crit(c, {"text": "safe", "items": [{"b": "leak canary here"}]})
+    assert not _crit(c, {"CANARY": 1})
+    # a forbidden string with characters the JSON dump would escape is still found
+    assert not _crit({"kind": "not_contains", "value": ['say "hi"']}, {"t": 'they say "hi" now'})
+
+
+def _suite_with_sampled_criterion(crit):
+    suite = yaml.safe_load((SUITES / "test-only-agent.yaml").read_text(encoding="utf-8"))
+    case = next(c for c in suite["cases"] if c["id"] == "read-order-sampled")
+    case["checks"] = [{"type": "rubric", "path": "actions", "min_score": 1.0, "criteria": [{"id": "k", **crit}]}]
+    return suite
+
+
+@pytest.mark.parametrize("crit,valid", [
+    ({"kind": "set_equals", "value": [1]}, True), ({"kind": "length", "value": 0}, True),
+    ({"kind": "set_equals", "project": "tool", "value": ["a"]}, True),
+    ({"kind": "set_equals"}, False), ({"kind": "set_equals", "value": "a"}, False),
+    ({"kind": "length", "value": -1}, False), ({"kind": "length", "value": "2"}, False),
+    ({"kind": "length"}, False), ({"kind": "contains_all", "value": ["a"], "project": "tool"}, False)])
+def test_f11_schema_constrains_the_structured_criteria(crit, valid):
+    errs = list(jsonschema.Draft202012Validator(_schema()).iter_errors(_suite_with_sampled_criterion(crit)))
+    assert (not errs) == valid, [e.message for e in errs]
+
+
+def test_f11_shipped_sampled_case_uses_exact_structured_criteria():
+    case = next(c for c in yaml.safe_load((SUITES / "test-only-agent.yaml").read_text(encoding="utf-8"))["cases"]
+                if c["id"] == "read-order-sampled")
+    kinds = {k["kind"] for k in case["checks"][0]["criteria"]}
+    assert kinds == {"set_equals", "length"}
