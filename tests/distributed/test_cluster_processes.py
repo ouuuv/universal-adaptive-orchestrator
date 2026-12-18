@@ -307,7 +307,10 @@ def test_outbox_webhook_retries_then_dlq_and_replay(make_cluster, sink):
     mine = [m for m in sink.webhooks if m["ordering_key"] == wf_id]
     assert [m["topic"] for m in mine] == ["workflow.submitted", "task.succeeded", "workflow.succeeded"]
     sink.always_fail_webhooks = True
-    wf2 = _submit(api, [{"id": "a", "capability": "uao.builtin.uppercase", "operation": "transform"}])
+    # UAO-P06-111: the step carries a valid input; it used to omit the required "text" and passed only because
+    # input_schema was not enforced. The test is about webhook DLQ/replay, not about the step input.
+    wf2 = _submit(api, [{"id": "a", "capability": "uao.builtin.uppercase", "operation": "transform",
+                         "input": {"text": "y"}}])
     api.wait_workflow(wf2)
     dl = wait_until(lambda: api.get("/v1/dlq"), 60, msg="dead letters")
     sink.always_fail_webhooks = False

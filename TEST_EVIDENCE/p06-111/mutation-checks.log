@@ -1,0 +1,9 @@
+KILLED (3 failing) :: src/uao/delegation.py ::         check_operation_input(record.manifest, task.operation, task.in
+KILLED (1 failing) :: src/uao/delegation.py ::             errors = check_operation_output(record.manifest, task.oper
+KILLED (2 failing) :: src/uao/distributed/worker.py ::             check_operation_input(manifest, item["operation"], payload
+KILLED (2 failing) :: src/uao/distributed/worker.py ::             errors = check_operation_output(manifest, item["operation"
+KILLED (1 failing) :: src/uao/distributed/worker.py ::                 errors = check_operation_output(manifest, item["operat
+KILLED (1 failing) :: src/uao/importer.py ::             check_operation_input(manifest, operation, payload or {})
+KILLED (1 failing) :: src/uao/importer.py ::             out_errors = check_operation_output(manifest, operation, e
+KILLED (1 failing) :: src/uao/validation.py ::     return cls(schema, registry=referencing.Registry())
+KILLED (2 failing) :: src/uao/validation.py ::         raise SchemaUnusable(f"unresolvable $ref: {exc}"[:300]) from e
