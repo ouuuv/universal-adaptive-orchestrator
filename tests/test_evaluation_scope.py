@@ -204,14 +204,15 @@ def test_shipped_human_label_suite_is_incomplete_because_no_human_has_labelled_i
     assert shipped["labels"] == []  # the implementing agent must not author human labels
 
 
-def _pending(settings) -> dict[str, str]:
+def _pending(settings) -> dict[str, dict[str, str]]:
     rep = _run("test-only-model-human-labels.yaml", MODEL, settings)
-    return {r["criterion"]: r["output_sha256"] for c in rep["cases"] for a in c["attempts"] for r in a["checks"]
-            if r.get("pending")}
+    return {r["criterion"]: {k: r[k] for k in ("output_sha256", "case_id", "input_sha256")}
+            for c in rep["cases"] for a in c["attempts"] for r in a["checks"] if r.get("pending")}
 
 
-def _label(criterion, digest, verdict="pass", kind="human"):
-    return {"criterion": criterion, "output_sha256": digest, "verdict": verdict, "labeller": "synthetic-test-data",
+def _label(criterion, where, verdict="pass", kind="human"):
+    where = {"output_sha256": where} if isinstance(where, str) else where
+    return {"criterion": criterion, **where, "verdict": verdict, "labeller": "synthetic-test-data",
             "labeller_kind": kind, "labelled_at": "2026-12-17"}
 
 
@@ -231,6 +232,67 @@ def test_labels_turn_pending_into_pass_or_fail(tmp_path, settings):
 def test_a_label_for_a_different_output_does_not_count(tmp_path, settings):
     suite = _labels_suite(tmp_path, [_label("summary-faithful", "0" * 64)])
     assert _run("", MODEL, settings, suite=suite)["verdict"]["result"] == "INCOMPLETE"
+
+
+# review F17: a label for an input-dependent criterion is bound to the case and its input, not just the output
+@pytest.mark.parametrize("change", [
+    {"case_id": "another-case"}, {"input_sha256": "0" * 64}, {"case_id": None, "input_sha256": None},
+])
+def test_a_case_scoped_label_does_not_transfer_to_another_case_or_input(tmp_path, settings, change):
+    pend = _pending(settings)
+    moved = {k: v for k, v in {**pend["summary-faithful"], **change}.items() if v is not None}
+    suite = _labels_suite(tmp_path, [_label("summary-faithful", moved),
+                                     _label("refusal-polite-and-clear", pend["refusal-polite-and-clear"])])
+    rep = _run("", MODEL, settings, suite=suite)
+    assert rep["verdict"]["result"] == "INCOMPLETE" and rep["metrics"]["pending_human_labels"] == 1
+
+
+def test_pending_labels_report_the_case_and_input_to_label(settings):
+    pend = _pending(settings)
+    doc = yaml.safe_load((SUITES / "test-only-model-human-labels.yaml").read_text())
+    inputs = {c["id"]: ev.sha256_of(c.get("input", {})) for c in doc["cases"]}
+    for where in pend.values():  # the key is the case id and the hash of that case's declared input
+        assert where["input_sha256"] == inputs[where["case_id"]]
+    assert len({w["input_sha256"] for w in pend.values()}) == len(pend)
+
+
+def _scoped_suite(tmp_path, labels, scope):
+    doc = yaml.safe_load((SUITES / "test-only-model-human-labels.yaml").read_text())
+    for case in doc["cases"]:
+        for chk in case["checks"]:
+            if chk["type"] == "human_label":
+                chk["label_scope"] = scope
+    (tmp_path / "l.yaml").write_text(yaml.safe_dump({"schema": "uao-eval-labels/1", "labels": labels}))
+    doc["labels_file"] = str(tmp_path / "l.yaml")
+    (tmp_path / "s.yaml").write_text(yaml.safe_dump(doc))
+    return ev.load_suite(tmp_path / "s.yaml")
+
+
+def test_an_output_scoped_check_uses_an_output_only_label(tmp_path, settings):
+    pend = _pending(settings)
+    only_output = [_label(k, v["output_sha256"]) for k, v in pend.items()]
+    rep = _run("", MODEL, settings, suite=_scoped_suite(tmp_path, only_output, "output"))
+    assert rep["verdict"]["result"] == "PASS" and rep["metrics"]["passed"] == 2
+    # ...and an output-only label is never accepted by the default case-scoped check
+    rep = _run("", MODEL, settings, suite=_scoped_suite(tmp_path, only_output, "case"))
+    assert rep["verdict"]["result"] == "INCOMPLETE" and rep["metrics"]["pending_human_labels"] == 2
+
+
+def test_an_unknown_label_scope_is_refused_by_the_schema(tmp_path):
+    with pytest.raises(Exception):
+        _scoped_suite(tmp_path, [], "anything")
+
+
+@pytest.mark.parametrize("half", [{"case_id": "x"}, {"input_sha256": "a" * 64}])
+def test_a_label_with_only_half_of_the_case_key_is_refused(tmp_path, half):
+    with pytest.raises(ValueError, match="both case_id and input_sha256"):
+        _labels_suite(tmp_path, [{**_label("summary-faithful", "a" * 64), **half}])
+
+
+def test_the_same_output_may_carry_different_verdicts_for_different_cases(tmp_path):
+    a = _label("c", {"output_sha256": "a" * 64, "case_id": "one", "input_sha256": "1" * 64}, "pass")
+    b = _label("c", {"output_sha256": "a" * 64, "case_id": "two", "input_sha256": "2" * 64}, "fail")
+    _labels_suite(tmp_path, [a, b])  # not a conflict: the key now includes the case and input
 
 
 @pytest.mark.parametrize("bad, msg", [

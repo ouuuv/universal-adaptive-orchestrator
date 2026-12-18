@@ -1,0 +1,9 @@
+KILLED   rc=1 F17 case scope ignored (key is output only)
+KILLED   rc=1 F17 default scope flipped to output
+KILLED   rc=1 F17 case id dropped from the lookup key
+KILLED   rc=1 F17 input hash dropped from the lookup key
+KILLED   rc=1 F17 loader keys by output only
+KILLED   rc=1 F17 half-key entries accepted
+KILLED   rc=1 F17 pending report omits the case key
+KILLED   rc=1 F17 input hash taken from a constant
+8/8 killed
