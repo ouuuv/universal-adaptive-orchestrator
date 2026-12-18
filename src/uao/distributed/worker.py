@@ -368,20 +368,26 @@ class Worker:
         span_id = new_span_id()
         try:
             manifest = CapabilityManifest.model_validate(item["manifest"])
-            connector = self.connectors.create(manifest)
         except Exception as exc:
             self._report(lease, "failure", {"error": {"code": "CONNECTOR_UNAVAILABLE", "message": str(exc)[:300],
                                                        "retryable": False}}, report_id=final_id)
             return
         payload = item.get("input") or {}
-        # UAO-P06-111: enforce the declared input_schema before the effect ledger is opened and before the
-        # connector is invoked, so a wrong input fails with INVALID_INPUT and no external effect can happen.
+        # UAO-P06-111: enforce the declared input_schema before the connector is created, before the effect ledger
+        # is opened and before the connector is invoked, so a wrong input fails with INVALID_INPUT and no external
+        # effect can happen (as in delegation.py; PR #53 review LOW-1).
         try:
             check_operation_input(manifest, item["operation"], payload)
         except UAOError as exc:
             self._report(lease, "failure", {"error": {"code": exc.category.value, "message": exc.message[:300],
                                                        "retryable": False, "detail": exc.detail},
                                             "effect_unknown": False}, report_id=final_id)
+            return
+        try:
+            connector = self.connectors.create(manifest)
+        except Exception as exc:
+            self._report(lease, "failure", {"error": {"code": "CONNECTOR_UNAVAILABLE", "message": str(exc)[:300],
+                                                       "retryable": False}}, report_id=final_id)
             return
         non_idempotent = not item.get("idempotent") and item.get("kind") == "execute"
         if non_idempotent:

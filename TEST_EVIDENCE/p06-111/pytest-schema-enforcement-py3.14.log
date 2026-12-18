@@ -1,3 +1,6 @@
+.......................                                                  [100%]
+==================================== PASSES ====================================
+=========================== short test summary info ============================
 PASSED tests/test_schema_enforcement.py::test_input_violations_are_invalid_input[payload0-'text' is a required property]
 PASSED tests/test_schema_enforcement.py::test_input_violations_are_invalid_input[payload1-5 is not of type 'string']
 PASSED tests/test_schema_enforcement.py::test_input_violations_are_invalid_input[payload2-lowercase]
@@ -21,4 +24,3 @@ PASSED tests/test_schema_enforcement.py::test_worker_ledger_replay_is_held_to_th
 PASSED tests/test_schema_enforcement.py::test_worker_module_imports_the_shared_contract_checks
 PASSED tests/test_schema_enforcement.py::test_isolation_test_rejects_bad_input_without_starting_the_process
 PASSED tests/test_schema_enforcement.py::test_isolation_test_rejects_output_violating_output_schema
-23 passed in 2.69s

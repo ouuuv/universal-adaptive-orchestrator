@@ -255,7 +255,7 @@ status_updates:
   - work_id: UAO-P06-111
     change_id: ST-2026-12-18-P06-111
     status: IN_PROGRESS
-    percent_complete: 63
+    percent_complete: 88
     updated_at: "2026-12-18"
     evidence:
       - "registered by CR-0007 (roadmap/decisions/2026-12-18_CR-0007_REGISTER_UAO-P06-111.md, PR #51); separate from UAO-P11-009"
@@ -263,9 +263,10 @@ status_updates:
       - "input checked before the connector on delegation.py, distributed/worker.py (before the effect ledger) and importer.py test_in_isolation; output checked on all three, including a worker ledger replay"
       - "tests/test_schema_enforcement.py (23 tests: missing field, wrong type, unusable schema, remote $ref never fetched, no connector call and no ledger entry on a bad input, OUTPUT_INVALID on a bad output)"
       - "TEST_EVIDENCE/p06-111/ (mutation_checks.sh: 9/9 enforcement points killed; SHA256SUMS)"
-      - "percent method: TEST_EVIDENCE/p06-111/README.md, 5 of 8 deliverables"
+      - "PR #53 merged (a7ee813): CI 13/13 including distributed-postgres (PostgreSQL 16); independent_agent_review APPROVE on a2a0b6e (not a human review)"
+      - "PR #53 review LOW-1 fixed: the worker creates the connector only after the input check (10/10 mutants killed)"
+      - "percent method: TEST_EVIDENCE/p06-111/README.md, 7 of 8 deliverables"
     blocked_by:
-      - "PostgreSQL run of the distributed paths (CI job distributed-postgres on the PR) and an independent review on the final head"
       - "owner acceptance; UAO-P06-102 is DONE under the CR-0006-D5 temporary exception, so no production release may rely on this item until that chain is DONE"
   - work_id: UAO-P06-104
     change_id: ST-P1-P06-104
