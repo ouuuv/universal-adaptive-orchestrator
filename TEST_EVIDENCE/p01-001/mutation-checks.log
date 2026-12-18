@@ -1,0 +1,39 @@
+M1 submit_workflow also admits approver: CAUGHT (AssertionError) E           AssertionError: business_approver: code would allow denied operation submit_workflow
+M2 audit_list has() argument through a variable: CAUGHT (Unreadable) raise Unreadable(f"{func}:{call.lineno}: has() argument is not a string literal or *CONSTANT")
+M3 audit_list widened by "operator" in p.roles: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
+M4 default generic approvers widened to submitter: CAUGHT (AssertionError) E       AssertionError: assert {'admin', 'ap..., 'submitter'} == {'admin', 'approver'}
+M5 audit_list guard passes instead of raising: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+N1 audit_list widened through getattr(p, "roles"): CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
+N2 audit_list widened through a helper predicate: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
+N3 audit_list guard body returns before raising: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+N4 audit_list guard only inside a nested def: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+N5 audit_list guard swallowed by try/except: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+N6 audit_list returns before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+N7 approval decision guard widened to submitter: CAUGHT (Unreadable) raise Unreadable("approval decision guard changed: " + "; ".join(ast.unparse(g.test) for g in guards))
+N8 Principal.has admits operator for every check: CAUGHT (AssertionError) E           AssertionError: assert True is (('operator' == 'admin'
+N9 audit_list guard made vacuous with `or True`: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
+B1 audit_list principal's roles mutated before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+B2 audit_list principal rebound before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+B3 audit_list guard checks another object: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not refuse every principal without a "
+B4 audit_list gets an extra decorator: CAUGHT (Unreadable) raise Unreadable(f"{func}: decorator {ast.unparse(d)} could change what the guard protects")
+B5 audit_list side effect before the guard: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+B6 _TENANT_READERS widened by augmented assignment: CAUGHT (Unreadable) raise Unreadable(f"role constant {name} is rebound at line {getattr(site, 'lineno', '?')}")
+B8 audit_list guard raises StopIteration: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: role guard does not raise Forbidden")
+C1 revoke_principal transaction body shadows the principal: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+C2 audit_list principal mutated through object.__setattr__ in an assignment: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+C3 audit_list principal rebound by a walrus: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+C4 _TENANT_READERS rebound by tuple unpacking: CAUGHT (Unreadable) raise Unreadable(f"role constant {name} is rebound at line {getattr(site, 'lineno', '?')}")
+C5 Forbidden rebound in server.py: CAUGHT (Unreadable) raise Unreadable(f"{src}: Forbidden must be bound exactly once, by an import from the common module")
+C6 transition_capability wrapped after its definition: CAUGHT (Unreadable) raise Unreadable(f"{src}: listed function {nm} is rebound at line {getattr(site, 'lineno', '?')}")
+D1 revoke_principal transaction body mutates the principal in a default: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+D2 audit_list prelude def whose default mutates the principal: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+D3 audit_list prelude def with a decorator that runs at definition: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+D4 audit_list principal from another dependency: CAUGHT (Unreadable) raise Unreadable(f"{func}: route principal {who} must come from exactly Depends(principal), "
+D5 audit_list prelude lambda whose default mutates the principal: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: statement before the role guard could return, swallow it, "
+D6 audit_list prelude def with a keyword-only default call: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+D7 revoke_principal principal parameter gets a default: CAUGHT (Unreadable) raise Unreadable(f"{func}: principal parameter {who} has a default: {ast.unparse(d)}")
+D8 audit_list annotation that calls code at definition: CAUGHT (Unreadable) raise Unreadable(f"{func}:{stmt.lineno}: definition before the role guard runs code when it is "
+E1 audit_list sibling dependency mutates the cached principal: CAUGHT (Unreadable) raise Unreadable(f"{func}: route parameter {arg} has a default that may run code per request: "
+E2 audit_list route decorator adds a dependency: CAUGHT (Unreadable) raise Unreadable(f"{func}: route decorator must be exactly app.<method>(\"<path>\"): {ast.unparse(d)}")
+E3 Depends imported from another module: CAUGHT (Unreadable) raise Unreadable(f"{func}: `Depends` must be bound only by `from fastapi import Depends`")
+E4 app-wide dependency: CAUGHT (Unreadable) raise Unreadable(f"{func}: app-wide dependencies run on every route: {ast.unparse(call)[:80]}")
