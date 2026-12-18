@@ -144,4 +144,4 @@ PASSED tests/test_evaluation_scope.py::test_a_partially_configured_provider_is_s
 PASSED tests/test_evaluation_scope.py::test_new_suite_digests_match_the_committed_baseline
 PASSED tests/test_evaluation_scope.py::test_runner_lists_every_suite_with_a_non_pass_expectation_only_where_justified
 PASSED tests/test_evaluation_scope.py::test_every_fixture_suite_declares_test_only_and_every_external_one_declares_required_env
-142 passed in 40.78s
+142 passed in 42.25s

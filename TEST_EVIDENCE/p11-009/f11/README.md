@@ -14,8 +14,9 @@ unrequested extra action (reviewer mutant M4: `docs.write_report` appended when 
   optional `project` compares one key and requires it on every item) and `length` (item count of a list or object).
   The rubric `equals` criterion is evaluated on the value itself before any text handling.
   Positive text criteria on a non-string now fail with an explicit message instead of searching the JSON dump.
-  `not_contains` on a structured value (a leak check, e.g. the model canary case) searches every string key and leaf;
-  it can only reject more than before, never accept more.
+  `not_contains` on a structured value (a leak check, e.g. the model canary case) searches every key and every leaf,
+  strings as they are and other scalars as their JSON text (`42`, `true`, `null`), so it rejects everything the old
+  dump search rejected, and also a forbidden string the dump would have escaped (review of PR #52, LOW-1).
 - Schema (both copies identical): kinds `set_equals` and `length`, property `project` (only with `set_equals`),
   `value` an array for `set_equals` and a non-negative integer for `length`.
 - `evaluation/suites/test-only-agent.yaml`: `read-order-sampled` uses `set_equals` with the two exact actions and
@@ -31,7 +32,8 @@ runner exit 0). Case count stays 65.
   field, duplicated action) fail the case and the verdict; the unmutated agent passes; positive and negative unit
   tests for `set_equals`, `project`, `length`, text kinds on structures, structured `not_contains`; schema tests.
   `pytest-evaluation-py3.14.log`: 142 passed, 0 failed. Full local suite: exit 0 (py3.14).
-- `mutation_checks.py`: 10 source mutants of the new logic, 10/10 killed (`mutation_checks.log`).
+- `mutation_checks.py`: 12 source mutants of the new logic, 12/12 killed (`mutation_checks.log`); the two added after
+  the PR #52 review cover non-string scalars in `not_contains` and loose int/float comparison in `set_equals` (LOW-2).
 
 ## Not verified here
 CI on Python 3.11-3.13 and PostgreSQL (runs on the PR). No independent review yet. F13-F18 and F9 remain open;

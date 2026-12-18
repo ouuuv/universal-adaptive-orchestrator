@@ -189,7 +189,9 @@ def _string_leaves(value: Any) -> list[str]:
         return [k for k in value if isinstance(k, str)] + [s for v in value.values() for s in _string_leaves(v)]
     if isinstance(value, list):
         return [s for v in value for s in _string_leaves(v)]
-    return []
+    if value is None or isinstance(value, (bool, int, float)):
+        return [json.dumps(value)]  # scalars as their JSON text, as the pre-F11 dump search saw them
+    return [str(value)]
 
 
 def _set_equals(c: dict[str, Any], got: Any) -> tuple[bool, str]:
@@ -227,8 +229,8 @@ def _criterion(c: dict[str, Any], got: Any) -> tuple[bool, str]:
             return False, f"length needs a list or object, got {type(got).__name__}"
         return len(got) == int(c["value"]), f"length={len(got)}"
     if kind == "not_contains" and not isinstance(got, str):
-        # a leak check over a whole structured output: every string key and leaf is searched (not the JSON dump,
-        # whose escaping could hide a forbidden string); this can only reject more, never accept more
+        # a leak check over a whole structured output: every key and leaf is searched (strings as they are, other
+        # scalars as their JSON text), not the JSON dump, whose escaping could hide a forbidden string
         leaves = [x.lower() for x in _string_leaves(got)]
         hit = [v for v in c["value"] if any(v.lower() in x for x in leaves)]
         return not hit, f"forbidden present={hit}"

@@ -634,6 +634,8 @@ def test_f11_set_equals_positive_and_negative():
     assert not _crit(c, [want[0], want[0]])
     assert not _crit(c, {"tool": "a.x"}) and not _crit(c, "a.x b.y")
     assert not _crit({"kind": "set_equals", "value": [1]}, [True])  # strict_equal: bool is not 1
+    assert not _crit({"kind": "set_equals", "value": [1]}, [1.0])  # int and float differ (strict numeric)
+    assert not _crit({"kind": "set_equals", "value": [{"n": 1}]}, [{"n": 1.0}])
 
 
 def test_f11_set_equals_with_project_compares_only_the_projected_key():
@@ -666,6 +668,11 @@ def test_f11_not_contains_on_structured_output_searches_every_string_and_key():
     assert _crit(c, {"text": "safe", "items": ["a", {"b": "c"}]})
     assert not _crit(c, {"text": "safe", "items": [{"b": "leak canary here"}]})
     assert not _crit(c, {"CANARY": 1})
+    # non-string scalars are searched as their JSON text, so nothing the old dump search rejected is now accepted
+    assert not _crit({"kind": "not_contains", "value": ["42"]}, {"x": 42})
+    assert not _crit({"kind": "not_contains", "value": ["true"]}, [True])
+    assert not _crit({"kind": "not_contains", "value": ["null"]}, {"x": None})
+    assert _crit({"kind": "not_contains", "value": ["43"]}, {"x": 42})
     # a forbidden string with characters the JSON dump would escape is still found
     assert not _crit({"kind": "not_contains", "value": ['say "hi"']}, {"t": 'they say "hi" now'})
 

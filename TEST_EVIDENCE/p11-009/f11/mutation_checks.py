@@ -28,6 +28,8 @@ MUTANTS = [
      "        return True, (f\"{kind} applies to text only"),
     ("structured not_contains skips nested values", "        return [k for k in value if isinstance(k, str)] + [s for v in value.values() for s in _string_leaves(v)]",
      "        return [k for k in value if isinstance(k, str)]"),
+    ("structured not_contains skips non-string scalars", "        return [json.dumps(value)]  # scalars", "        return []  # scalars"),
+    ("set_equals compares numbers loosely", "            if strict_equal(x, y):", "            if strict_equal(x, y, numeric=\"loose\"):"),
     ("structured not_contains ignores keys", "        return [k for k in value if isinstance(k, str)] + [s for v in value.values() for s in _string_leaves(v)]",
      "        return [s for v in value.values() for s in _string_leaves(v)]"),
 ]

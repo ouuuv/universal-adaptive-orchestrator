@@ -7,5 +7,7 @@ KILLED   rc=1 length accepts any type
 KILLED   rc=1 text kinds match the JSON dump again
 KILLED   rc=1 text kinds on structures pass silently
 KILLED   rc=1 structured not_contains skips nested values
+KILLED   rc=1 structured not_contains skips non-string scalars
+KILLED   rc=1 set_equals compares numbers loosely
 KILLED   rc=1 structured not_contains ignores keys
-10/10 killed
+12/12 killed
