@@ -1,2 +1,11 @@
-# Default owner for everything in the repository.
-* @uooouy
+# Default owners for everything in the repository.
+# CODEOWNERS is defence in depth, not the cross-identity rule: GitHub treats
+# listed owners as alternatives. The required reviewer is enforced by
+# tools/cross_identity_review.py and the required status check on main.
+* @uooouy @xuuux-voox
+
+# Governance and identity-enforcement files are owned by both accounts.
+/.github/ @uooouy @xuuux-voox
+/governance/ @uooouy @xuuux-voox
+/tools/cross_identity_review.py @uooouy @xuuux-voox
+/tests/test_cross_identity_review.py @uooouy @xuuux-voox
