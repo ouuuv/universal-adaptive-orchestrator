@@ -203,10 +203,19 @@ class Importer:
         ctx = InvocationContext(task_id=new_id("tst"), workflow_id="isolation-test", trace_id=new_id("trc"),
                                 idempotency_key=new_id("idk"), timeout_seconds=int(timeout_seconds))
         outcome: dict[str, Any]
+        from .validation import check_operation_input, check_operation_output
+
         try:
+            # UAO-P06-111: the declared input_schema is enforced before the quarantined process is started
+            check_operation_input(manifest, operation, payload or {})
             env = connector.invoke(operation, payload or {}, ctx)
             outcome = {"status": "passed", "output": env.output,
                        "isolation": (env.provenance or {}).get("isolation")}
+            out_errors = check_operation_output(manifest, operation, env.output) if env.status == "succeeded" else []
+            if out_errors:
+                outcome = {"status": "failed", "error": "output does not match declared schema",
+                           "category": "OUTPUT_INVALID", "errors": out_errors[:50], "output": env.output,
+                           "isolation": (env.provenance or {}).get("isolation")}
         except UAOError as exc:
             outcome = {"status": "failed", "error": str(exc),
                        "category": getattr(getattr(exc, "category", None), "value", None)}

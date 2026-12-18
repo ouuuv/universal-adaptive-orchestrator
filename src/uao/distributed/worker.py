@@ -42,6 +42,7 @@ from ..config import Settings
 from ..connectors import ConnectorRegistry, InvocationContext
 from ..errors import ConnectorError, ErrorCategory, UAOError
 from ..models import CapabilityManifest
+from ..validation import check_operation_input, check_operation_output
 from .common import new_id, new_span_id
 
 log = logging.getLogger("uao.worker")
@@ -339,6 +340,19 @@ class Worker:
         body = {"dispatch_id": lease.dispatch_id, "lease_token": lease.token, **body}
         return self.client.call("POST", f"/v1/nodes/{self.node_id}/effects-{action}", body)
 
+    def _report_output_invalid(self, lease: Lease, errors: list[str], final_id: str, *, started: float | None = None,
+                               span_id: str | None = None, item: dict | None = None) -> None:
+        body: dict[str, Any] = {"error": {"code": ErrorCategory.OUTPUT_INVALID.value,
+                                          "message": "output does not match declared schema",
+                                          "retryable": False, "detail": {"errors": errors[:50]}},
+                                "effect_unknown": False}
+        if span_id and item is not None:
+            body["spans"] = [{"span_id": span_id, "name": f"invoke {item['capability_id']}.{item['operation']}",
+                              "start": started, "end": time.time(), "status": "ERROR",
+                              "attributes": {"uao.node_id": self.node_id,
+                                             "error": ErrorCategory.OUTPUT_INVALID.value}}]
+        self._report(lease, "failure", body, report_id=final_id)
+
     def _maybe_fault(self, point: str, item: dict) -> None:
         if not self.fault:
             return
@@ -359,6 +373,16 @@ class Worker:
             self._report(lease, "failure", {"error": {"code": "CONNECTOR_UNAVAILABLE", "message": str(exc)[:300],
                                                        "retryable": False}}, report_id=final_id)
             return
+        payload = item.get("input") or {}
+        # UAO-P06-111: enforce the declared input_schema before the effect ledger is opened and before the
+        # connector is invoked, so a wrong input fails with INVALID_INPUT and no external effect can happen.
+        try:
+            check_operation_input(manifest, item["operation"], payload)
+        except UAOError as exc:
+            self._report(lease, "failure", {"error": {"code": exc.category.value, "message": exc.message[:300],
+                                                       "retryable": False, "detail": exc.detail},
+                                            "effect_unknown": False}, report_id=final_id)
+            return
         non_idempotent = not item.get("idempotent") and item.get("kind") == "execute"
         if non_idempotent:
             try:
@@ -366,6 +390,11 @@ class Worker:
             except (Unreachable, RuntimeError):
                 return  # cannot safely start a side effect without the ledger: let the lease lapse
             if decision["decision"] == "already_applied":
+                # UAO-P06-111: a result replayed from the ledger is held to the same output contract
+                errors = check_operation_output(manifest, item["operation"], decision.get("result"))
+                if errors:
+                    self._report_output_invalid(lease, errors, final_id)
+                    return
                 self._report(lease, "result", {"output": decision.get("result"), "from_ledger": True},
                              report_id=final_id)
                 return
@@ -389,7 +418,7 @@ class Worker:
                       "resources": item.get("resources") or {}},
         )
         try:
-            envelope = connector.invoke(item["operation"], item.get("input") or {}, ctx)
+            envelope = connector.invoke(item["operation"], payload, ctx)
             self._maybe_fault("crash_after_effect", item)
             if envelope.status != "succeeded":
                 raise ConnectorError(str((envelope.error or {}).get("message", envelope.status)),
@@ -400,6 +429,12 @@ class Worker:
                     self._effect(lease, "finish", {"outcome": "applied", "result": output})
                 except (Unreachable, RuntimeError):
                     pass  # ledger stays PENDING -> reconcile path on the control plane
+            # UAO-P06-111: apply the declared output_schema to every successful output, as delegation.py does.
+            # The effect (if any) has happened and is recorded as applied above; the result is not accepted.
+            errors = check_operation_output(manifest, item["operation"], output)
+            if errors:
+                self._report_output_invalid(lease, errors, final_id, started=started, span_id=span_id, item=item)
+                return
             span = {"span_id": span_id, "name": f"invoke {item['capability_id']}.{item['operation']}",
                     "start": started, "end": time.time(), "status": "OK",
                     "attributes": {"uao.node_id": self.node_id, "uao.attempt": item.get("attempt")}}
