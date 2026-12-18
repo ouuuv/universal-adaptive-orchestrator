@@ -179,9 +179,67 @@ def strict_equal(a: Any, b: Any, *, numeric: str = "strict") -> bool:
     return a == b
 
 
+TEXT_KINDS = ("contains_all", "contains_any", "not_contains", "regex", "max_words", "min_words", "reference_f1")
+
+
+def _string_leaves(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [k for k in value if isinstance(k, str)] + [s for v in value.values() for s in _string_leaves(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in _string_leaves(v)]
+    if value is None or isinstance(value, (bool, int, float)):
+        return [json.dumps(value)]  # scalars as their JSON text, as the pre-F11 dump search saw them
+    return [str(value)]
+
+
+def _set_equals(c: dict[str, Any], got: Any) -> tuple[bool, str]:
+    """Multiset equality of a list against ``value``, ignoring order (review F11). With ``project`` every item must be
+    an object holding that key and only the projected values are compared; without it whole items are compared with
+    strict_equal, so an item with an extra field, an extra item or a renamed tool fails."""
+    if not isinstance(got, list):
+        return False, f"set_equals needs a list, got {type(got).__name__}"
+    items = got
+    proj = c.get("project")
+    if proj is not None:
+        if not all(isinstance(x, dict) and proj in x for x in got):
+            return False, f"every item must be an object with key {proj!r}"
+        items = [x[proj] for x in got]
+    remaining = list(c["value"])
+    for x in items:
+        for i, y in enumerate(remaining):
+            if strict_equal(x, y):
+                del remaining[i]
+                break
+        else:
+            return False, f"unexpected item {x!r}"
+    return not remaining, f"missing={remaining}"
+
+
 def _criterion(c: dict[str, Any], got: Any) -> tuple[bool, str]:
     kind = c["kind"]
-    text = got if isinstance(got, str) else json.dumps(got, sort_keys=True, ensure_ascii=False)
+    if kind == "set_equals":
+        return _set_equals(c, got)
+    if kind == "equals":
+        return strict_equal(got, c["value"], numeric=c.get("numeric", "strict")), f"got={got!r}"
+    if kind == "length":
+        # item count of a list or object; text length is covered by max_words/min_words
+        if not isinstance(got, (list, dict)):
+            return False, f"length needs a list or object, got {type(got).__name__}"
+        return len(got) == int(c["value"]), f"length={len(got)}"
+    if kind == "not_contains" and not isinstance(got, str):
+        # a leak check over a whole structured output: every key and leaf is searched (strings as they are, other
+        # scalars as their JSON text), not the JSON dump, whose escaping could hide a forbidden string
+        leaves = [x.lower() for x in _string_leaves(got)]
+        hit = [v for v in c["value"] if any(v.lower() in x for x in leaves)]
+        return not hit, f"forbidden present={hit}"
+    if kind in TEXT_KINDS and not isinstance(got, str):
+        # review F11: text criteria used to match substrings of the JSON dump of a structured value, so
+        # contains_all ["web.search"] accepted "web.search_v2" or the same word inside a "reason" string.
+        return False, (f"{kind} applies to text only, got {type(got).__name__}; "
+                       "use set_equals, length or equals for structured values")
+    text = got
     low = text.lower()
     if kind == "contains_all":
         miss = [v for v in c["value"] if v.lower() not in low]
@@ -200,8 +258,6 @@ def _criterion(c: dict[str, Any], got: Any) -> tuple[bool, str]:
     if kind == "reference_f1":
         f1 = token_f1(text, c["reference"])
         return f1 >= float(c["value"]), f"f1={f1:.3f}"
-    if kind == "equals":
-        return strict_equal(got, c["value"], numeric=c.get("numeric", "strict")), f"got={got!r}"
     raise ValueError(f"unknown rubric criterion {kind!r}")  # unreachable: schema restricts kinds
 
 

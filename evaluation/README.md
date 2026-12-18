@@ -19,7 +19,9 @@ Versioned benchmark cases for capabilities, run through the normal connector con
 `status`, `error_category`, `output_schema` (the manifest operation's output schema), `schema`, `equals`,
 `contains`, `regex`, `number_close` (with tolerance), `max_latency_ms`. Paths are dotted (`echo.site.lines.1`).
 
-* `rubric`: weighted criteria with a `min_score`. The criterion kinds are `contains_all`, `contains_any`, `not_contains`, `regex`, `max_words`, `min_words`, `equals` and `reference_f1` (token F1 against a written reference). A `required: true` criterion fails the rubric whatever the score.
+* `rubric`: weighted criteria with a `min_score`. The criterion kinds are `contains_all`, `contains_any`, `not_contains`, `regex`, `max_words`, `min_words`, `equals`, `reference_f1` (token F1 against a written reference), `set_equals` and `length`. A `required: true` criterion fails the rubric whatever the score.
+  * Text kinds apply to strings only: on a list or object, `contains_all`, `contains_any`, `regex`, `max_words`, `min_words` and `reference_f1` fail instead of searching the JSON dump (review F11). `not_contains` on a structure is a leak check over every key and leaf (other scalars as their JSON text, e.g. `42`, `true`).
+  * Structured values use `equals` (type-strict), `set_equals` (the same items in any order, as a multiset; `project: <key>` compares one key that every item must have) and `length` (item count of a list or object).
 * `human_label`: the value at `path` is hashed and looked up in the suite's `labels_file` under its `criterion`.
   * A missing label is pending. It is never counted as a pass, and it is never hidden behind a pending status: a hard failure in the same case still fails.
   * The loader refuses entries whose `labeller_kind` is not `human`, entries with a malformed verdict, and conflicting entries.

@@ -518,7 +518,9 @@
             "max_words",
             "min_words",
             "reference_f1",
-            "equals"
+            "equals",
+            "set_equals",
+            "length"
           ]
         },
         "value": {},
@@ -539,6 +541,11 @@
             "loose"
           ],
           "description": "equals only: int vs float, strict (default) treats 3 and 3.0 as different; bool never equals a number"
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1,
+          "description": "set_equals only: compare this key of every list item (review F11)"
         }
       },
       "allOf": [
@@ -642,6 +649,63 @@
               "kind": {
                 "const": "equals"
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "set_equals"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "array"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "length"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "properties": {
+                "kind": {
+                  "const": "set_equals"
+                }
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "project"
+              ]
             }
           }
         }
