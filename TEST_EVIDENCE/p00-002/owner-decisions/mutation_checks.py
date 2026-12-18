@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""UAO-P00-002 owner-decision register: each mutant removes one rule from tools/owner_decisions.py and must make
+tests/test_owner_decisions_register.py fail. Run from the repository root; the file is restored after each."""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+SRC = Path("tools/owner_decisions.py")
+MUTANTS = [
+    ("self-approval allowed", 'if not by or by == reg["implementing_account"]:', "if not by:"),
+    ("any account may decide", "if d[\"id\"] != \"OD-01\" and by != owner:", "if False:"),
+    ("dependencies ignored", 'if by_id[dep]["status"] != "DECIDED":', "if False:"),
+    ("record file not required", "if not path or not path.startswith(\"roadmap/decisions/\") or not (root / path).is_file():",
+     "if not path:"),
+    ("record may live anywhere", "if not path or not path.startswith(\"roadmap/decisions/\") or not (root / path).is_file():",
+     "if not path or not (root / path).is_file():"),
+    ("owner set without OD-01", 'if owner and od01.get("status") != "DECIDED":', "if False:"),
+    ("matrix approval unchecked", 'if matrix.get("status") != "DRAFT_AWAITING_OWNER_APPROVAL" and', "if False and"),
+    ("any status accepted", 'if d["status"] not in ("OPEN", "DECIDED"):', "if False:"),
+    ("unknown Work IDs accepted", "if wid not in ROADMAP_IDS:", "if False:"),
+]
+TESTS = ["tests/test_owner_decisions_register.py", "-q", "-x", "-p", "no:cacheprovider"]
+
+
+def main() -> int:
+    original = SRC.read_text(encoding="utf-8")
+    survived = 0
+    try:
+        for name, old, new in MUTANTS:
+            assert original.count(old) == 1, f"anchor not unique for {name!r}: {old!r}"
+            SRC.write_text(original.replace(old, new, 1), encoding="utf-8")
+            rc = subprocess.run([sys.executable, "-m", "pytest", *TESTS], capture_output=True).returncode
+            survived += rc == 0
+            print(f"{'KILLED  ' if rc else 'SURVIVED'} rc={rc} {name}", flush=True)
+    finally:
+        SRC.write_text(original, encoding="utf-8")
+    print(f"{len(MUTANTS) - survived}/{len(MUTANTS)} killed")
+    return 1 if survived else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

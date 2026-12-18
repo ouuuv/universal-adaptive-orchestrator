@@ -1,0 +1,83 @@
+# UAO-P00-002: owner decisions that gate open Work IDs, recorded as gates instead of being guessed.
+# Prepared by the implementing agent (commits as uooouy). Nothing here is an owner decision. An entry becomes DECIDED
+# only through a record in roadmap/decisions/ made by the confirmed owner account. Until OD-01 is decided, no
+# account is confirmed, so no entry can be DECIDED (enforced by tests/test_owner_decisions_register.py).
+schema: uao-owner-decisions/1
+work_id: UAO-P00-002
+implementing_account: uooouy
+confirmed_owner_account: null  # set only by the OD-01 decision record
+decisions:
+  - id: OD-01
+    work_ids: [UAO-P00-002]
+    title: "Which personal GitHub account holds the project owner role"
+    status: OPEN
+    blocks: [OD-02, OD-03, OD-06, OD-07, OD-08, OD-09]
+    facts:
+      - "GOVERNANCE.md and .github/CODEOWNERS name @uooouy; the implementing agent also commits as uooouy"
+      - "EXECUTION_STATUS.md records xuuux-voox as the owner's account"
+      - "ouuuv is an organization, not a person (governance/responsibility_matrix.yaml, Q1)"
+    options:
+      - "@uooouy: then the owner and the implementer share one account; its approvals and CODEOWNERS reviews are not independent, and a separate implementing account is needed"
+      - "xuuux-voox (or another account): record it, and make it the CODEOWNERS owner"
+    record: null
+  - id: OD-02
+    work_ids: [UAO-P00-002]
+    title: "Approve governance/responsibility_matrix.yaml (now DRAFT_AWAITING_OWNER_APPROVAL)"
+    status: OPEN
+    depends_on: [OD-01]
+    record: null
+  - id: OD-03
+    work_ids: [UAO-P00-002]
+    title: "Name holders for independent_reviewer and site_owner (no holder and no interim holder today)"
+    status: OPEN
+    depends_on: [OD-01]
+    why: "OT writes need two approvals from two different roles; without these holders the dual approval cannot be given"
+    record: null
+  - id: OD-04
+    work_ids: [UAO-P00-003]
+    title: "Allow pull_request_target for .github/workflows/work-id-policy.yml only, through an Actions event policy"
+    status: OPEN
+    facts:
+      - "Since 2026-12-02 GitHub blocks pull_request_target in public repositories unless an applicable Actions event policy allows it; workflow file targeting can allow specific workflows (https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2/)"
+      - "The PR run of work-id-policy ended in startup_failure with no jobs; the push, schedule and registry checks run"
+      - "The workflow checks out only the base ref, with persist-credentials: false and permissions contents: read, and passes PR text through env only; the PR head is never executed"
+      - "The pull_request advisory check (PR #48) is advisory only: a PR can edit the workflow that runs on its own pull_request event"
+    options:
+      - "allow the event for that one workflow file (recommended; no permission change)"
+      - "keep the block; then no trusted PR-time Work ID check exists, and the push/registry check plus review remain the only controls"
+    not_chosen:
+      - "workflow_run with a commit status: it would need statuses: write, a write permission the directive forbids adding to solve this, and it is untested"
+    acceptance_after_decision: "a PR from a trusted branch shows a work-id-policy run that executes its jobs and fails for a title without a Work ID"
+    record: null
+  - id: OD-05
+    work_ids: [UAO-P00-003]
+    title: "Make work-id-policy a required status check, bound to the GitHub Actions app"
+    status: OPEN
+    depends_on: [OD-04]
+    record: null
+  - id: OD-06
+    work_ids: [UAO-P00-003]
+    title: "CODEOWNERS and required reviews for .github/workflows/, governance/ and roadmap/"
+    status: OPEN
+    depends_on: [OD-01]
+    facts:
+      - "main requires 0 approvals; .github/CODEOWNERS names only @uooouy, the implementing account, so a code-owner review today would be a self-review"
+    record: null
+  - id: OD-07
+    work_ids: [UAO-P00-003]
+    title: "Approve the adoption of governance/work_id_policy.yaml"
+    status: OPEN
+    depends_on: [OD-01]
+    record: null
+  - id: OD-08
+    work_ids: [UAO-P01-001]
+    title: "Approve the personas (governance/personas.yaml) and decide the gaps G1-G8"
+    status: OPEN
+    depends_on: [OD-01]
+    record: null
+  - id: OD-09
+    work_ids: [UAO-P06-111]
+    title: "Owner acceptance of UAO-P06-111 (deliverable 8 of 8 in TEST_EVIDENCE/p06-111/README.md)"
+    status: OPEN
+    depends_on: [OD-01]
+    record: null

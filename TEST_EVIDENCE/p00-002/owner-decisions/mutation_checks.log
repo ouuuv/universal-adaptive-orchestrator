@@ -1,0 +1,10 @@
+KILLED   rc=1 self-approval allowed
+KILLED   rc=1 any account may decide
+KILLED   rc=1 dependencies ignored
+KILLED   rc=1 record file not required
+KILLED   rc=1 record may live anywhere
+KILLED   rc=1 owner set without OD-01
+KILLED   rc=1 matrix approval unchecked
+KILLED   rc=1 any status accepted
+KILLED   rc=1 unknown Work IDs accepted
+9/9 killed

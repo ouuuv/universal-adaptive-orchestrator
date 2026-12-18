@@ -1,0 +1,19 @@
+..............                                                           [100%]
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_owner_decisions_register.py::test_the_committed_register_is_consistent_and_nothing_is_decided_yet
+PASSED tests/test_owner_decisions_register.py::test_a_correctly_recorded_decision_chain_is_accepted
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[self-approval]
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[unconfirmed-account]
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[dependency-skipped]
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[missing-record]
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[record-outside-decisions]
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[owner-set-without-od01]
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[matrix-approved-silently]
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[agent-status]
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[unknown-work-id]
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[unknown-reference]
+PASSED tests/test_owner_decisions_register.py::test_an_unrecorded_or_self_attributed_decision_is_rejected[duplicate-id]
+PASSED tests/test_owner_decisions_register.py::test_the_cli_passes_on_the_committed_register
+14 passed in 0.26s
+rc=0
