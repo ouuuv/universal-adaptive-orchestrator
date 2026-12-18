@@ -4,7 +4,7 @@
   with `required_approving_review_count=1, require_last_push_approval=true, dismiss_stale_reviews=true`.
   The protection was read back and matched; `enforce_admins` was already true. `require_code_owner_reviews` is
   still false (see governance/CROSS_IDENTITY_REVIEW.md, Bootstrap).
-- `tests/test_cross_identity_review.py`: 77 passed locally (68 at `c96f2f5`; +9 for the `uooouy` review X4, X6 and X10) (Python 3.14). They cover all review-state sequences,
+- `tests/test_cross_identity_review.py`: 74 passed locally (68 at `c96f2f5`; +6 for the `uooouy` review: X10 now has 5 cases instead of 1, X6 adds 2 tests, and the X4 test was rewritten in place) (Python 3.14). They cover all review-state sequences,
   self, third-party and owner reviews, stale SHA, SHA race, malformed data, and the CLI exit codes. Integration
   tests run against a real local HTTP server for pagination, HTTP 401/403/404/500/502, non-JSON bodies, wrong
   shapes, an off-API pagination link, endless pagination, an unreachable API, re-evaluation after a new push, and
