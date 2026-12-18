@@ -1,2 +1,6 @@
-# Default owner for everything in the repository.
-* @uooouy
+# UAO-P00-002. GitHub treats listed owners as alternatives and never lets an author approve their own PR, so
+# with exactly these two owners and branch protection (require_code_owner_reviews, require_last_push_approval,
+# 1 required approval, enforce_admins) the only review that satisfies main is one from the counterpart account.
+# A review from any third account (including the repository owner ouuuv) does not satisfy the code-owner rule.
+# The rule is re-checked from trusted code by .github/workflows/cross-identity-audit.yml.
+* @uooouy @xuuux-voox

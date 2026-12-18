@@ -1,0 +1,361 @@
+"""UAO-P00-002: cross-identity review rule, evaluator, audit and workflow (fail closed)."""
+
+from __future__ import annotations
+
+import http.server
+import json
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import cross_identity_review as cir  # noqa: E402
+
+A, B, C = "a" * 40, "b" * 40, "c" * 40
+U, X = "uooouy", "xuuux-voox"
+
+
+def pr(author=U, sha=A, number=1):
+    return {"number": number, "user": {"login": author}, "head": {"sha": sha}}
+
+
+def rv(login, state, sha=A, at="2026-12-18T07:00:00Z", rid=None):
+    rv.n += 1
+    return {"id": rid or rv.n, "user": {"login": login}, "state": state, "commit_id": sha, "submitted_at": at}
+
+
+rv.n = 0
+
+
+def t(minute):
+    return f"2026-12-18T07:{minute:02d}:00Z"
+
+
+# --------------------------------------------------------------------------- the rule
+
+
+@pytest.mark.parametrize("author, reviewer", [(U, X), (X, U)])
+def test_counterpart_approval_on_head_passes(author, reviewer):
+    d = cir.evaluate(pr(author), [rv(reviewer, "APPROVED")])
+    assert d.ok and d.required_reviewer == reviewer and d.approval_sha == A
+
+
+def test_login_case_does_not_matter():
+    assert cir.evaluate(pr("UOOOUY"), [rv("Xuuux-Voox", "APPROVED")]).ok
+
+
+@pytest.mark.parametrize("reviews, why", [
+    ([], "no APPROVED review"),
+    ([rv(U, "APPROVED")], "submitted a decisive review on their own"),  # self-approval
+    ([rv(U, "CHANGES_REQUESTED")], "own pull request"),
+    ([rv("ouuuv", "APPROVED")], "no APPROVED review"),  # third account (even the owner) never counts
+    ([rv("someone-else", "APPROVED"), rv("ouuuv", "APPROVED")], "no APPROVED review"),
+    ([rv(X, "COMMENTED")], "no APPROVED review"),
+    ([rv(X, "APPROVED", sha=B)], "not the head"),  # stale approval on an earlier SHA
+    ([rv(X, "APPROVED", at=t(1)), rv(X, "CHANGES_REQUESTED", at=t(2))], "CHANGES_REQUESTED, not APPROVED"),
+    ([rv(X, "DISMISSED", at=t(1))], "no APPROVED review"),  # APPROVED later dismissed: GitHub reports DISMISSED
+    ([rv(X, "DISMISSED", at=t(1)), rv(X, "COMMENTED", at=t(2))], "no APPROVED review"),
+    ([rv(X, "APPROVED", sha=B, at=t(1)), rv(X, "DISMISSED", at=t(2))], "not the head"),
+])
+def test_violations_fail(reviews, why):
+    d = cir.evaluate(pr(), reviews)
+    assert not d.ok and why in d.reason
+
+
+def test_changes_requested_then_approved_passes():
+    assert cir.evaluate(pr(), [rv(X, "CHANGES_REQUESTED", at=t(1)), rv(X, "APPROVED", at=t(2))]).ok
+
+
+def test_comment_after_approval_does_not_revoke_it():
+    assert cir.evaluate(pr(), [rv(X, "APPROVED", at=t(1)), rv(X, "COMMENTED", at=t(2))]).ok
+
+
+def test_author_replies_are_not_reviews():
+    assert cir.evaluate(pr(), [rv(U, "COMMENTED", at=t(1)), rv(X, "APPROVED", at=t(2))]).ok
+
+
+def test_same_timestamp_uses_review_id_order():
+    a = rv(X, "APPROVED", at=t(1), rid=10)
+    c = rv(X, "CHANGES_REQUESTED", at=t(1), rid=11)
+    assert not cir.evaluate(pr(), [a, c]).ok
+    assert cir.evaluate(pr(), [{**c, "id": 9}, a]).ok
+
+
+def test_pending_draft_is_ignored():
+    assert cir.evaluate(pr(), [{"state": "PENDING"}, rv(X, "APPROVED")]).ok
+
+
+@pytest.mark.parametrize("author", ["ouuuv", "dependabot[bot]", "someone"])
+def test_unapproved_author_fails(author):
+    d = cir.evaluate(pr(author), [rv(X, "APPROVED"), rv(U, "APPROVED")])
+    assert not d.ok and "not an approved implementer" in d.reason
+
+
+def test_sha_race_fails_closed():
+    d = cir.evaluate(pr(sha=B), [rv(X, "APPROVED", sha=B)], expected_head_sha=A)
+    assert not d.ok and d.reason.startswith("SHA race")
+    assert cir.evaluate(pr(sha=B), [rv(X, "APPROVED", sha=B)], expected_head_sha=B.upper()).ok
+
+
+@pytest.mark.parametrize("bad_pr", [
+    None, [], {}, {"user": {"login": U}}, {"user": {"login": ""}, "head": {"sha": A}},
+    {"user": None, "head": {"sha": A}}, {"user": {"login": U}, "head": {"sha": ""}},
+    {"user": {"login": U}, "head": {"sha": "not-a-sha"}}, {"user": {"login": U}, "head": "x"},
+])
+def test_malformed_pull_request_fails_closed(bad_pr):
+    with pytest.raises(cir.InputError):
+        cir.evaluate(bad_pr, [rv(X, "APPROVED")])
+
+
+@pytest.mark.parametrize("bad", [
+    {"id": 1, "user": {"login": X}, "state": "APPROVE", "commit_id": A, "submitted_at": t(1)},  # unknown state
+    {"id": 1, "user": {"login": X}, "state": "SUPERSEDED", "commit_id": A, "submitted_at": t(1)},
+    {"id": 1, "user": {"login": X}, "commit_id": A, "submitted_at": t(1)},
+    {"id": 1, "user": {"login": X}, "state": "APPROVED", "submitted_at": t(1)},
+    {"id": 1, "user": {"login": X}, "state": "APPROVED", "commit_id": "abc", "submitted_at": t(1)},
+    {"id": 1, "user": {"login": X}, "state": "APPROVED", "commit_id": A},
+    {"id": "1", "user": {"login": X}, "state": "APPROVED", "commit_id": A, "submitted_at": t(1)},
+    {"id": True, "user": {"login": X}, "state": "APPROVED", "commit_id": A, "submitted_at": t(1)},
+    {"id": 1, "user": None, "state": "APPROVED", "commit_id": A, "submitted_at": t(1)},
+    "APPROVED",
+])
+def test_malformed_review_fails_closed_even_next_to_a_valid_approval(bad):
+    with pytest.raises(cir.InputError):
+        cir.evaluate(pr(), [rv(X, "APPROVED"), bad])
+
+
+def test_reviews_not_a_list_fails_closed():
+    with pytest.raises(cir.InputError):
+        cir.evaluate(pr(), {"reviews": []})
+
+
+# --------------------------------------------------------------------------- check CLI
+
+
+def _cli(*args):
+    return subprocess.run([sys.executable, str(ROOT / "tools/cross_identity_review.py"), *args],
+                          capture_output=True, text=True)
+
+
+def test_cli_exit_codes(tmp_path):
+    (tmp_path / "pr.json").write_text(json.dumps(pr()))
+    (tmp_path / "ok.json").write_text(json.dumps([rv(X, "APPROVED")]))
+    (tmp_path / "no.json").write_text("[]")
+    (tmp_path / "bad.json").write_text("{not json")
+    base = ["check", "--pr-json", str(tmp_path / "pr.json"), "--reviews-json"]
+    assert _cli(*base, str(tmp_path / "ok.json")).returncode == 0
+    assert _cli(*base, str(tmp_path / "no.json")).returncode == 1
+    assert _cli(*base, str(tmp_path / "ok.json"), "--expected-head-sha", B).returncode == 1
+    r = _cli(*base, str(tmp_path / "bad.json"))
+    assert r.returncode == 2 and "FAIL CLOSED" in r.stderr
+    assert _cli(*base, str(tmp_path / "missing.json")).returncode == 2
+
+
+# --------------------------------------------------------------------------- audit against a fake GitHub API
+
+
+class FakeGitHub:
+    """A real HTTP server that answers like the GitHub REST API for the endpoints the audit reads."""
+
+    def __init__(self):
+        self.routes: dict[str, tuple[int, object, str]] = {}
+        self.requests: list[tuple[str, dict]] = []
+        fake = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                fake.requests.append((self.path, dict(self.headers)))
+                status, body, link = fake.routes.get(self.path, (404, {"message": "Not Found"}, ""))
+                raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                if link:
+                    self.send_header("Link", link)
+                self.end_headers()
+                self.wfile.write(raw)
+
+            def log_message(self, *a):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def route(self, path, body, status=200, link=""):
+        self.routes[f"/repos/o/r/{path}"] = (status, body, link)
+
+    def pr(self, number, author, sha, reviews, merged_at=None, listed_sha=None):
+        self.route(f"pulls/{number}", {**pr(author, sha, number), "merged_at": merged_at})
+        self.route(f"pulls/{number}/reviews?per_page=100", reviews)
+        return {"number": number, "user": {"login": author}, "head": {"sha": listed_sha or sha},
+                "merged_at": merged_at}
+
+
+@pytest.fixture
+def gh():
+    fake = FakeGitHub()
+    yield fake
+    fake.server.shutdown()
+
+
+OPEN = "pulls?state=open&base=main&per_page=100"
+CLOSED = "pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100"
+SINCE = "2026-12-18T06:00:00Z"
+
+
+def _audit(gh, token="test-token"):
+    return cir.audit(cir.GitHub("o/r", cir._urllib_fetcher(token), gh.url), SINCE)
+
+
+def test_audit_open_and_merged(gh):
+    gh.route(OPEN, [gh.pr(1, U, A, [rv(X, "APPROVED")]), gh.pr(2, X, B, [])])
+    gh.route(CLOSED, [gh.pr(3, U, C, [rv(X, "APPROVED", sha=C)], merged_at="2026-12-18T06:12:59Z"),
+                      gh.pr(4, U, A, [], merged_at="2026-12-18T01:28:30Z"),  # before the cutover: history
+                      gh.pr(5, U, B, [], merged_at=None)])  # closed without merge
+    rep = _audit(gh)
+    assert rep["ok"] and rep["merged_violations"] == []
+    assert [(r["number"], r["ok"]) for r in rep["open"]] == [(1, True), (2, False)]
+    assert [r["number"] for r in rep["merged"]] == [3]
+    # the token is sent as a header and never appears in the report
+    assert all(h.get("Authorization") == "Bearer test-token" for _, h in gh.requests)
+    assert "test-token" not in json.dumps(rep)
+
+
+def test_audit_fails_on_a_merged_pr_without_counterpart_approval(gh):
+    gh.route(OPEN, [])
+    gh.route(CLOSED, [gh.pr(7, U, A, [rv(U, "COMMENTED"), rv("ouuuv", "APPROVED")], merged_at="2026-12-18T09:00:00Z")])
+    rep = _audit(gh)
+    assert not rep["ok"] and rep["merged_violations"] == [7]
+
+
+def test_audit_follows_pagination_and_sees_a_later_page(gh):
+    gh.route(OPEN, [])
+    gh.route(CLOSED, [])
+    gh.route("pulls/1", pr(U, A, 1))
+    first = [rv(X, "APPROVED", at=t(1))]
+    gh.route("pulls/1/reviews?per_page=100", first, link=f'<{gh.url}/repos/o/r/pulls/1/reviews?per_page=100&page=2>; rel="next"')
+    gh.route("pulls/1/reviews?per_page=100&page=2", [rv(X, "CHANGES_REQUESTED", at=t(2))])  # page 2 revokes
+    gh.route(OPEN, [{"number": 1, "head": {"sha": A}}])
+    rep = _audit(gh)
+    assert rep["open"][0]["ok"] is False and "CHANGES_REQUESTED" in rep["open"][0]["reason"]
+
+
+def test_audit_refuses_a_pagination_link_outside_the_api(gh):
+    gh.route(OPEN, [], link='<https://evil.example/repos/o/r/pulls?page=2>; rel="next"')
+    with pytest.raises(cir.InputError, match="outside"):
+        _audit(gh)
+
+
+def test_audit_refuses_endless_pagination(gh):
+    gh.route(OPEN, [], link=f'<{gh.url}/repos/o/r/{OPEN}>; rel="next"')
+    with pytest.raises(cir.InputError, match="pages"):
+        _audit(gh)
+
+
+@pytest.mark.parametrize("status", [401, 403, 404, 500, 502])
+def test_audit_api_errors_fail_closed(gh, status):
+    gh.route(OPEN, [gh.pr(1, U, A, [rv(X, "APPROVED")])])
+    gh.route("pulls/1/reviews?per_page=100", {"message": "x"}, status=status)
+    with pytest.raises(cir.InputError, match=f"HTTP {status}"):
+        _audit(gh)
+
+
+@pytest.mark.parametrize("body", [b"{broken", {"not": "a list"}])
+def test_audit_incomplete_or_wrong_shape_fails_closed(gh, body):
+    gh.route(OPEN, body)
+    with pytest.raises(cir.InputError):
+        _audit(gh)
+
+
+def test_audit_listing_without_head_sha_fails_closed(gh):
+    gh.route(OPEN, [{"number": 1, "head": {}}])
+    with pytest.raises(cir.InputError, match="listed head SHA"):
+        _audit(gh)
+
+
+def test_audit_detects_a_head_change_between_listing_and_detail(gh):
+    # the head moved from A to B after the listing; the approval is on B, but the result belongs to A -> fail
+    gh.route(OPEN, [gh.pr(1, U, B, [rv(X, "APPROVED", sha=B)], listed_sha=A)])
+    gh.route(CLOSED, [])
+    rep = _audit(gh)
+    assert rep["open"][0]["ok"] is False and rep["open"][0]["reason"].startswith("SHA race")
+
+
+def test_audit_reevaluates_after_a_new_push(gh):
+    gh.route(CLOSED, [])
+    gh.route(OPEN, [gh.pr(1, U, A, [rv(X, "APPROVED", sha=A)])])
+    assert _audit(gh)["open"][0]["ok"]
+    gh.route(OPEN, [gh.pr(1, U, B, [rv(X, "APPROVED", sha=A)])])  # new head B, approval still on A
+    assert not _audit(gh)["open"][0]["ok"]
+
+
+def test_audit_unreachable_api_fails_closed():
+    with pytest.raises(cir.InputError, match="unreachable"):
+        cir.audit(cir.GitHub("o/r", cir._urllib_fetcher("t"), "http://127.0.0.1:9"), SINCE)
+
+
+def test_audit_cli_requires_a_token_and_writes_a_summary(gh, tmp_path, monkeypatch):
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    cfg = ROOT / "governance/cross_identity.yaml"
+    assert cir.main(["audit", "--repo", "o/r", "--config", str(cfg), "--api-url", gh.url]) == 2
+    gh.route(OPEN, [gh.pr(1, U, A, [rv(X, "APPROVED")])])
+    gh.route(CLOSED, [gh.pr(2, U, A, [], merged_at="2026-12-18T10:00:00Z")])
+    monkeypatch.setenv("GH_TOKEN", "t")
+    summary = tmp_path / "s.md"
+    code = cir.main(["audit", "--repo", "o/r", "--config", str(cfg), "--api-url", gh.url, "--summary", str(summary)])
+    assert code == 1 and "| #2 | merged | no |" in summary.read_text()
+
+
+@pytest.mark.parametrize("text", ["", "enforced_since: 2026-12-18\n",
+                                  'enforced_since: "2026-12-18T06:00:00Z"\nenforced_since: "2026-12-19T06:00:00Z"\n'])
+def test_bad_config_fails_closed(tmp_path, text):
+    (tmp_path / "c.yaml").write_text(text)
+    with pytest.raises(cir.InputError):
+        cir._enforced_since(tmp_path / "c.yaml")
+
+
+def test_repository_config_cutover():
+    assert cir._enforced_since(ROOT / "governance/cross_identity.yaml") == SINCE
+
+
+# --------------------------------------------------------------------------- workflow and CODEOWNERS
+
+
+WF = ROOT / ".github/workflows/cross-identity-audit.yml"
+
+
+def test_workflow_uses_only_trusted_triggers():
+    doc = yaml.safe_load(WF.read_text())
+    triggers = doc.get("on", doc.get(True))
+    assert set(triggers) == {"schedule", "workflow_dispatch", "push"}
+    assert triggers["push"] == {"branches": ["main"]}
+    assert not any(n for n in (ROOT / ".github/workflows").glob("cross-identity-review.yml"))
+
+
+def test_workflow_is_read_only_and_runs_no_pr_code():
+    doc = yaml.safe_load(WF.read_text())
+    assert doc["permissions"] == {"contents": "read", "pull-requests": "read"}
+    steps = doc["jobs"]["audit"]["steps"]
+    checkout = steps[0]
+    assert checkout["uses"].startswith("actions/checkout@") and len(checkout["uses"].split("@")[1].split()[0]) == 40
+    assert checkout["with"] == {"ref": "${{ github.event.repository.default_branch }}", "persist-credentials": False}
+    for step in steps:
+        if "uses" in step:
+            assert len(step["uses"].split("@")[1]) == 40, step["uses"]  # pinned by commit SHA
+        run = step.get("run", "")
+        assert "${{" not in run  # no expression is interpolated into a shell command
+    assert "github.event.pull_request" not in WF.read_text()
+
+
+def test_codeowners_names_exactly_the_two_implementers():
+    rules = [line.split() for line in (ROOT / ".github/CODEOWNERS").read_text().splitlines()
+             if line.strip() and not line.lstrip().startswith("#")]
+    assert rules == [["*", "@uooouy", "@xuuux-voox"]]
+    assert {f"@{k}" for k in cir.IMPLEMENTER_REVIEWER} == set(rules[0][1:])
+    assert all(cir.IMPLEMENTER_REVIEWER[v] == k for k, v in cir.IMPLEMENTER_REVIEWER.items())
