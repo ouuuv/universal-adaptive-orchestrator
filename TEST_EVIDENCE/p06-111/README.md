@@ -51,6 +51,15 @@ Full suite locally (Python 3.14.8, SQLite, single host): all tests outside `test
 `tests/distributed` the only failure before the test fix above was the DLQ test that relied on the defect.
 PostgreSQL runs only in CI (`distributed-postgres`); a local SQLite run is not evidence for PostgreSQL.
 
+## Percent method (status entry: IN_PROGRESS 63)
+
+Eight deliverables, equal weight; 5 done = 5/8 = 62.5 %, rounded to 63:
+1. defect re-proved on every call path - done; 2. input enforced on delegation, worker and isolation test - done;
+3. output enforced on the same paths, including ledger replay - done; 4. positive and negative tests - done;
+5. mutation checks 9/9 - done; 6. PostgreSQL run of the distributed tests (CI `distributed-postgres`) - pending;
+7. independent review on the final head - pending; 8. owner acceptance - pending.
+A merged PR does not by itself make this item DONE.
+
 ## Not done / limits
 
 - UAO-P05-002 (manifest parser) should reject an unusable schema at registration; not part of this item.
