@@ -7,3 +7,5 @@ KILLED (1 failing) :: src/uao/importer.py ::             check_operation_input(m
 KILLED (1 failing) :: src/uao/importer.py ::             out_errors = check_operation_output(manifest, operation, e
 KILLED (1 failing) :: src/uao/validation.py ::     return cls(schema, registry=referencing.Registry())
 KILLED (2 failing) :: src/uao/validation.py ::         raise SchemaUnusable(f"unresolvable $ref: {exc}"[:300]) from e
+KILLED (3 failing) :: src/uao/distributed/worker.py ::         payload = item.get("input") or {}
+

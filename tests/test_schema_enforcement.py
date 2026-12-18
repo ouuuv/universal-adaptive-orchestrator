@@ -50,8 +50,10 @@ class RecordingConnector:
 class RecordingRegistry:
     def __init__(self, connector) -> None:
         self.connector = connector
+        self.created: list = []
 
     def create(self, manifest):
+        self.created.append(manifest.capability_id)
         return self.connector
 
 
@@ -197,6 +199,7 @@ def test_worker_rejects_bad_input_before_effect_ledger_and_connector(idempotent)
     w, reports, effects = _worker(conn)
     w._execute(_lease({"text": 5}, idempotent=idempotent))
     assert conn.calls == [] and effects == []                     # no ledger entry, no invocation
+    assert w.connectors.created == []                              # not even created (PR #53 review LOW-1)
     (kind, body), = reports
     assert kind == "failure" and body["error"]["code"] == "INVALID_INPUT"
     assert body["error"]["retryable"] is False and body["effect_unknown"] is False
@@ -207,6 +210,7 @@ def test_worker_accepts_valid_input_and_output():
     w, reports, _ = _worker(conn)
     w._execute(_lease({"text": "a  b"}))
     assert len(conn.calls) == 1 and reports[-1][0] == "result" and w.completed == 1
+    assert w.connectors.created == [NORMALIZER]
 
 
 @pytest.mark.parametrize("idempotent", [True, False])

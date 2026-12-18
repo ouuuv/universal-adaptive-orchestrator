@@ -45,20 +45,27 @@ and per path: no connector invocation / no ledger entry on a bad input, OUTPUT_I
 held to the output schema, isolation test keeps INSPECTED.
 
 Mutation checks (`mutation_checks.sh` → `mutation-checks.log`): each of the 9 enforcement points removed one at a
-time; **9/9 killed**.
+time, plus connector creation moved before the input check; **10/10 killed**.
 
 Full suite locally (Python 3.14.8, SQLite, single host): all tests outside `tests/distributed` pass; in
 `tests/distributed` the only failure before the test fix above was the DLQ test that relied on the defect.
 PostgreSQL runs only in CI (`distributed-postgres`); a local SQLite run is not evidence for PostgreSQL.
 
-## Percent method (status entry: IN_PROGRESS 63)
+## Percent method (status entry: IN_PROGRESS 88)
 
-Eight deliverables, equal weight; 5 done = 5/8 = 62.5 %, rounded to 63:
+Eight deliverables, equal weight; 7 done = 7/8 = 87.5 %, rounded to 88:
 1. defect re-proved on every call path - done; 2. input enforced on delegation, worker and isolation test - done;
 3. output enforced on the same paths, including ledger replay - done; 4. positive and negative tests - done;
-5. mutation checks 9/9 - done; 6. PostgreSQL run of the distributed tests (CI `distributed-postgres`) - pending;
-7. independent review on the final head - pending; 8. owner acceptance - pending.
+5. mutation checks (now 10/10) - done; 6. PostgreSQL run of the distributed tests - done (CI `distributed-postgres` on
+PR #53); 7. independent review on the final head - done (`independent_agent_review` APPROVE on a2a0b6e, PR #53; an
+agent review, not a human one; the follow-up change below is reviewed on its own PR); 8. owner acceptance - pending.
 A merged PR does not by itself make this item DONE.
+
+## Follow-up after PR #53 (review LOW-1)
+
+`distributed/worker.py` created the connector before the input check. Constructors have no side effect today, but the
+order now matches `delegation.py`: manifest parsed, input checked, then the connector is created. The worker bad-input
+test asserts that no connector was created, and `mutation_checks.sh` has a tenth mutant that creates it first.
 
 ## Not done / limits
 
