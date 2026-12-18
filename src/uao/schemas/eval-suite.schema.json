@@ -46,6 +46,12 @@
           "exclusiveMinimum": 0,
           "maximum": 1
         },
+        "min_weighted_score": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "review F13: case weights affect the verdict only through this threshold; without it they are reported only"
+        },
         "min_consistency_rate": {
           "type": "number",
           "exclusiveMinimum": 0,

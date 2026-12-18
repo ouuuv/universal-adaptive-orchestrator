@@ -1,0 +1,7 @@
+KILLED   rc=1 F13 weighted threshold ignored
+KILLED   rc=1 F13 weighted boundary made exclusive
+KILLED   rc=1 F13 weighted threshold always applied (default 1.0)
+KILLED   rc=1 F14 approval request counted as UNKNOWN again
+KILLED   rc=1 F15 old misleading names
+KILLED   rc=1 F15 majority_pass counts a tie
+6/6 killed

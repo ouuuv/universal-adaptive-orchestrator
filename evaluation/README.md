@@ -28,7 +28,7 @@ Versioned benchmark cases for capabilities, run through the normal connector con
 
 ## Cases a suite may declare
 * `sampling: {samples, min_pass_fraction, seed_field?, replay_tolerance?}` declares a non-deterministic case.
-  * The case passes if the pass fraction reaches the minimum. The report adds pass@k, majority, the Wilson 95 % lower bound and the number of distinct outputs.
+  * The case passes if the pass fraction reaches the minimum. The report adds `any_pass` (at least one sample passed; this is not the unbiased pass@k estimator), `majority_pass` (more than half passed), the Wilson 95 % lower bound and the number of distinct outputs (review F15).
   * With `seed_field`, every sample gets a derived seed and the replay is exact.
   * Without it, the replay is `statistical`: the case's outputs leave the digest, and `compare` accepts a pass-fraction difference up to the declared tolerance.
 * `authorization: {actor, autonomy, approved, grant, lifecycle, health}`: before the call, the case goes through the platform `PolicyEngine` in the workflow engine's order (`requires_approval`, then `check_invocation`). A denied call never reaches the capability.
@@ -47,9 +47,10 @@ Versioned benchmark cases for capabilities, run through the normal connector con
 * Suites against `evaluation/fixtures/` measure the harness and a rule-based fake. They are not evidence about any real model or agent.
 
 ## Quality metrics in every report
-pass rate; weighted score (case weights; false accepts in the validator suite weigh 2); consistency rate
+pass rate; weighted score (case weights; false accepts in the validator suite weigh 2; the weights affect the verdict
+only when the suite sets `acceptance.min_weighted_score`, otherwise they are reported only, review F13); consistency rate
 (all repeats give the same output hash); per-check-type and per-tag pass rates; non-success rate and error
-categories; latency p50 / p95 / max (nearest rank, includes connector start-up for process and MCP). The
+categories (an approval request counts as `NEEDS_APPROVAL`, not `UNKNOWN`, review F14); latency p50 / p95 / max (nearest rank, includes connector start-up for process and MCP). The
 suite's `acceptance` block gives the thresholds; the verdict lists every threshold missed.
 
 ## Replay
