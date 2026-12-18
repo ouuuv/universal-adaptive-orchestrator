@@ -1,0 +1,15 @@
+== positive
+active roadmap up to date
+rc=0
+audit ok True
+items 154
+['NOT_STARTED']
+== mutant: unknown dependency
+  UAO-P06-111: unknown dependency UAO-P06-999
+rejected (rc=1) KILLED
+== mutant: duplicate work id
+  Work ID reuse forbidden: UAO-P06-110
+rejected (rc=1) KILLED
+== mutant: dependency cycle
+  active graph still has cycles: [['UAO-P06-111']]
+rejected (rc=1) KILLED
