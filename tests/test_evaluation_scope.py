@@ -99,7 +99,7 @@ def test_seeded_sampling_replays_exactly_and_reports_sampling_statistics(setting
     # 1 of 5 variants is vague; 15/20 pass with the derived seeds (expected value checked by hand: variants
     # of samples 0..19 are listed in the attempts' seeds and outputs)
     assert s["passes"] == 15 and s["pass_fraction"] == 0.75 and s["min_pass_fraction"] == 0.7
-    assert s["distinct_outputs"] > 1 and s["pass_at_k"] and s["majority"]
+    assert s["distinct_outputs"] > 1 and s["any_pass"] and s["majority_pass"]
     assert 0.5 < s["wilson_lower_95"] < 0.75
     assert case["consistent"] is None  # non-deterministic by declaration; not counted in consistency
     assert a["metrics"]["deterministic_cases"] == 7

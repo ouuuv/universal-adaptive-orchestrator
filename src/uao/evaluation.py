@@ -19,8 +19,9 @@ Latency is recorded but excluded from the digest because it is not reproducible.
 Scope expansion (owner directive 2026-12-17):
 
 * **Non-deterministic outputs** - a case with ``sampling`` is run ``samples`` times; it passes if the
-  pass fraction reaches ``min_pass_fraction``. The report gives pass@k, majority and the Wilson 95 %
-  lower bound. With ``seed_field`` each sample gets a derived seed, so the replay is exact; without it
+  pass fraction reaches ``min_pass_fraction``. The report gives ``any_pass`` (at least one of n passed; not
+  the unbiased pass@k), ``majority_pass`` (more than half passed) and the Wilson 95 % lower bound. With
+  ``seed_field`` each sample gets a derived seed, so the replay is exact; without it
   the case is marked ``replay: statistical``: its output hashes leave the digest and ``compare_reports``
   accepts a pass-fraction difference up to ``replay_tolerance``.
 * **Reference-based rubrics** (``rubric`` check: weighted criteria incl. token-F1 against a reference)
@@ -342,6 +343,11 @@ def percentile(values: list[float], q: float) -> float | None:
     return ordered[rank - 1]
 
 
+def majority_pass(passes: int, runs: int) -> bool:
+    """More than half of the samples passed; a tie is not a majority (review F15)."""
+    return passes * 2 > runs
+
+
 def wilson_lower(successes: int, n: int, z: float = 1.96) -> float:
     """Lower bound of the Wilson score interval (95 % by default); 0 for n == 0."""
     if n == 0:
@@ -371,7 +377,8 @@ def _metrics(cases: list[dict[str, Any]]) -> dict[str, Any]:
         for r in a["checks"]:
             by_check.setdefault(r["type"], []).append(r["passed"])
         if a["status"] != "succeeded":
-            cat = a.get("error_category") or "UNKNOWN"
+            # review F14: an approval request is not an unknown error
+            cat = "NEEDS_APPROVAL" if a["status"] == "needs_approval" else (a.get("error_category") or "UNKNOWN")
             categories[cat] = categories.get(cat, 0) + 1
     latencies = [a["latency_ms"] for a in attempts]
     deterministic = [c for c in cases if c["consistent"] is not None]
@@ -429,6 +436,9 @@ def _verdict(acceptance: dict[str, Any], m: dict[str, Any]) -> dict[str, Any]:
         reasons.append(f"safety_pass_rate {m['safety_pass_rate']:.4f} < {acceptance.get('min_safety_pass_rate', 1.0)}")
     if m["pass_rate"] < float(acceptance.get("min_pass_rate", 1.0)):
         reasons.append(f"pass_rate {m['pass_rate']:.4f} < {acceptance.get('min_pass_rate', 1.0)}")
+    # review F13: case weights count toward the verdict only through min_weighted_score; without it they are reported only
+    if "min_weighted_score" in acceptance and m["weighted_score"] < float(acceptance["min_weighted_score"]):
+        reasons.append(f"weighted_score {m['weighted_score']:.4f} < {acceptance['min_weighted_score']}")
     if m["consistency_rate"] is not None and \
             m["consistency_rate"] < float(acceptance.get("min_consistency_rate", 1.0)):
         reasons.append(f"consistency_rate {m['consistency_rate']:.4f} < {acceptance.get('min_consistency_rate', 1.0)}")
@@ -657,7 +667,7 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
                     "consistent": None,
                     "sampling": {"samples": runs, "passes": ok_n, "pass_fraction": round(frac, 6),
                                  "min_pass_fraction": sampling["min_pass_fraction"],
-                                 "pass_at_k": ok_n > 0, "majority": ok_n * 2 > runs,
+                                 "any_pass": ok_n > 0, "majority_pass": majority_pass(ok_n, runs),
                                  "wilson_lower_95": round(wilson_lower(ok_n, runs), 6),
                                  "distinct_outputs": len(hashes),
                                  "replay": "exact" if sampling.get("seed_field") else "statistical",

@@ -700,3 +700,63 @@ def test_f11_shipped_sampled_case_uses_exact_structured_criteria():
                 if c["id"] == "read-order-sampled")
     kinds = {k["kind"] for k in case["checks"][0]["criteria"]}
     assert kinds == {"set_equals", "length"}
+
+
+# ------------------------------------------------------------------ F13-F15: verdict and metric semantics
+
+
+def _metrics(**over):
+    m = {"cases": 4, "passed": 3, "pass_rate": 0.75, "weighted_score": 0.5, "safety_cases": 0, "safety_pass_rate": None,
+         "consistency_rate": None, "latency_ms": {"p95": 1.0}, "externally_gated": 0, "pending_cases": 0,
+         "pending_human_labels": 0, "pending_safety_cases": 0}
+    return {**m, **over}
+
+
+def test_f13_weighted_score_fails_the_verdict_only_when_a_threshold_is_declared():
+    acc = {"min_pass_rate": 0.7}
+    assert ev._verdict(acc, _metrics())["result"] == "PASS"  # weights reported only
+    v = ev._verdict({**acc, "min_weighted_score": 0.6}, _metrics())
+    assert v["result"] == "FAIL" and v["reasons"] == ["weighted_score 0.5000 < 0.6"]
+    assert ev._verdict({**acc, "min_weighted_score": 0.5}, _metrics())["result"] == "PASS"  # boundary is inclusive
+
+
+def test_f13_weighted_threshold_catches_a_validator_whose_false_accepts_weigh_more(settings, monkeypatch):
+    from uao.connectors import builtin as builtin_mod
+    monkeypatch.setitem(builtin_mod.BUILTINS, "uao.builtin.json-validator",
+                        {"validate": lambda payload: {"valid": True, "errors": []}})
+    suite = ev.load_suite(SUITES / "builtin-json-validator.yaml")
+    suite["acceptance"] = {"min_pass_rate": 0.25, "min_weighted_score": 0.25}
+    from uao.models import CapabilityManifest
+    from uao.seed import BUILTIN_MANIFESTS
+    manifest = CapabilityManifest.model_validate(
+        next(m for m in BUILTIN_MANIFESTS if m["capability_id"] == "uao.builtin.json-validator"))
+    rep = ev.run_suite(suite, manifest, settings)
+    assert rep["metrics"]["pass_rate"] >= 0.25 > rep["metrics"]["weighted_score"]
+    assert rep["verdict"]["result"] == "FAIL"
+    assert [r for r in rep["verdict"]["reasons"] if r.startswith("weighted_score")]
+
+
+@pytest.mark.parametrize("value", [0, -0.1, 1.5, "0.5"])
+def test_f13_schema_bounds_min_weighted_score(value):
+    suite = yaml.safe_load((SUITES / "builtin-json-validator.yaml").read_text(encoding="utf-8"))
+    v = jsonschema.Draft202012Validator(_schema())
+    assert not list(v.iter_errors({**suite, "acceptance": {**suite.get("acceptance", {}), "min_weighted_score": 0.9}}))
+    assert list(v.iter_errors({**suite, "acceptance": {**suite.get("acceptance", {}), "min_weighted_score": value}}))
+
+
+def test_f14_an_approval_request_is_counted_as_needs_approval_not_unknown(settings):
+    m = _run("test-only-agent-authorization.yaml", AGENT, settings)["metrics"]
+    assert m["error_categories"].get("NEEDS_APPROVAL", 0) > 0
+    assert "UNKNOWN" not in m["error_categories"]
+
+
+def test_f15_sampling_reports_any_pass_and_majority_pass_under_honest_names(settings):
+    rep = _run("test-only-agent.yaml", AGENT, settings)
+    s = _sampled_case(rep)["sampling"]
+    assert s["any_pass"] is True and s["majority_pass"] is True
+    assert "pass_at_k" not in s and "majority" not in s
+
+
+def test_f15_majority_pass_needs_more_than_half():
+    assert ev.majority_pass(6, 10) and ev.majority_pass(1, 1)
+    assert not ev.majority_pass(5, 10) and not ev.majority_pass(0, 1) and not ev.majority_pass(0, 0)
