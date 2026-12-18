@@ -186,10 +186,13 @@ _NEXT_RE = re.compile(r'<([^>]+)>\s*;\s*rel="next"')
 class GitHub:
     """Minimal read-only client. Every non-200 response, non-JSON body or wrong shape raises InputError."""
 
-    def __init__(self, repo: str, fetch: Fetcher, api_url: str = "https://api.github.com") -> None:
+    def __init__(self, repo: str, fetch: Fetcher, api_url: str = "https://api.github.com",
+                 max_pages: int = MAX_PAGES) -> None:
         if not re.match(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", repo):
             raise InputError("repository must be owner/name")
-        self.repo, self.fetch, self.api = repo, fetch, api_url.rstrip("/")
+        if not isinstance(max_pages, int) or not 0 < max_pages <= MAX_PAGES:
+            raise InputError(f"max_pages must be 1..{MAX_PAGES}")
+        self.repo, self.fetch, self.api, self.max_pages = repo, fetch, api_url.rstrip("/"), max_pages
 
     def _get(self, url: str) -> tuple[Any, dict[str, str]]:
         status, headers, body = self.fetch(url)
@@ -213,8 +216,8 @@ class GitHub:
         pages = 0
         while url:
             pages += 1
-            if pages > MAX_PAGES:
-                raise InputError(f"{path}: more than {MAX_PAGES} pages; refusing a partial result")
+            if pages > self.max_pages:
+                raise InputError(f"{path}: more than {self.max_pages} pages; refusing a partial result")
             data, headers = self._get(url)
             if not isinstance(data, list):
                 raise InputError(f"{path}: expected a list")
@@ -245,9 +248,9 @@ def audit(gh: GitHub, enforced_since: str) -> dict[str, Any]:
         if not merged_at or merged_at < enforced_since:
             continue
         number = item["number"]
+        listed_sha = _sha((item.get("head") or {}).get("sha"), f"listed head SHA of #{number}")
         pr = gh.get_object(f"pulls/{number}")
         reviews = gh.get_list(f"pulls/{number}/reviews")
-        listed_sha = _sha((item.get("head") or {}).get("sha"), f"listed head SHA of #{number}")
         d = evaluate(pr, reviews, expected_head_sha=listed_sha)
         merged_results.append({"number": number, "merged_at": merged_at, **d._asdict()})
     violations = [r for r in merged_results if not r["ok"]]

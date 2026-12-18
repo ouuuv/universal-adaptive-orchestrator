@@ -53,7 +53,7 @@ def test_login_case_does_not_matter():
     ([], "no APPROVED review"),
     ([rv(U, "APPROVED")], "submitted a decisive review on their own"),  # self-approval
     ([rv(U, "CHANGES_REQUESTED")], "own pull request"),
-    ([rv("ouuuv", "APPROVED")], "no APPROVED review"),  # third account (even the owner) never counts
+    ([rv("ouuuv", "APPROVED")], "no APPROVED review"),  # third account never counts (ouuuv is an Organization; any login other than the counterpart)
     ([rv("someone-else", "APPROVED"), rv("ouuuv", "APPROVED")], "no APPROVED review"),
     ([rv(X, "COMMENTED")], "no APPROVED review"),
     ([rv(X, "APPROVED", sha=B)], "not the head"),  # stale approval on an earlier SHA
@@ -129,9 +129,11 @@ def test_malformed_review_fails_closed_even_next_to_a_valid_approval(bad):
         cir.evaluate(pr(), [rv(X, "APPROVED"), bad])
 
 
-def test_reviews_not_a_list_fails_closed():
-    with pytest.raises(cir.InputError):
-        cir.evaluate(pr(), {"reviews": []})
+@pytest.mark.parametrize("reviews", [{}, {"reviews": []}, "", None, 0])
+def test_reviews_not_a_list_fails_closed(reviews):
+    # {} and "" iterate as empty: without the explicit list check they would read as "no reviews" (review X10)
+    with pytest.raises(cir.InputError, match="not a list"):
+        cir.evaluate(pr(), reviews)
 
 
 # --------------------------------------------------------------------------- check CLI
@@ -251,10 +253,22 @@ def test_audit_refuses_a_pagination_link_outside_the_api(gh):
         _audit(gh)
 
 
-def test_audit_refuses_endless_pagination(gh):
-    gh.route(OPEN, [], link=f'<{gh.url}/repos/o/r/{OPEN}>; rel="next"')
+def test_audit_refuses_endless_pagination():
+    # in-memory API that always offers a next page; it stops the test itself after 200 pages, so removing the
+    # page limit makes this test fail quickly instead of hanging (review X4)
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if len(calls) > 200:
+            raise AssertionError("page limit not enforced")
+        return 200, {"link": f'<https://api.github.com/repos/o/r/pulls?page={len(calls) + 1}>; rel="next"'}, b"[]"
+
     with pytest.raises(cir.InputError, match="pages"):
-        _audit(gh)
+        cir.audit(cir.GitHub("o/r", fetch), SINCE)
+    assert len(calls) == cir.MAX_PAGES
+    with pytest.raises(cir.InputError, match="max_pages"):
+        cir.GitHub("o/r", fetch, max_pages=cir.MAX_PAGES + 1)
 
 
 @pytest.mark.parametrize("status", [401, 403, 404, 500, 502])
@@ -284,6 +298,21 @@ def test_audit_detects_a_head_change_between_listing_and_detail(gh):
     gh.route(CLOSED, [])
     rep = _audit(gh)
     assert rep["open"][0]["ok"] is False and rep["open"][0]["reason"].startswith("SHA race")
+
+
+def test_audit_binds_merged_prs_to_the_listed_head(gh):
+    # a merged PR whose detail read shows another head than the listing is a SHA race, not a pass (review X6)
+    gh.route(OPEN, [])
+    gh.route(CLOSED, [gh.pr(8, U, B, [rv(X, "APPROVED", sha=B)], merged_at="2026-12-18T09:00:00Z", listed_sha=A)])
+    rep = _audit(gh)
+    assert not rep["ok"] and rep["merged_violations"] == [8] and rep["merged"][0]["reason"].startswith("SHA race")
+
+
+def test_audit_merged_listing_without_head_sha_fails_closed(gh):
+    gh.route(OPEN, [])
+    gh.route(CLOSED, [{"number": 9, "merged_at": "2026-12-18T09:00:00Z", "head": None}])
+    with pytest.raises(cir.InputError, match="listed head SHA"):
+        _audit(gh)
 
 
 def test_audit_reevaluates_after_a_new_push(gh):
@@ -357,5 +386,8 @@ def test_codeowners_names_exactly_the_two_implementers():
     rules = [line.split() for line in (ROOT / ".github/CODEOWNERS").read_text().splitlines()
              if line.strip() and not line.lstrip().startswith("#")]
     assert rules == [["*", "@uooouy", "@xuuux-voox"]]
+    text = (ROOT / ".github/CODEOWNERS").read_text()
+    assert "ouuuv is an Organization" in text and "2026-12-18_OWNER_DIRECTIVE_REV3.md" in text
+    assert (ROOT / "roadmap/decisions/2026-12-18_OWNER_DIRECTIVE_REV3.md").is_file()
     assert {f"@{k}" for k in cir.IMPLEMENTER_REVIEWER} == set(rules[0][1:])
     assert all(cir.IMPLEMENTER_REVIEWER[v] == k for k, v in cir.IMPLEMENTER_REVIEWER.items())

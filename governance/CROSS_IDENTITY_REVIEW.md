@@ -1,5 +1,9 @@
 # Cross-identity review (UAO-P00-002)
 
+Decision record: [`roadmap/decisions/2026-12-18_OWNER_DIRECTIVE_REV3.md`](../roadmap/decisions/2026-12-18_OWNER_DIRECTIVE_REV3.md)
+(REV3 §5, §7.6 and §8; this decides OD-06 of the owner-decision register, while OD-01, the identity of the owner
+account, stays open).
+
 Rule: a change by `uooouy` needs a formal GitHub review in state `APPROVED` from `xuuux-voox`, and a change by
 `xuuux-voox` needs one from `uooouy`. The approval must be on the current head SHA. It must not be dismissed or
 superseded by a later `CHANGES_REQUESTED` from the same reviewer. Comments, agent reports, CI results and
@@ -10,12 +14,31 @@ self-approval never count.
 | Layer | What it enforces | Status (2026-12-18) |
 |---|---|---|
 | Branch protection on `main` | 1 approving review, `require_last_push_approval`, `dismiss_stale_reviews`, `enforce_admins`, 11 required checks, strict up-to-date, conversation resolution | VERIFIED via `GET /branches/main/protection` by `xuuux-voox` (admin) after the change |
-| `require_code_owner_reviews` + CODEOWNERS `* @uooouy @xuuux-voox` | an approval from a third account (including the owner account `ouuuv`) does not satisfy `main` | PENDING: enabled only after this CODEOWNERS is on `main`. Enabling it earlier, with `* @uooouy` alone, would make every `uooouy` PR unmergeable. |
+| `require_code_owner_reviews` + CODEOWNERS `* @uooouy @xuuux-voox` | an approval from any third collaborator added later does not satisfy `main` (`ouuuv` is an Organization and cannot review at all) | PENDING: enabled only after this CODEOWNERS is on `main`. Enabling it earlier, with `* @uooouy` alone, would make every `uooouy` PR unmergeable. |
 | `tools/cross_identity_review.py audit` + `.github/workflows/cross-identity-audit.yml` | an independent, fail-closed re-check of every open PR and every PR merged after `enforced_since` | IMPLEMENTED; the live run through the `gh` CLI passed (see `TEST_EVIDENCE/p00-002/cross-identity/`); the first Actions run happens after merge |
 
 Today the repository has exactly two collaborators, both admins (`GET /collaborators`). Under the first layer,
 a PR author cannot approve their own PR, and the last pusher cannot provide the approval. The only approval that
 can count is therefore the counterpart's.
+
+## What this is not
+
+- **Not human review.** Both accounts are operated by AI agents, so mutual review is review of one agent by
+  another. It is the review REV3 §5 requires, and it does not replace an owner decision or a human sign-off.
+- **Not tamper-proof against an admin.** Both accounts are admins (and `uooouy` owns the organization), so either
+  can change branch protection. The audit detects a bad merge after the fact. It does not prevent one, and it
+  cannot read the protection settings (`GITHUB_TOKEN` has no administration scope).
+- **Not a check of who pushed or wrote the code.** The audit evaluates the PR author and the reviews only.
+  `require_last_push_approval` covers the last pusher natively.
+- **Not a check of direct pushes.** A push to `main` without a PR is prevented by branch protection, and the
+  audit does not detect it.
+
+## GitHub semantics inherited
+
+"Approval on the current head" uses GitHub's own meaning. When a branch is updated by merging `main` and the PR
+diff does not change, GitHub does **not** dismiss the approval. It moves the review's `commit_id` to the new head,
+which was observed live on #57 (`f0699fe` -> `ffd3336`, review 6405596104). `dismiss_stale_reviews` dismisses
+only when the diff changes, so the checker accepts such a carried-forward approval just as GitHub does.
 
 ## Why there is no PR-event check run (supersedes PR #59's workflow)
 

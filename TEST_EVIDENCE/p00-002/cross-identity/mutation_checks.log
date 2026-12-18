@@ -1,10 +1,13 @@
-KILLED  M1 no SHA-race comparison
-KILLED  M2 unknown state accepted
-KILLED  M3 stale approval accepted
-KILLED  M4 any reviewer counts
-KILLED  M5 self-approval allowed
-KILLED  M6 first page only
-KILLED  M7 HTTP errors ignored
-KILLED  M8 latest-decisive ignored
-KILLED  M9 dismissed treated as approval
-9/9 mutants killed
+KILLED   M1 no SHA-race comparison
+KILLED   M2 unknown state accepted
+KILLED   M3 stale approval accepted
+KILLED   M4 any reviewer counts
+KILLED   M5 self-approval allowed
+KILLED   M6 first page only
+KILLED   M7 HTTP errors ignored
+KILLED   M8 latest-decisive ignored
+KILLED   M9 dismissed treated as approval
+KILLED   X4 no page limit
+KILLED   X6 merged PRs not bound to the listed SHA
+KILLED   X10 reviews need not be a list
+12/12 killed; survived 0, crash 0, timeout 0
