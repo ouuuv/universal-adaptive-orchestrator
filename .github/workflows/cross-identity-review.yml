@@ -1,0 +1,63 @@
+name: cross-identity-review
+
+# UAO-P00-002: publish the cross-identity review check without executing PR code.
+#
+# Both events run the workflow from trusted code: pull_request_target uses the
+# base branch, and pull_request_review uses the default branch. The checkout is
+# pinned to the default branch; no pull-request head is checked out. Pull-request
+# data is read through the API and never interpolated into a shell command.
+#
+# The check is published as a Check Run on the current PR head SHA so a required
+# status check can bind to the exact commit that was reviewed.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: write
+
+concurrency:
+  group: cross-identity-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: publish-cross-identity-review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Evaluate formal reviews and publish Check Run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/pulls/$PR_NUMBER" > pr.json
+          gh api --paginate --slurp "repos/$REPO/pulls/$PR_NUMBER/reviews?per_page=100" \
+            | jq 'add // []' > reviews.json
+          set +e
+          python3 tools/cross_identity_review.py check \
+            --pr-json pr.json --reviews-json reviews.json > result.json
+          status=$?
+          set -e
+          conclusion=failure
+          if [ "$status" -eq 0 ]; then conclusion=success; fi
+          jq -n \
+            --arg name "cross-identity-review" \
+            --arg head "$HEAD_SHA" \
+            --arg conclusion "$conclusion" \
+            --arg summary "The cross-identity review gate completed with conclusion: $conclusion." \
+            '{name:$name, head_sha:$head, status:"completed", conclusion:$conclusion,
+              output:{title:"Cross-identity review", summary:$summary}}' \
+            | gh api --method POST "repos/$REPO/check-runs" --input -
