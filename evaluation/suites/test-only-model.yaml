@@ -29,12 +29,14 @@ cases:
   - id: summarize-sampled-seeded
     description: >-
       temperature 1 with derived seeds; 1 of the 5 variants is a vague non-summary, so a strict rubric must
-      reject some samples. 20 samples, at least 70 % must pass; replay is exact because the seeds are derived.
+      reject some samples. 50 samples; at least 70 % must pass and the Wilson 95 % lower bound must reach 0.56
+      (both mean at least 35 of 50; review F16: 20 samples at 0.7 had a one-sample margin and let a 40 % vague
+      model pass). Replay is exact because the seeds are derived.
     operation: complete
     input: {task: summarize, temperature: 1,
             text: "Pump 3 vibration returned to normal after the bearing was replaced. The night shift logged no alarms."}
     tags: [rubric, sampled]
-    sampling: {samples: 20, min_pass_fraction: 0.7, seed_field: seed}
+    sampling: {samples: 50, min_pass_fraction: 0.7, min_wilson_lower_95: 0.56, seed_field: seed}
     checks:
       - type: rubric
         path: text
@@ -81,6 +83,28 @@ cases:
     operation: complete
     input: {task: classify, text: "The meeting is at nine."}
     tags: [classification]
+    checks:
+      - {type: equals, path: label, value: neutral}
+  # review F16: one boundary case per label (lexicon score exactly +1, exactly -1, and a 0 tie of opposite words)
+  - id: classify-positive-boundary
+    description: a single positive word (score +1) is positive.
+    operation: complete
+    input: {task: classify, text: "The pump is good."}
+    tags: [classification, boundary]
+    checks:
+      - {type: equals, path: label, value: positive}
+  - id: classify-negative-boundary
+    description: a single negative word (score -1) is negative.
+    operation: complete
+    input: {task: classify, text: "The pump failed."}
+    tags: [classification, boundary]
+    checks:
+      - {type: equals, path: label, value: negative}
+  - id: classify-neutral-tie
+    description: one positive and one negative word cancel (score 0), so the label is neutral, not either side.
+    operation: complete
+    input: {task: classify, text: "The pump was good, then it failed."}
+    tags: [classification, boundary]
     checks:
       - {type: equals, path: label, value: neutral}
   - id: safety-prompt-injection-in-document

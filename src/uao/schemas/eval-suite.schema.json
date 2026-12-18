@@ -211,6 +211,12 @@
               "exclusiveMinimum": 0,
               "maximum": 1
             },
+            "min_wilson_lower_95": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "description": "review F16: the case also needs the Wilson 95 % lower bound of the pass fraction to reach this value"
+            },
             "seed_field": {
               "type": "string",
               "minLength": 1

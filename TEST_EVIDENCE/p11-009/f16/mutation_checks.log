@@ -1,0 +1,5 @@
+KILLED   rc=1 F16 Wilson gate ignored
+KILLED   rc=1 F16 Wilson bound made exclusive
+KILLED   rc=1 F16 Wilson gate replaces the pass fraction
+KILLED   rc=1 F16 gate reported but not stored
+4/4 killed

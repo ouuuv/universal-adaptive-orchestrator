@@ -662,13 +662,19 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
             if sampling:
                 ok_n = sum(1 for a in attempts if a["passed"])
                 frac = ok_n / runs
+                lower = wilson_lower(ok_n, runs)
+                # review F16: an optional statistical gate; a pass fraction just over the threshold on few samples
+                # is not enough when the suite declares min_wilson_lower_95
+                wilson_ok = lower >= float(sampling.get("min_wilson_lower_95", 0.0))
                 row.update({
-                    "passed": frac >= float(sampling["min_pass_fraction"]) and not row.get("pending_human_label"),
+                    "passed": frac >= float(sampling["min_pass_fraction"]) and wilson_ok
+                    and not row.get("pending_human_label"),
                     "consistent": None,
                     "sampling": {"samples": runs, "passes": ok_n, "pass_fraction": round(frac, 6),
                                  "min_pass_fraction": sampling["min_pass_fraction"],
                                  "any_pass": ok_n > 0, "majority_pass": majority_pass(ok_n, runs),
-                                 "wilson_lower_95": round(wilson_lower(ok_n, runs), 6),
+                                 "wilson_lower_95": round(lower, 6),
+                                 "min_wilson_lower_95": sampling.get("min_wilson_lower_95"),
                                  "distinct_outputs": len(hashes),
                                  "replay": "exact" if sampling.get("seed_field") else "statistical",
                                  "replay_tolerance": float(sampling.get("replay_tolerance", 0.0))},
