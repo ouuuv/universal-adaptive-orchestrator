@@ -27,7 +27,8 @@ Versioned benchmark cases for capabilities, run through the normal connector con
   * The loader refuses entries whose `labeller_kind` is not `human`, entries with a malformed verdict, and conflicting entries.
 
 ## Cases a suite may declare
-* `sampling: {samples, min_pass_fraction, seed_field?, replay_tolerance?}` declares a non-deterministic case.
+* `sampling: {samples, min_pass_fraction, min_wilson_lower_95?, seed_field?, replay_tolerance?}` declares a non-deterministic case.
+  * With `min_wilson_lower_95` the case also needs the Wilson 95 % lower bound of its pass fraction to reach that value, so a fraction just over the threshold on few samples is not enough (review F16).
   * The case passes if the pass fraction reaches the minimum. The report adds `any_pass` (at least one sample passed; this is not the unbiased pass@k estimator), `majority_pass` (more than half passed), the Wilson 95 % lower bound and the number of distinct outputs (review F15).
   * With `seed_field`, every sample gets a derived seed and the replay is exact.
   * Without it, the replay is `statistical`: the case's outputs leave the digest, and `compare` accepts a pass-fraction difference up to the declared tolerance.

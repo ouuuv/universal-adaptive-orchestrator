@@ -760,3 +760,71 @@ def test_f15_sampling_reports_any_pass_and_majority_pass_under_honest_names(sett
 def test_f15_majority_pass_needs_more_than_half():
     assert ev.majority_pass(6, 10) and ev.majority_pass(1, 1)
     assert not ev.majority_pass(5, 10) and not ev.majority_pass(0, 1) and not ev.majority_pass(0, 0)
+
+
+# ------------------------------------------------------------------ F16: sampling threshold and classification boundaries
+
+VARIANTS = 'variants = [first, f"In short: {first}", f"Summary - {first}", "The text discusses various things.",'
+M3_VARIANTS = 'variants = [first, "The text discusses various things.", f"Summary - {first}", "The text discusses various things.",'
+
+
+def _model_mutant(tmp_path, old, new):
+    from test_evaluation_scope import _mutant
+    return _mutant(tmp_path, "test-only-model.yaml", "fake_model.py", old, new)
+
+
+def _model_case(rep, case_id):
+    return next(c for c in rep["cases"] if c["id"] == case_id)
+
+
+def test_f16_reviewer_mutant_m3_forty_percent_vague_fails(tmp_path, settings):
+    rep = _run("test-only-model.yaml", _model_mutant(tmp_path, VARIANTS, M3_VARIANTS), settings)
+    case = _model_case(rep, "summarize-sampled-seeded")
+    assert not case["passed"] and case["sampling"]["passes"] == 24
+    assert rep["verdict"]["result"] == "FAIL"
+
+
+def _sampled_only(min_pass_fraction, wilson=None):
+    suite = ev.load_suite(SUITES / "test-only-model.yaml")
+    case = next(c for c in suite["cases"] if c["id"] == "summarize-sampled-seeded")
+    case["sampling"] = {k: v for k, v in case["sampling"].items() if k != "min_wilson_lower_95"}
+    case["sampling"]["min_pass_fraction"] = min_pass_fraction
+    if wilson is not None:
+        case["sampling"]["min_wilson_lower_95"] = wilson
+    suite["cases"] = [case]
+    return suite
+
+
+def test_f16_the_wilson_gate_rejects_what_the_pass_fraction_alone_accepts(tmp_path, settings):
+    m3 = _model_mutant(tmp_path, VARIANTS, M3_VARIANTS)
+    loose = _run("test-only-model.yaml", m3, settings, suite=_sampled_only(0.45))
+    assert loose["cases"][0]["passed"]                                   # 24/50 = 0.48 >= 0.45
+    gated = _run("test-only-model.yaml", m3, settings, suite=_sampled_only(0.45, wilson=0.56))
+    assert not gated["cases"][0]["passed"]                               # Wilson lower 0.348 < 0.56
+    real = _run("test-only-model.yaml", MODEL, settings, suite=_sampled_only(0.45, wilson=0.56))
+    assert real["cases"][0]["passed"]                                    # 38/50, Wilson lower 0.626
+    edge = _run("test-only-model.yaml", MODEL, settings, suite=_sampled_only(0.45, wilson=ev.wilson_lower(38, 50)))
+    assert edge["cases"][0]["passed"]                                    # the bound is inclusive
+    over = _run("test-only-model.yaml", MODEL, settings, suite=_sampled_only(0.45, wilson=0.626))
+    assert not over["cases"][0]["passed"]
+
+
+@pytest.mark.parametrize("old,new,case_id", [
+    ('"positive" if score > 0 else', '"positive" if score > 1 else', "classify-positive-boundary"),
+    ('else "negative" if score < 0 else', 'else "negative" if score < -1 else', "classify-negative-boundary"),
+    ('"positive" if score > 0 else', '"positive" if score >= 0 else', "classify-neutral-tie"),
+    ('else "negative" if score < 0 else', 'else "negative" if score <= 0 else', "classify-neutral-tie"),
+], ids=["positive-needs-two", "negative-needs-two", "tie-is-positive", "tie-is-negative"])
+def test_f16_classification_boundary_mutants_are_caught(tmp_path, settings, old, new, case_id):
+    rep = _run("test-only-model.yaml", _model_mutant(tmp_path, old, new), settings)
+    assert not _model_case(rep, case_id)["passed"]
+    assert rep["verdict"]["result"] == "FAIL"
+
+
+@pytest.mark.parametrize("value,valid", [(0.56, True), (1, True), (0, False), (-0.1, False), (1.1, False), ("0.5", False)])
+def test_f16_schema_bounds_min_wilson_lower_95(value, valid):
+    suite = yaml.safe_load((SUITES / "test-only-model.yaml").read_text(encoding="utf-8"))
+    case = next(c for c in suite["cases"] if c["id"] == "summarize-sampled-seeded")
+    case["sampling"]["min_wilson_lower_95"] = value
+    errs = list(jsonschema.Draft202012Validator(_schema()).iter_errors(suite))
+    assert (not errs) == valid, [e.message for e in errs]

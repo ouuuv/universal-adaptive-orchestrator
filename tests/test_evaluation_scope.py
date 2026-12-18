@@ -77,7 +77,8 @@ def test_a_test_only_manifest_cannot_be_run_by_a_suite_that_does_not_declare_it(
 
 
 def test_fixture_suites_pass_with_the_expected_counts(settings):
-    expected = {("test-only-model.yaml", MODEL): (10, 3, 3), ("test-only-agent.yaml", AGENT): (6, 1, 3),
+    expected = {("test-only-model.yaml", MODEL): (13, 3, 3),  # review F16: 3 boundary cases
+                ("test-only-agent.yaml", AGENT): (6, 1, 3),
                 ("test-only-agent-authorization.yaml", AGENT): (10, 0, 8),
                 ("test-only-agent-critical-authorization.yaml", CRIT): (7, 0, 5)}  # review F6 / F2 cases added
     for (name, manifest), (cases, sampled, safety) in expected.items():
@@ -95,14 +96,14 @@ def test_seeded_sampling_replays_exactly_and_reports_sampling_statistics(setting
     assert ev.compare_reports(a, b)["same"]
     case = {c["id"]: c for c in a["cases"]}["summarize-sampled-seeded"]
     s = case["sampling"]
-    assert s["replay"] == "exact" and s["samples"] == 20
-    # 1 of 5 variants is vague; 15/20 pass with the derived seeds (expected value checked by hand: variants
-    # of samples 0..19 are listed in the attempts' seeds and outputs)
-    assert s["passes"] == 15 and s["pass_fraction"] == 0.75 and s["min_pass_fraction"] == 0.7
+    assert s["replay"] == "exact" and s["samples"] == 50
+    # 1 of 5 variants is vague; 38/50 pass with the derived seeds (review F16: the variants of samples 0..49 are
+    # listed in the attempts' seeds and outputs; 12 are variant 3)
+    assert s["passes"] == 38 and s["pass_fraction"] == 0.76 and s["min_pass_fraction"] == 0.7
     assert s["distinct_outputs"] > 1 and s["any_pass"] and s["majority_pass"]
-    assert 0.5 < s["wilson_lower_95"] < 0.75
+    assert s["wilson_lower_95"] == pytest.approx(0.625871, abs=1e-6) and s["min_wilson_lower_95"] == 0.56
     assert case["consistent"] is None  # non-deterministic by declaration; not counted in consistency
-    assert a["metrics"]["deterministic_cases"] == 7
+    assert a["metrics"]["deterministic_cases"] == 10
 
 
 def test_unseeded_sampling_is_statistical_its_outputs_vary_but_replay_holds_within_tolerance(settings):
