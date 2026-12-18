@@ -1,9 +1,17 @@
 # Human labels for suites/test-only-model-human-labels.yaml (UAO-P11-009).
-# Add one entry per (criterion, output) after a human has read the output. The harness refuses any entry whose
-# labeller_kind is not "human". output_sha256 is the canonical-JSON SHA-256 of the value at the check's path
-# (see uao.evaluation.sha256_of); the pending outputs are listed in every report under the human_label check.
+# Add one entry per (criterion, case, input, output) after a human has read the output. The harness refuses any
+# entry whose labeller_kind is not "human". labeller_kind is SELF-DECLARED: the loader cannot check who wrote an
+# entry, so its integrity rests only on review of the pull request that adds it (review F17).
+# output_sha256 is the canonical-JSON SHA-256 of the value at the check's path (see uao.evaluation.sha256_of).
+# By default a human_label check is case-scoped (label_scope: case), so an entry must also give case_id and
+# input_sha256 (the SHA-256 of the case's declared input): a judgement such as faithfulness depends on the input
+# and must not transfer to another case that produces the same output. Every report lists, under each pending
+# human_label check, the exact criterion, case_id, input_sha256 and output_sha256 to label. Only a check with
+# label_scope: output (for input-independent criteria) uses an entry without case_id and input_sha256.
 #
 #   - criterion: summary-faithful
+#     case_id: <case id>
+#     input_sha256: <64 hex>
 #     output_sha256: <64 hex>
 #     verdict: pass | fail
 #     labeller: <name>

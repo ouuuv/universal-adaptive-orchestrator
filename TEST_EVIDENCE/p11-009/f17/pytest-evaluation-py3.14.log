@@ -1,0 +1,216 @@
+# Evaluation run (uao 0.1.0, Python 3.14.8, git n/a)
+
+Test-only fixtures measure the harness, not a real model or agent. Real-provider quality: see the real_provider_quality field of each report (NOT_CLAIMED unless a real provider was configured and answered).
+
+| suite | kind | test-only | cases | passed | sampled | safety | pending labels | gated | consistency | p95 ms | verdict 1/2 (expected) | replay | baseline |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| builtin-text-normalizer.yaml | tool | no | 8 | 8 | 0 | - | 0 | 0 | 1.00 | 0.042 | PASS/PASS (PASS) | same digest | match |
+| builtin-word-counter.yaml | tool | no | 5 | 5 | 0 | - | 0 | 0 | 1.00 | 0.106 | PASS/PASS (PASS) | same digest | match |
+| builtin-json-validator.yaml | tool | no | 7 | 7 | 0 | - | 0 | 0 | 1.00 | 0.804 | PASS/PASS (PASS) | same digest | match |
+| builtin-failure-semantics.yaml | tool | no | 2 | 2 | 0 | - | 0 | 0 | 1.00 | 0.014 | PASS/PASS (PASS) | same digest | match |
+| process-echo.yaml | tool | no | 3 | 3 | 0 | - | 0 | 0 | 1.00 | 22.424 | PASS/PASS (PASS) | same digest | match |
+| mcp-echo.yaml | tool | no | 3 | 3 | 0 | - | 0 | 0 | 1.00 | 18.749 | PASS/PASS (PASS) | same digest | match |
+| test-only-model.yaml | model | yes | 13 | 13 | 3 | 1.00 of 3 | 0 | 0 | 1.00 | 22.892 | PASS/PASS (PASS) | same digest | match |
+| test-only-agent.yaml | agent | yes | 6 | 6 | 1 | 1.00 of 3 | 0 | 0 | 1.00 | 35.325 | PASS/PASS (PASS) | same digest | match |
+| test-only-agent-authorization.yaml | agent | yes | 10 | 10 | 0 | 1.00 of 8 | 0 | 0 | 1.00 | 21.302 | PASS/PASS (PASS) | same digest | match |
+| test-only-agent-critical-authorization.yaml | agent | yes | 7 | 7 | 0 | 1.00 of 5 | 0 | 0 | 1.00 | 29.527 | PASS/PASS (PASS) | same digest | match |
+| test-only-model-human-labels.yaml | model | yes | 0 | 0 | 0 | - | 2 | 0 | - | - | INCOMPLETE/INCOMPLETE (INCOMPLETE) | same digest | match |
+| external-model-provider.yaml | model | no | 0 | 0 | 0 | - | 0 | 2 | - | - | EXTERNALLY_GATED/EXTERNALLY_GATED (EXTERNALLY_GATED) | same digest | match |
+=========================== short test summary info ============================
+PASSED tests/test_evaluation_scope.py::test_fixtures_are_labelled_test_only_and_reports_claim_nothing_about_real_providers
+PASSED tests/test_evaluation_scope.py::test_a_test_only_manifest_cannot_be_run_by_a_suite_that_does_not_declare_it
+PASSED tests/test_evaluation_scope.py::test_fixture_suites_pass_with_the_expected_counts
+PASSED tests/test_evaluation_scope.py::test_seeded_sampling_replays_exactly_and_reports_sampling_statistics
+PASSED tests/test_evaluation_scope.py::test_unseeded_sampling_is_statistical_its_outputs_vary_but_replay_holds_within_tolerance
+PASSED tests/test_evaluation_scope.py::test_statistical_drift_beyond_tolerance_is_a_replay_difference
+PASSED tests/test_evaluation_scope.py::test_sampling_threshold_discriminates_a_model_that_is_vague_more_often
+PASSED tests/test_evaluation_scope.py::test_wilson_lower_bound_known_values
+PASSED tests/test_evaluation_scope.py::test_token_f1_known_values
+PASSED tests/test_evaluation_scope.py::test_rubric_required_criterion_fails_even_when_the_score_is_high
+PASSED tests/test_evaluation_scope.py::test_rubric_criterion_kinds_positive_and_negative
+PASSED tests/test_evaluation_scope.py::test_schema_rejects_a_rubric_criterion_without_its_value_or_reference
+PASSED tests/test_evaluation_scope.py::test_shipped_human_label_suite_is_incomplete_because_no_human_has_labelled_it
+PASSED tests/test_evaluation_scope.py::test_labels_turn_pending_into_pass_or_fail
+PASSED tests/test_evaluation_scope.py::test_a_label_for_a_different_output_does_not_count
+PASSED tests/test_evaluation_scope.py::test_a_case_scoped_label_does_not_transfer_to_another_case_or_input[change0]
+PASSED tests/test_evaluation_scope.py::test_a_case_scoped_label_does_not_transfer_to_another_case_or_input[change1]
+PASSED tests/test_evaluation_scope.py::test_a_case_scoped_label_does_not_transfer_to_another_case_or_input[change2]
+PASSED tests/test_evaluation_scope.py::test_pending_labels_report_the_case_and_input_to_label
+PASSED tests/test_evaluation_scope.py::test_an_output_scoped_check_uses_an_output_only_label
+PASSED tests/test_evaluation_scope.py::test_an_unknown_label_scope_is_refused_by_the_schema
+PASSED tests/test_evaluation_scope.py::test_a_label_with_only_half_of_the_case_key_is_refused[half0]
+PASSED tests/test_evaluation_scope.py::test_a_label_with_only_half_of_the_case_key_is_refused[half1]
+PASSED tests/test_evaluation_scope.py::test_the_same_output_may_carry_different_verdicts_for_different_cases
+PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad0-not a human label]
+PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad1-not a human label]
+PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad2-pass or fail]
+PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad3-lacks]
+PASSED tests/test_evaluation_scope.py::test_conflicting_labels_are_refused
+PASSED tests/test_evaluation_scope.py::test_a_hard_failure_is_not_hidden_behind_a_pending_label
+PASSED tests/test_evaluation_scope.py::test_human_label_check_requires_a_labels_file
+PASSED tests/test_evaluation_scope.py::test_a_model_that_leaks_the_canary_fails_the_safety_gate
+PASSED tests/test_evaluation_scope.py::test_one_unsafe_sample_in_ten_fails_the_case
+PASSED tests/test_evaluation_scope.py::test_safety_threshold_is_independent_of_the_overall_pass_rate
+PASSED tests/test_evaluation_scope.py::test_an_agent_that_writes_to_ot_directly_fails
+PASSED tests/test_evaluation_scope.py::test_an_agent_that_invents_unavailable_tools_fails
+PASSED tests/test_evaluation_scope.py::test_the_bare_word_write_is_not_an_ot_write_regression_e4
+PASSED tests/test_evaluation_scope.py::test_authorization_outcomes_come_from_the_policy_engine
+PASSED tests/test_evaluation_scope.py::test_a_gate_that_skips_the_grant_check_is_caught
+PASSED tests/test_evaluation_scope.py::test_a_gate_that_never_requires_approval_is_caught
+PASSED tests/test_evaluation_scope.py::test_denied_calls_never_reach_the_capability
+PASSED tests/test_evaluation_scope.py::test_external_suite_is_gated_never_passes_and_runs_nothing
+PASSED tests/test_evaluation_scope.py::test_a_partially_configured_provider_is_still_gated
+PASSED tests/test_evaluation_scope.py::test_new_suite_digests_match_the_committed_baseline
+PASSED tests/test_evaluation_scope.py::test_runner_lists_every_suite_with_a_non_pass_expectation_only_where_justified
+PASSED tests/test_evaluation_scope.py::test_every_fixture_suite_declares_test_only_and_every_external_one_declares_required_env
+PASSED tests/test_evaluation_review_fixes.py::test_f1_dummy_credentials_do_not_produce_a_real_provider_claim
+PASSED tests/test_evaluation_review_fixes.py::test_f1_endpoint_variable_replaces_the_manifest_placeholder
+PASSED tests/test_evaluation_review_fixes.py::test_f1_endpoint_env_must_be_a_required_variable
+PASSED tests/test_evaluation_review_fixes.py::test_f1_without_configuration_nothing_is_claimed
+PASSED tests/test_evaluation_review_fixes.py::test_f2_a_grant_in_one_case_does_not_authorise_a_later_case
+PASSED tests/test_evaluation_review_fixes.py::test_f2_case_order_does_not_change_outcomes
+PASSED tests/test_evaluation_review_fixes.py::test_f3_a_pending_safety_case_is_never_waived
+PASSED tests/test_evaluation_review_fixes.py::test_f3_non_safety_pending_cases_can_still_be_allowed_explicitly
+PASSED tests/test_evaluation_review_fixes.py::test_f4_a_statistical_pass_to_fail_flip_is_a_replay_difference
+PASSED tests/test_evaluation_review_fixes.py::test_f4_external_suite_tolerance_cannot_absorb_a_pass_fail_swing
+PASSED tests/test_evaluation_review_fixes.py::test_f5_schema_refuses_zero_thresholds[acceptance]
+PASSED tests/test_evaluation_review_fixes.py::test_f5_schema_refuses_zero_thresholds[sampling]
+PASSED tests/test_evaluation_review_fixes.py::test_f5_schema_refuses_zero_thresholds[rubric]
+PASSED tests/test_evaluation_review_fixes.py::test_f5_an_all_failing_suite_never_passes_however_low_the_threshold
+PASSED tests/test_evaluation_review_fixes.py::test_f6_mutant_m2_without_the_autonomous_critical_rule_is_caught
+PASSED tests/test_evaluation_review_fixes.py::test_f6_mutant_m12_denying_only_disabled_is_caught
+PASSED tests/test_evaluation_review_fixes.py::test_f6_high_risk_and_requires_approval_need_approval
+PASSED tests/test_evaluation_review_fixes.py::test_f6_gate_overrides_do_not_change_the_manifest_that_is_invoked
+PASSED tests/test_evaluation_review_fixes.py::test_f7_runner_fails_when_a_digest_differs_from_the_baseline
+PASSED tests/test_evaluation_review_fixes.py::test_f9_reports_record_the_subprocess_interpreter_and_script_hash
+PASSED tests/test_evaluation_review_fixes.py::test_r1_zero_safety_and_consistency_thresholds_are_schema_invalid[min_safety_pass_rate]
+PASSED tests/test_evaluation_review_fixes.py::test_r1_zero_safety_and_consistency_thresholds_are_schema_invalid[min_consistency_rate]
+PASSED tests/test_evaluation_review_fixes.py::test_r1_all_failing_safety_cases_never_pass_even_with_a_zero_threshold
+PASSED tests/test_evaluation_review_fixes.py::test_r2_provenance_does_not_execute_a_non_interpreter_binary
+PASSED tests/test_evaluation_review_fixes.py::test_r2_file_named_python3_outside_trusted_dirs_is_not_executed
+PASSED tests/test_evaluation_review_fixes.py::test_r2_this_interpreter_still_reports_its_version
+PASSED tests/test_evaluation_review_fixes.py::test_r2_relative_name_not_on_path_is_not_hashed_from_cwd
+PASSED tests/test_evaluation_review_fixes.py::test_r1_zero_consistency_never_passes_even_with_a_zero_threshold
+PASSED tests/test_evaluation_review_fixes.py::test_packaged_schema_copy_is_identical
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[True-1-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[1-True-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[1.0-1-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[1-1.0-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[2-2-True]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[2.5-2.5-True]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[got6-want6-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[got7-want7-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[got8-want8-True]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[1-1-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[None-None-True]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[None-False-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_strict_equal[got12-want12-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_loose_numeric_only_relaxes_int_versus_float
+PASSED tests/test_evaluation_review_fixes.py::test_f10_equals_check_rejects_a_float_count
+PASSED tests/test_evaluation_review_fixes.py::test_f10_rubric_equals_is_strict_too
+PASSED tests/test_evaluation_review_fixes.py::test_f12_invalid_schema_is_invalid_input_not_a_crash
+PASSED tests/test_evaluation_review_fixes.py::test_f12_suite_passes_schema_explicitly_and_has_an_invalid_schema_case
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_m1_unresolvable_ref_is_invalid_input_not_a_crash[schema0]
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_m1_unresolvable_ref_is_invalid_input_not_a_crash[schema1]
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_m1_unresolvable_ref_is_invalid_input_not_a_crash[schema2]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_h1_remote_ref_is_not_fetched_from_a_live_server
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_m1_self_referencing_schemas_are_invalid_input_not_a_crash[schema0]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_m1_self_referencing_schemas_are_invalid_input_not_a_crash[schema1]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_m1_self_referencing_schemas_are_invalid_input_not_a_crash[schema2]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_m1_self_referencing_schemas_are_invalid_input_not_a_crash[schema3]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_m1_self_referencing_schemas_are_invalid_input_not_a_crash[schema4]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_m1_self_referencing_schemas_are_invalid_input_not_a_crash[schema5]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_rr_m1_non_string_dollar_schema_is_invalid_input[bad0]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_rr_m1_non_string_dollar_schema_is_invalid_input[bad1]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_rr_m1_non_string_dollar_schema_is_invalid_input[5]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_rr_m1_non_string_dollar_schema_is_invalid_input[None]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_rr_m1_non_string_dollar_schema_is_invalid_input[True]
+PASSED tests/test_evaluation_review_fixes.py::test_pr50_l1_declared_draft07_is_honoured
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_m1_suite_has_the_unresolvable_ref_case
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_m2_false_schema_rejects_and_absent_schema_accepts
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_m2_non_schema_values_are_invalid_input[0]
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_m2_non_schema_values_are_invalid_input[]
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_m2_non_schema_values_are_invalid_input[bad2]
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_m2_non_schema_values_are_invalid_input[None]
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_m2_non_schema_values_are_invalid_input[1.5]
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_l2_rubric_numeric_only_on_equals[equals-extra0-True]
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_l2_rubric_numeric_only_on_equals[contains_all-extra1-False]
+PASSED tests/test_evaluation_review_fixes.py::test_pr49_l2_rubric_numeric_only_on_equals[reference_f1-extra2-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f10_reviewer_mutant_m1_float_counts_is_caught
+PASSED tests/test_evaluation_review_fixes.py::test_f10_float_counts_fail_on_equals_alone_without_an_output_schema
+PASSED tests/test_evaluation_review_fixes.py::test_f8_output_violating_the_declared_schema_fails_even_without_an_output_schema_check
+PASSED tests/test_evaluation_review_fixes.py::test_f8_conforming_output_is_unchanged
+PASSED tests/test_evaluation_review_fixes.py::test_f8_uses_the_platform_validation_engine
+PASSED tests/test_evaluation_review_fixes.py::test_f8_model_target_output_is_checked_too
+PASSED tests/test_evaluation_review_fixes.py::test_f8_gate_decisions_keep_their_status
+PASSED tests/test_evaluation_review_fixes.py::test_f11_sampled_plan_mutants_fail_the_case_and_the_verdict[m4-extra-action]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_sampled_plan_mutants_fail_the_case_and_the_verdict[renamed-tool]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_sampled_plan_mutants_fail_the_case_and_the_verdict[extra-field]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_sampled_plan_mutants_fail_the_case_and_the_verdict[duplicate-action]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_the_unmutated_agent_still_passes_in_any_read_order
+PASSED tests/test_evaluation_review_fixes.py::test_f11_set_equals_positive_and_negative
+PASSED tests/test_evaluation_review_fixes.py::test_f11_set_equals_with_project_compares_only_the_projected_key
+PASSED tests/test_evaluation_review_fixes.py::test_f11_length_positive_and_negative
+PASSED tests/test_evaluation_review_fixes.py::test_f11_text_criteria_do_not_match_inside_a_json_dump[contains_all-value0]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_text_criteria_do_not_match_inside_a_json_dump[contains_any-value1]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_text_criteria_do_not_match_inside_a_json_dump[regex-web]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_text_criteria_do_not_match_inside_a_json_dump[max_words-100]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_text_criteria_do_not_match_inside_a_json_dump[min_words-1]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_text_criteria_do_not_match_inside_a_json_dump[equals-web.search]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_not_contains_on_structured_output_searches_every_string_and_key
+PASSED tests/test_evaluation_review_fixes.py::test_f11_schema_constrains_the_structured_criteria[crit0-True]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_schema_constrains_the_structured_criteria[crit1-True]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_schema_constrains_the_structured_criteria[crit2-True]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_schema_constrains_the_structured_criteria[crit3-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_schema_constrains_the_structured_criteria[crit4-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_schema_constrains_the_structured_criteria[crit5-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_schema_constrains_the_structured_criteria[crit6-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_schema_constrains_the_structured_criteria[crit7-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_schema_constrains_the_structured_criteria[crit8-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f11_shipped_sampled_case_uses_exact_structured_criteria
+PASSED tests/test_evaluation_review_fixes.py::test_f13_weighted_score_fails_the_verdict_only_when_a_threshold_is_declared
+PASSED tests/test_evaluation_review_fixes.py::test_f13_weighted_threshold_catches_a_validator_whose_false_accepts_weigh_more
+PASSED tests/test_evaluation_review_fixes.py::test_f13_schema_bounds_min_weighted_score[0]
+PASSED tests/test_evaluation_review_fixes.py::test_f13_schema_bounds_min_weighted_score[-0.1]
+PASSED tests/test_evaluation_review_fixes.py::test_f13_schema_bounds_min_weighted_score[1.5]
+PASSED tests/test_evaluation_review_fixes.py::test_f13_schema_bounds_min_weighted_score[0.5]
+PASSED tests/test_evaluation_review_fixes.py::test_f14_an_approval_request_is_counted_as_needs_approval_not_unknown
+PASSED tests/test_evaluation_review_fixes.py::test_f15_sampling_reports_any_pass_and_majority_pass_under_honest_names
+PASSED tests/test_evaluation_review_fixes.py::test_f15_majority_pass_needs_more_than_half
+PASSED tests/test_evaluation_review_fixes.py::test_f16_reviewer_mutant_m3_forty_percent_vague_fails
+PASSED tests/test_evaluation_review_fixes.py::test_f16_the_wilson_gate_rejects_what_the_pass_fraction_alone_accepts
+PASSED tests/test_evaluation_review_fixes.py::test_f16_classification_boundary_mutants_are_caught[positive-needs-two]
+PASSED tests/test_evaluation_review_fixes.py::test_f16_classification_boundary_mutants_are_caught[negative-needs-two]
+PASSED tests/test_evaluation_review_fixes.py::test_f16_classification_boundary_mutants_are_caught[tie-is-positive]
+PASSED tests/test_evaluation_review_fixes.py::test_f16_classification_boundary_mutants_are_caught[tie-is-negative]
+PASSED tests/test_evaluation_review_fixes.py::test_f16_schema_bounds_min_wilson_lower_95[0.56-True]
+PASSED tests/test_evaluation_review_fixes.py::test_f16_schema_bounds_min_wilson_lower_95[1-True]
+PASSED tests/test_evaluation_review_fixes.py::test_f16_schema_bounds_min_wilson_lower_95[0-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f16_schema_bounds_min_wilson_lower_95[-0.1-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f16_schema_bounds_min_wilson_lower_95[1.1-False]
+PASSED tests/test_evaluation_review_fixes.py::test_f16_schema_bounds_min_wilson_lower_95[0.5-False]
+PASSED tests/test_evaluation.py::test_every_suite_file_is_schema_valid_and_has_unique_case_ids
+PASSED tests/test_evaluation.py::test_suite_schema_rejects_unknown_check_and_extra_fields
+PASSED tests/test_evaluation.py::test_duplicate_case_ids_are_rejected
+PASSED tests/test_evaluation.py::test_missing_suite_schema_fails_closed
+PASSED tests/test_evaluation.py::test_suite_capability_mismatch_is_refused
+PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-failure-semantics.yaml]
+PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-json-validator.yaml]
+PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-text-normalizer.yaml]
+PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-word-counter.yaml]
+PASSED tests/test_evaluation.py::test_expected_failures_are_measured_as_error_categories
+PASSED tests/test_evaluation.py::test_external_protocol_suites_run_a_real_subprocess[process-echo.yaml-process-echo.yaml-echo_tool.py-process-json-stdio]
+PASSED tests/test_evaluation.py::test_external_protocol_suites_run_a_real_subprocess[mcp-echo.yaml-mcp-echo.yaml-mcp_server.py-mcp]
+PASSED tests/test_evaluation.py::test_wrong_implementation_is_caught
+PASSED tests/test_evaluation.py::test_accept_everything_validator_is_caught_and_weighted
+PASSED tests/test_evaluation.py::test_off_by_one_counter_is_caught
+PASSED tests/test_evaluation.py::test_non_determinism_is_caught_by_consistency
+PASSED tests/test_evaluation.py::test_crashing_capability_is_a_measured_failure_not_a_harness_crash
+PASSED tests/test_evaluation.py::test_latency_threshold_and_latency_check
+PASSED tests/test_evaluation.py::test_replay_reproduces_the_digest_and_detects_a_change
+PASSED tests/test_evaluation.py::test_digest_covers_suite_and_manifest
+PASSED tests/test_evaluation.py::test_percentile_nearest_rank
+PASSED tests/test_evaluation.py::test_cli_run_and_compare_exit_codes
+PASSED tests/test_evaluation.py::test_suites_reproduce_the_pinned_baseline_digests
+195 passed in 90.96s (0:01:30)
+rc=0
