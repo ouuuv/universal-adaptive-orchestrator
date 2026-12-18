@@ -15,3 +15,8 @@ run src/uao/importer.py '            check_operation_input(manifest, operation, 
 run src/uao/importer.py '            out_errors = check_operation_output(manifest, operation, env.output) if env.status == "succeeded" else []' '            out_errors = []'
 run src/uao/validation.py '    return cls(schema, registry=referencing.Registry())' '    return cls(schema)'
 run src/uao/validation.py '        raise SchemaUnusable(f"unresolvable $ref: {exc}"[:300]) from exc' '        return []'
+# PR #53 review LOW-1: the connector must not be created before the input check
+run src/uao/distributed/worker.py '        payload = item.get("input") or {}
+' '        self.connectors.create(manifest)
+        payload = item.get("input") or {}
+'
