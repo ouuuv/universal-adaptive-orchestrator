@@ -23,7 +23,7 @@ Source: evaluation/reviews/2026-12-17_evaluation_reviewer.md, F13-F15 (all low).
 
 ## Results
 - `eval-summary.txt`: `tools/eval_suite.py --baseline` exit 0, 12/12 digests match (none changed; case count 65).
-- `pytest-evaluation-py3.14.log`: the evaluation test files.
+- `pytest-evaluation-py3.14.log`: the three evaluation test files, 174 passed. Full local suite (py3.14, SQLite): exit 0.
 - `mutation_checks.py`: 6 mutants (threshold ignored, exclusive boundary, threshold always applied, UNKNOWN again, old
   names, tie counted as majority): 6/6 killed (`mutation_checks.log`).
 
