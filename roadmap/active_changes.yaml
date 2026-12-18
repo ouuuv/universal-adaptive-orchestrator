@@ -135,6 +135,7 @@ additions:
   - {work_id: UAO-P11-103, phase: P11, title: "سيناريو مؤسسة متعدد الإدارات", acceptance: "مشتريات ومالية ومخزون وموارد بشرية وموافقات من طرف إلى طرف", dependencies: [UAO-P07-101, UAO-P06-109], owner: "مهندس الجودة", priority: "عالٍ"}
   - {work_id: UAO-P11-104, phase: P11, title: "سيناريو مصنع ضمن المحاكاة", acceptance: "مواد وجدولة ومعدة وصيانة وجودة وموافقات مع حدود OT", dependencies: [UAO-P04-102, UAO-P07-101], owner: "مهندس الجودة", priority: "عالٍ"}
   - {work_id: UAO-P11-105, phase: P11, title: "تقييم جودة التخطيط على حالات معيارية", acceptance: "معدلات الخطأ والتحقق والرفض والتصعيد مسجلة", dependencies: [UAO-P06-110, UAO-P11-009], owner: "مهندس الجودة", priority: "عالٍ"}
+  - {work_id: UAO-P06-111, phase: P06, title: "فرض عقد العملية (input_schema/output_schema) على كل مسارات التنفيذ", acceptance: "رفض المدخل المخالف بـINVALID_INPUT قبل استدعاء الموصل ودون أثر، ورفض المخرج المخالف بـOUTPUT_INVALID، على مسارات التفويض والعامل الموزع والاختبار المعزول، باختبارات إيجابية وسلبية وطفرات", dependencies: [UAO-P06-102], owner: "مهندس المنصة", priority: "حرج"}  # CR-0007: roadmap/decisions/2026-12-18_CR-0007_REGISTER_UAO-P06-111.md
   - {work_id: UAO-P12-101, phase: P12, title: "بوابة النشر على أجهزة/VMs متعددة فعلية", acceptance: "تشغيل على مضيفين منفصلين على الأقل بشبكة حقيقية", dependencies: [UAO-P06-103, UAO-P12-001], owner: "مهندس SRE", priority: "عالٍ"}
 
 # ---------------------------------------------------------------------------
