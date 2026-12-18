@@ -512,10 +512,41 @@ def _subprocess_provenance(manifest: CapabilityManifest) -> dict[str, Any] | Non
             out["version"] = (proc.stdout or proc.stderr).strip()[:80] or None
         except (OSError, subprocess.SubprocessError):
             pass
-    if len(command) > 1 and Path(command[1]).is_file():
-        out["script"] = command[1]
-        out["script_sha256"] = _file_sha256(Path(command[1]))
+    # PR #61 review: the code identity is every file the command names, not only ``command[1]``. ``python3 -u
+    # tool.py``, ``python3 -m pkg.tool`` and a directly executed ``tool.py`` / binary are all covered; when the
+    # command names no hashable code at all the identity is UNVERIFIED and the verdict fails closed.
+    interpreter = bool(re.fullmatch(r"python(\d+(\.\d+)*t?)?", Path(command[0]).name))
+    files: list[dict[str, str]] = []
+    if not interpreter and out["executable_sha256"]:  # command0 is the tool itself (script or binary)
+        files.append({"arg": command[0], "sha256": out["executable_sha256"]})
+    args = list(command[1:])
+    for i, arg in enumerate(args):
+        if not isinstance(arg, str):
+            continue
+        if interpreter and i > 0 and args[i - 1] == "-m":
+            path = _module_file(arg)
+            if path is not None:
+                files.append({"arg": f"-m {arg}", "sha256": _file_sha256(path)})
+        elif not arg.startswith("-") and Path(arg).is_file():
+            files.append({"arg": arg, "sha256": _file_sha256(Path(arg))})
+    out["code_files"] = files
+    out["code_identity"] = "VERIFIED" if files else "UNVERIFIED"
+    if files and interpreter:  # backward-compatible report fields: the first named script
+        first = next((f for f in files if not f["arg"].startswith("-m ")), files[0])
+        out["script"], out["script_sha256"] = first["arg"], first["sha256"]
     return out
+
+
+def _module_file(name: str) -> Path | None:
+    """Locate ``python -m name`` on disk without importing it (importing could execute package code)."""
+    if not re.fullmatch(r"[A-Za-z_][\w]*(\.[A-Za-z_][\w]*)*", name):
+        return None
+    rel = Path(*name.split("."))
+    for base in [Path.cwd(), *(Path(p) for p in sys.path if p)]:
+        for cand in (base / rel.with_suffix(".py"), base / rel / "__main__.py"):
+            if cand.is_file():
+                return cand
+    return None
 
 
 def _invoke(connector: Any, operation: str, payload: dict[str, Any], case_id: str, rep: int,
@@ -723,6 +754,12 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
         claim = "MEASURED_AGAINST_EXTERNAL_PROVIDER"
     else:  # F1: credentials present but no call succeeded: nothing about the provider was measured
         claim = "ATTEMPTED_NO_SUCCESSFUL_CALL"
+    sub_prov = _subprocess_provenance(manifest)
+    verdict = _verdict(suite.get("acceptance", {}), metrics)
+    if sub_prov is not None and sub_prov.get("code_identity") != "VERIFIED" and verdict["result"] == "PASS":
+        # PR #61 review: a PASS is never reported for code whose identity could not be bound to the digest
+        verdict = {"result": "INCOMPLETE", "reasons": ["subprocess code identity UNVERIFIED: no hashable file"],
+                   "thresholds": verdict["thresholds"]}
     report = {
         "schema": REPORT_SCHEMA_ID,
         "suite": {"id": suite["suite_id"], "version": suite["version"], "path": suite.get("_path"),
@@ -732,9 +769,9 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
                        "manifest_sha256": sha256_of(manifest_doc), "test_only": test_only},
         "environment": {"uao_version": __version__, "python": platform.python_version(),
                         "platform": platform.platform(), "git_sha": git_sha, "started_at": started,
-                        "repeats": repeats, "subprocess": _subprocess_provenance(manifest)},
+                        "repeats": repeats, "subprocess": sub_prov},
         "metrics": metrics,
-        "verdict": _verdict(suite.get("acceptance", {}), metrics),
+        "verdict": verdict,
         "cases": cases,
         "claims": {
             "real_provider_quality": claim,
@@ -785,8 +822,8 @@ def result_digest(report: dict[str, Any]) -> str:
         core["labels_sha256"] = report["labels"]["sha256"]
     sub = (report.get("environment") or {}).get("subprocess")
     if sub:  # review F9: a change to the subprocess tool's script changes the digest (the interpreter does not)
-        core["subprocess"] = {"command0": sub.get("command0"), "script": sub.get("script"),
-                              "script_sha256": sub.get("script_sha256")}
+        core["subprocess"] = {"command0": sub.get("command0"), "code_files": sub.get("code_files"),
+                              "code_identity": sub.get("code_identity")}
     return sha256_of(core)
 
 

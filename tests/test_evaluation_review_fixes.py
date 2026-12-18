@@ -837,7 +837,8 @@ def test_f9_the_subprocess_script_hash_is_part_of_the_digest(settings, monkeypat
     sub = rep["environment"]["subprocess"]
     assert sub["script"] == "examples/tools/echo_tool.py" and len(sub["script_sha256"]) == 64
     changed = copy.deepcopy(rep)
-    changed["environment"]["subprocess"]["script_sha256"] = "0" * 64  # the tool's code changed, outputs did not
+    assert sub["code_identity"] == "VERIFIED" and sub["code_files"][0]["sha256"] == sub["script_sha256"]
+    changed["environment"]["subprocess"]["code_files"][0]["sha256"] = "0" * 64  # code changed, outputs did not
     assert ev.result_digest(changed) != rep["result_digest"]
 
 
@@ -863,3 +864,55 @@ def test_f17_a_case_scoped_check_without_a_case_key_never_matches_an_output_only
         assert ok is False and extra["pending"] is True and "no case key" in detail
     ok, _, extra = ev._check({**check, "label_scope": "output"}, env, 1.0, None, labels, None)
     assert ok is True and extra["pending"] is False
+
+
+# ------------------------------------------------------------------ PR #61 review: every code form is bound
+def _prov(cmd):
+    return ev._subprocess_provenance(ev.CapabilityManifest.model_construct(entrypoint={"command": cmd}))
+
+
+def test_pr61_interpreter_flags_before_the_script_still_hash_it(tmp_path):
+    tool = tmp_path / "tool.py"; tool.write_text("print(1)\n")
+    out = _prov([sys.executable, "-u", str(tool)])
+    assert out["code_identity"] == "VERIFIED"
+    assert out["code_files"] == [{"arg": str(tool), "sha256": hashlib.sha256(tool.read_bytes()).hexdigest()}]
+
+
+def test_pr61_python_dash_m_hashes_the_module_without_importing_it(tmp_path, monkeypatch):
+    pkg = tmp_path / "pkgx"; pkg.mkdir(); (pkg / "__init__.py").write_text("raise SystemExit('imported')\n")
+    (pkg / "tool.py").write_text("print(2)\n")
+    monkeypatch.chdir(tmp_path)
+    out = _prov([sys.executable, "-m", "pkgx.tool"])
+    assert out["code_identity"] == "VERIFIED"
+    assert out["code_files"][0]["arg"] == "-m pkgx.tool"
+    assert out["code_files"][0]["sha256"] == hashlib.sha256((pkg / "tool.py").read_bytes()).hexdigest()
+
+
+def test_pr61_a_directly_executed_tool_binds_its_own_hash(tmp_path):
+    tool = tmp_path / "tool.py"; tool.write_text("#!/usr/bin/env python3\nprint(3)\n"); tool.chmod(0o755)
+    out = _prov([str(tool)])
+    assert out["code_identity"] == "VERIFIED"
+    assert out["code_files"][0]["sha256"] == hashlib.sha256(tool.read_bytes()).hexdigest()
+
+
+def test_pr61_changing_a_direct_tool_changes_the_digest(settings, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    rep = _run("process-echo.yaml", str(ROOT / "examples/capabilities/process-echo.yaml"), settings)
+    a = copy.deepcopy(rep); a["environment"]["subprocess"]["code_files"] = [{"arg": "tool", "sha256": "1" * 64}]
+    b = copy.deepcopy(a); b["environment"]["subprocess"]["code_files"][0]["sha256"] = "2" * 64
+    assert ev.result_digest(a) != ev.result_digest(b)
+
+
+def test_pr61_an_interpreter_with_no_code_file_is_unverified():
+    out = _prov([sys.executable, "-c", "print(1)"])
+    assert out["code_identity"] == "UNVERIFIED" and out["code_files"] == []
+
+
+def test_pr61_unverified_code_identity_never_reports_pass(settings, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    real = ev._subprocess_provenance
+    monkeypatch.setattr(ev, "_subprocess_provenance",
+                        lambda m: {**(real(m) or {}), "code_files": [], "code_identity": "UNVERIFIED"})
+    rep = _run("process-echo.yaml", str(ROOT / "examples/capabilities/process-echo.yaml"), settings)
+    assert rep["verdict"]["result"] == "INCOMPLETE"
+    assert "code identity UNVERIFIED" in rep["verdict"]["reasons"][0]
