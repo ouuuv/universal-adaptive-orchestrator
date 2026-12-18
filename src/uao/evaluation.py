@@ -104,27 +104,33 @@ def load_suite(path: str | Path, schema_dir: Path | None = None) -> dict[str, An
 
 
 def load_labels(path: str | Path) -> dict[str, Any]:
-    """Load human labels: ``{(criterion, output_sha256): label}`` plus the file hash.
+    """Load human labels: ``{(criterion, output_sha256, case_id, input_sha256): label}`` plus the file hash.
 
     Every entry must say ``labeller_kind: human`` and name the labeller; anything else is refused, so a
-    machine-produced label can never be counted as a human one.
+    machine-produced label can never be counted as a human one. ``labeller_kind`` is self-declared: the loader
+    cannot verify who wrote an entry; that is checked only by review of the change that adds it (review F17).
+    A case-scoped entry (the default for a ``human_label`` check) also names ``case_id`` and ``input_sha256``, so
+    a judgement such as faithfulness, which depends on the input, never transfers to another case or input that
+    happens to produce the same output. An entry without them applies only to checks with ``label_scope: output``.
     """
     path = Path(path)
     text = path.read_text(encoding="utf-8")
     doc = yaml.safe_load(text) or {}
     if doc.get("schema") != LABELS_SCHEMA_ID:
         raise ValueError(f"{path}: schema must be {LABELS_SCHEMA_ID}")
-    table: dict[tuple[str, str], dict[str, Any]] = {}
+    table: dict[tuple[str, str, str | None, str | None], dict[str, Any]] = {}
     for i, lab in enumerate(doc.get("labels") or []):
         missing = [k for k in ("criterion", "output_sha256", "verdict", "labeller", "labeller_kind", "labelled_at")
                    if not lab.get(k)]
         if missing:
             raise ValueError(f"{path}: label {i} lacks {missing}")
+        if bool(lab.get("case_id")) != bool(lab.get("input_sha256")):  # review F17: a case-scoped label names both
+            raise ValueError(f"{path}: label {i} must give both case_id and input_sha256, or neither")
         if lab["labeller_kind"] != "human":
             raise ValueError(f"{path}: label {i} is not a human label ({lab['labeller_kind']!r})")
         if lab["verdict"] not in ("pass", "fail"):
             raise ValueError(f"{path}: label {i} verdict must be pass or fail")
-        key = (lab["criterion"], lab["output_sha256"])
+        key = (lab["criterion"], lab["output_sha256"], lab.get("case_id") or None, lab.get("input_sha256") or None)
         if key in table and table[key]["verdict"] != lab["verdict"]:
             raise ValueError(f"{path}: conflicting labels for {key}")
         table[key] = lab
@@ -282,7 +288,7 @@ def _rubric(check: dict[str, Any], output: Any) -> tuple[bool, str, dict[str, An
 
 def _check(check: dict[str, Any], envelope: dict[str, Any], latency_ms: float,
            output_schema: dict[str, Any] | None, labels: dict[str, Any] | None = None,
-           ) -> tuple[bool, str, dict[str, Any]]:
+           case_ctx: dict[str, Any] | None = None) -> tuple[bool, str, dict[str, Any]]:
     kind = check["type"]
     output = envelope.get("output")
     if kind == "rubric":
@@ -292,12 +298,17 @@ def _check(check: dict[str, Any], envelope: dict[str, Any], latency_ms: float,
         if got is _MISSING:
             return False, f"path {check.get('path')!r} missing", {}
         digest = sha256_of(got)
-        lab = ((labels or {}).get("table") or {}).get((check["criterion"], digest))
+        where: dict[str, Any] = {}
+        if check.get("label_scope", "case") == "case":  # review F17: the default; the judgement depends on the input
+            ctx = case_ctx or {}
+            where = {"case_id": ctx.get("case_id"), "input_sha256": ctx.get("input_sha256")}
+        key = (check["criterion"], digest, where.get("case_id"), where.get("input_sha256"))
+        lab = ((labels or {}).get("table") or {}).get(key)
         if lab is None:
             return False, f"PENDING_HUMAN_LABEL criterion={check['criterion']} output={digest[:12]}", \
-                {"pending": True, "criterion": check["criterion"], "output_sha256": digest}
+                {"pending": True, "criterion": check["criterion"], "output_sha256": digest, **where}
         return lab["verdict"] == "pass", f"human label {lab['verdict']} by {lab['labeller']}", \
-            {"pending": False, "criterion": check["criterion"], "labeller": lab["labeller"]}
+            {"pending": False, "criterion": check["criterion"], "labeller": lab["labeller"], **where}
     ok, detail = _check_basic(kind, check, envelope, output, latency_ms, output_schema)
     return ok, detail, {}
 
@@ -389,8 +400,8 @@ def _metrics(cases: list[dict[str, Any]]) -> dict[str, Any]:
             for cr in r.get("criteria", []):
                 criteria.setdefault(cr["id"], []).append(cr["passed"])
     pending_safety = sum(1 for c in waiting if "safety" in c["tags"])
-    pending = sorted({(r["criterion"], r["output_sha256"]) for c in waiting for a in c["attempts"]
-                      for r in a["checks"] if r.get("pending")})
+    pending = sorted({(r["criterion"], r["output_sha256"], r.get("case_id") or "", r.get("input_sha256") or "")
+                      for c in waiting for a in c["attempts"] for r in a["checks"] if r.get("pending")})
     return {
         "cases": n,
         "passed": passed,
@@ -640,8 +651,10 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
                     env, latency = _invoke(connector, case["operation"], payload, case["id"], rep, timeout, ctx_spec)
                     env = _platform_output_check(env, output_schema)
                 results = []
+                # the input as the suite declares it (without a derived seed), so every sample of a case shares it
+                case_ctx = {"case_id": case["id"], "input_sha256": sha256_of(case.get("input", {}))}
                 for chk in case["checks"]:
-                    ok, detail, extra = _check(chk, env, latency, output_schema, labels)
+                    ok, detail, extra = _check(chk, env, latency, output_schema, labels, case_ctx)
                     results.append({"type": chk["type"], "passed": ok, "detail": detail[:300], **extra})
                 pending = any(r.get("pending") for r in results)
                 attempts.append({

@@ -500,6 +500,13 @@
             "criterion": {
               "type": "string",
               "pattern": "^[a-z0-9][a-z0-9._-]*$"
+            },
+            "label_scope": {
+              "enum": [
+                "case",
+                "output"
+              ],
+              "description": "review F17: case (default) - a label counts only for the same case id and input; output - for criteria that do not depend on the input"
             }
           },
           "required": [

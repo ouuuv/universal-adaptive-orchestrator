@@ -24,7 +24,9 @@ Versioned benchmark cases for capabilities, run through the normal connector con
   * Structured values use `equals` (type-strict), `set_equals` (the same items in any order, as a multiset; `project: <key>` compares one key that every item must have) and `length` (item count of a list or object).
 * `human_label`: the value at `path` is hashed and looked up in the suite's `labels_file` under its `criterion`.
   * A missing label is pending. It is never counted as a pass, and it is never hidden behind a pending status: a hard failure in the same case still fails.
-  * The loader refuses entries whose `labeller_kind` is not `human`, entries with a malformed verdict, and conflicting entries.
+  * The loader refuses entries whose `labeller_kind` is not `human`, entries with a malformed verdict, entries that give only one of `case_id` and `input_sha256`, and conflicting entries.
+  * `label_scope: case` (the default) binds a label to the case id and the SHA-256 of the case's declared input as well as the output, so an input-dependent judgement such as faithfulness never transfers to another case or input that yields the same output. `label_scope: output` is for input-independent criteria (e.g. tone) and uses entries without `case_id`/`input_sha256`. Each pending check in a report lists the exact key to label (review F17).
+  * `labeller_kind: human` is self-declared. The loader cannot verify who wrote an entry; that rests only on review of the pull request that adds it (review F17).
 
 ## Cases a suite may declare
 * `sampling: {samples, min_pass_fraction, min_wilson_lower_95?, seed_field?, replay_tolerance?}` declares a non-deterministic case.
