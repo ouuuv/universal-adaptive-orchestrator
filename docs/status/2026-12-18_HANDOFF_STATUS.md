@@ -9,37 +9,60 @@ EXTERNALLY_GATED, BLOCKED and NOT STARTED.
 - Collaborators (`GET /collaborators`): `xuuux-voox` admin and `uooouy` admin. No admin change was needed or made.
 
 ## Branch protection on `main`
-| Setting | Before | Now | Evidence |
+| Setting | Before (UNVERIFIED, see note) | Now | Evidence |
 |---|---|---|---|
 | required approving reviews | 0 | 1 | VERIFIED (protection API read-back) |
 | require_last_push_approval | false | true | VERIFIED |
 | dismiss_stale_reviews | true | true | VERIFIED |
 | enforce_admins | true | true | VERIFIED |
-| require_code_owner_reviews | false | false | PENDING: enable after #60 (CODEOWNERS for both accounts) merges |
+| require_code_owner_reviews | false | false | PENDING: enable after #63 (CODEOWNERS for both accounts; replaces #60) merges |
 | required checks (strict) | 11: baseline-integrity, tests py3.11-3.14, package, distributed-postgres, admin-ui-smoke, codeql x3 | unchanged | VERIFIED |
 | force push / deletion | blocked | blocked | VERIFIED; rulesets `protect-all-branches-history` and `protect-all-tags` are active |
 
+Note on the Before column: these values were read live by this agent through the protection API at handoff,
+before the change. No response was saved to the repository, so an independent reader cannot verify them. They
+are UNVERIFIED as evidence. The Now column was re-read at about 17:30Z (counted as an AI-agent read-back, not human
+verification).
+
 Finding: before this change, PRs #45-#56 were merged with 0 required approvals and no counterpart review. This is
 recorded as history and was not re-judged.
+
+## Governance contradiction and the REV3 record
+`EXECUTION_STATUS.md` (line 153 at the time of review) describes `xuuux-voox` as the owner's account and not an
+independent reviewer. REV3 §5 makes `xuuux-voox` the counterpart reviewer for `uooouy` and authorises it as admin.
+The REV3 text as received is recorded in `roadmap/decisions/2026-12-18_OWNER_DIRECTIVE_REV3.md` (in #63). That
+record decides OD-06 and leaves OD-01 open. The contradiction stays open until #63 merges and `EXECUTION_STATUS.md`
+is reconciled. Both accounts are operated by AI agents, so their mutual review is not human independence. `ouuuv`
+is an Organization, and `uooouy` owns it.
+
+## Identity incident (PR #60)
+Between sessions the sandbox credentials were switched from `xuuux-voox` to `uooouy`. Two author-side commits
+on #60 (`d5805c2`, `9d542ac`) were therefore pushed as `uooouy`, the required reviewer. This was disclosed on
+#60, which was then closed. The same tree was re-committed as one `xuuux-voox` commit in #63, together with a new
+rule: the required reviewer must not have authored or committed any commit in the PR. The agent then stopped
+writing until the owner chose the identity, and it did not review or approve anything under `uooouy`.
 
 ## Cross-identity review
 - PR #59 (`uooouy`): CHANGES_REQUESTED by `xuuux-voox` on `19b4418` (review 6405599434). Its `pull_request_target`
   runs ended in `startup_failure`, because GitHub blocks that event in public repositories by default.
   `pull_request_review` runs the PR's own workflow file, so the result can be forged.
-- The rule is now enforced natively (see the table). PR #60 (`xuuux-voox`) adds CODEOWNERS for both accounts, a
-  fail-closed checker and a trusted-trigger audit. 68 tests pass and 9/9 mutants are killed. The live audit
-  passed. #60 needs a formal APPROVED review from `uooouy`.
+- The rule is now enforced natively (see the table). PR #63 (`xuuux-voox`, replaces #60) adds CODEOWNERS for
+  both accounts, a fail-closed checker, a check for reviewer-authored commits and a trusted-trigger audit. 85 tests
+  pass and 17/17 mutants are killed. The live audit (read-only, through `gh`) reports `ok: true` with no merged
+  violations, and flags #60. #63 needs a formal APPROVED review from `uooouy`.
 - Status: PARTIALLY VERIFIED. The native rule is verified in the settings and was used for #58. The Actions audit
-  has not run yet; it first runs after #60 merges.
+  has not run yet; it first runs after #63 merges.
 
 ## Pull requests
 | PR | Author | Status | Note |
 |---|---|---|---|
-| #57 OD-01..OD-09 register | uooouy | APPROVED by xuuux-voox on `f0699fe`; BEHIND main | needs a base update by `uooouy`, then re-approval (stale approvals are dismissed) |
+| #57 OD-01..OD-09 register | uooouy | CHANGES_REQUESTED by xuuux-voox on `ffd3336` (review 6414257538) | Correction: the earlier claim that the approval would be dismissed was wrong. GitHub carried APPROVED 6405596104 forward to `ffd3336` after the base update, because the merge-from-main diff did not touch the PR's own changes. Re-review: HIGH, only `uooouy` is pinned as implementer, so an owner decision by `xuuux-voox` would pass |
 | #58 F17 labels | uooouy | MERGED `28be2fa` (squash) | APPROVED by xuuux-voox on `ebc5b08`; all required checks green |
-| #59 cross-identity workflow | uooouy | CHANGES_REQUESTED | superseded by #60 |
-| #60 cross-identity audit | xuuux-voox | open | needs `uooouy` |
-| #61 P11-009 F9 completion + F17 fail-closed | xuuux-voox | open | needs `uooouy` |
+| #59 cross-identity workflow | uooouy | CHANGES_REQUESTED | superseded by #63 |
+| #60 cross-identity audit | xuuux-voox | CLOSED | identity incident; replaced by #63 |
+| #61 P11-009 F9 completion + F17 fail-closed | xuuux-voox | CHANGES_REQUESTED by uooouy on `5126a91`; fixes pushed in `f7177e3` | needs `uooouy` to re-review `f7177e3`; the import closure stays a known limit |
+| #62 this status record | xuuux-voox | COMMENTED by uooouy on `07ceeee`; corrected in this commit | needs `uooouy` |
+| #63 cross-identity audit (replaces #60) | xuuux-voox | open, `77f2c30` | needs `uooouy` |
 
 ## Roadmap (`roadmap/ROADMAP.active.csv`, live count)
 154 Work IDs: 18 DONE, 14 IN_PROGRESS, 122 NOT_STARTED. This pass changed no status. Full per-Work-ID
@@ -51,15 +74,16 @@ traceability (requirement -> code -> tests -> evidence) has NOT been rebuilt yet
 |---|---|
 | F1-F8, F10-F16 | merged into main (PRs #42, #47, #49, #50, #52, #55, #56); IMPLEMENTED, with tests |
 | F17 | merged (#58); the fail-closed follow-up is in #61 |
-| F9 | the provenance was merged; the digest binding is in #61 |
+| F9 | the provenance was merged; the digest binding for every named code file is in #61 (`f7177e3`); imported modules are not covered |
 | F18 | OPEN (mutants M5, M6, M13 and the section 2 coverage gaps) |
 UAO-P11-009 stays IN_PROGRESS. Agent reviews are not human reviews, and no human labels exist.
 
 ## Tests run by this agent (local, Python 3.14.8)
 - Full suite on `main` at `28be2fa`: one failure, `tests/security/test_sbom.py`, caused by the environment. `httpx`
   was missing in the sandbox and `httpx2` was installed instead; CI on main is green. The rerun with `httpx`
-  installed is recorded in the PR #60 discussion.
-- `tests/test_cross_identity_review.py`: 68 passed. Evaluation suites: 198 passed (on #58 and on #61).
+  installed: full suite exit 0 on #60's branch and on #61 `f7177e3`.
+- `tests/test_cross_identity_review.py`: 85 passed (#63). Evaluation suites on #61 `f7177e3`: all passed, and the
+  F9/PR #61 mutants are 8/8 killed.
 
 ## External gates (EXTERNALLY_GATED, unchanged)
 A real LLM provider, real human labels, OIDC/SAML IdP, PLC/OPC UA/MQTT/ERP, KMS/HSM, PITR on a separate host,
