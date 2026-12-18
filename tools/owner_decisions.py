@@ -3,7 +3,7 @@
 
 Offline (`check`) this is a CONSISTENCY check only. A DECIDED entry needs a record file inside roadmap/decisions/ that
 names the decision id and the deciding account, plus an `evidence_url` to an APPROVED GitHub pull-request review. The
-deciding account must be the confirmed owner and never the implementing account (pinned below). The responsibility
+deciding account must be the confirmed owner and never one of the implementing accounts (pinned below). The responsibility
 matrix may not leave DRAFT without a DECIDED OD-02. `decided_by_account` is self-declared text, so offline the check
 cannot prove who decided.
 
@@ -28,8 +28,10 @@ ROOT = Path(__file__).resolve().parents[1]
 REGISTER = ROOT / "governance" / "owner_decisions_required.yaml"
 MATRIX = ROOT / "governance" / "responsibility_matrix.yaml"
 REPO = "ouuuv/universal-adaptive-orchestrator"
-# Pinned: changing the implementing account must change this line too, so the change is visible in review.
-IMPLEMENTING_ACCOUNT = "uooouy"
+# Pinned: changing the implementing accounts must change this line too, so the change is visible in review.
+# Both identities of the cross-identity rule (roadmap/decisions/2026-12-18_OWNER_DIRECTIVE_REV3.md, section 5) are
+# operated by AI implementing agents, so neither may decide, confirm or prove an owner decision (#57 review 6414257538).
+IMPLEMENTING_ACCOUNTS = frozenset({"uooouy", "xuuux-voox"})
 EVIDENCE_URL = re.compile(rf"^https://github\.com/{re.escape(REPO)}/pull/(\d+)#pullrequestreview-(\d+)$")
 ROADMAP_IDS = set(re.findall(r"^(UAO-P\d\d-\d{3}),", (ROOT / "roadmap" / "ROADMAP.active.csv").read_text("utf-8"),
                              re.M))
@@ -45,6 +47,15 @@ def gh_fetch_review(pr: int, review: int) -> dict:
     r = api(f"repos/{REPO}/pulls/{pr}/reviews/{review}")
     p = api(f"repos/{REPO}/pulls/{pr}")
     return {"state": r["state"], "reviewer": r["user"]["login"], "pr_author": p["user"]["login"]}
+
+
+def _acct(value: object) -> str | None:
+    """GitHub logins are case-insensitive: compare them normalised, so `Xuuux-Voox` is not a different account."""
+    return value.strip().lower() if isinstance(value, str) and value.strip() else None
+
+
+def _is_implementer(value: object) -> bool:
+    return _acct(value) in IMPLEMENTING_ACCOUNTS
 
 
 def _record_problems(did: str, rec: dict, root: Path) -> list[str]:
@@ -63,8 +74,10 @@ def _record_problems(did: str, rec: dict, root: Path) -> list[str]:
 
 def problems(reg: dict, matrix: dict, root: Path = ROOT, fetch_review: Fetcher | None = None) -> list[str]:
     out: list[str] = []
-    if reg.get("implementing_account") != IMPLEMENTING_ACCOUNT:
-        out.append(f"implementing_account must be {IMPLEMENTING_ACCOUNT!r} (pinned in tools/owner_decisions.py)")
+    declared = reg.get("implementing_accounts")
+    if not isinstance(declared, list) or {_acct(a) for a in declared} != IMPLEMENTING_ACCOUNTS \
+            or len(declared) != len(IMPLEMENTING_ACCOUNTS):
+        out.append(f"implementing_accounts must be {sorted(IMPLEMENTING_ACCOUNTS)} (pinned in tools/owner_decisions.py)")
     ids = [d["id"] for d in reg["decisions"]]
     if len(ids) != len(set(ids)):
         out.append("duplicate decision id")
@@ -73,8 +86,8 @@ def problems(reg: dict, matrix: dict, root: Path = ROOT, fetch_review: Fetcher |
     od01 = by_id.get("OD-01", {})
     if owner and od01.get("status") != "DECIDED":
         out.append("confirmed_owner_account set without a DECIDED OD-01")
-    if owner and owner == IMPLEMENTING_ACCOUNT:
-        out.append("confirmed_owner_account equals the implementing account")
+    if owner and _is_implementer(owner):
+        out.append(f"confirmed_owner_account {owner!r} is an implementing account")
     for d in reg["decisions"]:
         if d["status"] not in ("OPEN", "DECIDED"):
             out.append(f"{d['id']}: unknown status {d['status']}")
@@ -88,12 +101,12 @@ def problems(reg: dict, matrix: dict, root: Path = ROOT, fetch_review: Fetcher |
             rec = d.get("record") or {}
             out += _record_problems(d["id"], rec, root)
             by = rec.get("decided_by_account")
-            if not by or by == IMPLEMENTING_ACCOUNT:
-                out.append(f"{d['id']}: decided by the implementing account or by nobody")
+            if not _acct(by) or _is_implementer(by):
+                out.append(f"{d['id']}: decided by an implementing account or by nobody")
             if d["id"] == "OD-01":
-                if by and owner and by != owner:
+                if by and owner and _acct(by) != _acct(owner):
                     out.append(f"OD-01: decided by {by!r}, but confirmed_owner_account is {owner!r}")
-            elif by != owner:
+            elif _acct(by) != _acct(owner):
                 out.append(f"{d['id']}: decided by {by!r}, not by the confirmed owner account {owner!r}")
             m = EVIDENCE_URL.match(rec.get("evidence_url") or "")
             if not m:
@@ -106,10 +119,12 @@ def problems(reg: dict, matrix: dict, root: Path = ROOT, fetch_review: Fetcher |
                 else:
                     if rv["state"] != "APPROVED":
                         out.append(f"{d['id']}: review state is {rv['state']}, not APPROVED")
-                    if rv["reviewer"] != by:
+                    if _acct(rv["reviewer"]) != _acct(by):
                         out.append(f"{d['id']}: review author {rv['reviewer']!r} is not {by!r}")
-                    if rv["reviewer"] == rv["pr_author"] or rv["reviewer"] == IMPLEMENTING_ACCOUNT:
+                    if _acct(rv["reviewer"]) == _acct(rv["pr_author"]):
                         out.append(f"{d['id']}: review is a self-review")
+                    if _is_implementer(rv["reviewer"]):
+                        out.append(f"{d['id']}: review author {rv['reviewer']!r} is an implementing account")
             for dep in d.get("depends_on", []):
                 if by_id.get(dep, {}).get("status") != "DECIDED":
                     out.append(f"{d['id']}: DECIDED before its dependency {dep}")

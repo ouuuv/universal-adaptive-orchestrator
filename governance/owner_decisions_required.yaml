@@ -4,13 +4,16 @@
 #   - path: a file inside roadmap/decisions/ that names the decision id and the deciding account;
 #   - evidence_url: an APPROVED pull-request review on this repository, written by decided_by_account.
 # `tools/owner_decisions.py check` (offline, run by pytest) is a CONSISTENCY check only: decided_by_account is
-# self-declared text, and with 0 required approvals the implementing account could write a consistent but false entry.
+# self-declared text: the two implementing accounts together (author plus counterpart approval) could still merge a
+# consistent but false entry, which is why the offline check alone proves nothing about who decided.
 # `tools/owner_decisions.py check --online` binds each DECIDED entry to its GitHub review (state APPROVED, review author
-# equal to decided_by_account, not the PR author, not the implementing account). A DECIDED entry is only a claim until
+# equal to decided_by_account, not the PR author, not an implementing account). A DECIDED entry is only a claim until
 # the online check has passed and a human has confirmed it.
 schema: uao-owner-decisions/1
 work_id: UAO-P00-002
-implementing_account: uooouy
+# Both cross-identity accounts are operated by AI implementing agents (REV3 section 5, PR #63); neither may decide,
+# confirm or prove an owner decision. Pinned in tools/owner_decisions.py.
+implementing_accounts: [uooouy, xuuux-voox]
 confirmed_owner_account: null  # set only by the OD-01 decision record
 decisions:
   - id: OD-01
@@ -21,10 +24,12 @@ decisions:
     facts:
       - "GOVERNANCE.md and .github/CODEOWNERS name @uooouy; the implementing agent also commits as uooouy"
       - "EXECUTION_STATUS.md records xuuux-voox as the owner's account"
+      - "REV3 section 5 (as transcribed by the agent in roadmap/decisions/2026-12-18_OWNER_DIRECTIVE_REV3.md, PR #63) makes uooouy and xuuux-voox the two implementer identities with mutual review; both are operated by AI agents, so neither can be the owner account recorded here"
       - "ouuuv is an organization, not a person (governance/responsibility_matrix.yaml, Q1)"
     options:
       - "@uooouy: then the owner and the implementer share one account; its approvals and CODEOWNERS reviews are not independent, and a separate implementing account is needed"
-      - "xuuux-voox (or another account): record it, and make it the CODEOWNERS owner"
+      - "xuuux-voox: excluded since REV3, because it is an implementing account operated by an AI agent"
+      - "another, human-operated account: record it here and in the OD-01 decision record"
     record: null
   - id: OD-02
     work_ids: [UAO-P00-002]
@@ -67,7 +72,9 @@ decisions:
     status: OPEN
     depends_on: [OD-01]
     facts:
-      - "main requires 0 approvals; .github/CODEOWNERS names only @uooouy, the implementing account, so a code-owner review today would be a self-review"
+      - "Since 2026-12-18 main requires 1 approval, require_last_push_approval, dismiss_stale_reviews and enforce_admins (protection API); require_code_owner_reviews is still false"
+      - "REV3 sections 5, 7.6 and 8 (agent transcription, PR #63) direct mutual review and a required code-owner review; PR #63 implements CODEOWNERS for both accounts"
+      - "Stays OPEN: OD-06 depends on OD-01, which is open, and a DECIDED entry needs a record by the confirmed owner; the REV3 transcription is not such a record"
     record: null
   - id: OD-07
     work_ids: [UAO-P00-003]

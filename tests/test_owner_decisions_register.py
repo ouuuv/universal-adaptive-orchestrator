@@ -11,7 +11,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import owner_decisions  # noqa: E402
-from owner_decisions import IMPLEMENTING_ACCOUNT, problems  # noqa: E402
+from owner_decisions import IMPLEMENTING_ACCOUNTS, problems  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTER = ROOT / "governance" / "owner_decisions_required.yaml"
@@ -78,11 +78,53 @@ def test_a_correctly_recorded_decision_chain_is_accepted(root):
     assert problems(reg, approved, root=root, fetch_review=_review()) == []
 
 
-def test_the_implementing_account_is_pinned():
-    assert IMPLEMENTING_ACCOUNT == "uooouy"
+def test_both_implementing_accounts_are_pinned():
+    assert IMPLEMENTING_ACCOUNTS == {"uooouy", "xuuux-voox"}
+
+
+@pytest.mark.parametrize("declared", [
+    None, "uooouy", ["uooouy"], ["xuuux-voox"], ["uooouy", "someone-else"],
+    ["uooouy", "xuuux-voox", "third"], ["uooouy", "uooouy"], ["uooouy", "xuuux-voox", "XUUUX-VOOX"],
+], ids=["missing", "string", "only-uooouy", "only-xuuux-voox", "wrong-second", "extra", "duplicate", "case-dup"])
+def test_the_register_must_declare_exactly_the_pinned_implementing_accounts(declared):
     reg, matrix = copy.deepcopy(_load())
-    reg["implementing_account"] = "someone-else"
-    assert any("must be 'uooouy'" in p for p in problems(reg, matrix))
+    reg["implementing_accounts"] = declared
+    assert any("implementing_accounts must be" in p for p in problems(reg, matrix))
+
+
+@pytest.mark.parametrize("by", ["xuuux-voox", "Xuuux-Voox", "UOOOUY", " uooouy "])
+def test_no_implementing_account_may_decide_in_any_spelling(root, by):
+    """#57 review 6414257538, use 1: decided_by_account may not be either implementing account."""
+    reg, matrix = copy.deepcopy(_load())
+    reg = _chain(reg)
+    _decided(reg, "OD-04", by)
+    assert any("OD-04: decided by an implementing account" in p for p in problems(reg, matrix, root=root))
+
+
+@pytest.mark.parametrize("owner", ["xuuux-voox", "XUUUX-VOOX", "uooouy"])
+def test_no_implementing_account_may_be_the_confirmed_owner(root, owner):
+    """#57 review 6414257538, use 2: confirmed_owner_account may not be either implementing account."""
+    reg, matrix = copy.deepcopy(_load())
+    _decided(reg, "OD-01", owner)
+    reg["confirmed_owner_account"] = owner
+    assert any("is an implementing account" in p and "confirmed_owner_account" in p
+               for p in problems(reg, matrix, root=root))
+
+
+@pytest.mark.parametrize("reviewer", ["xuuux-voox", "Xuuux-Voox", "uooouy"])
+def test_no_implementing_account_may_author_the_proving_review(root, reviewer):
+    """#57 review 6414257538, use 3: the online review may not be written by either implementing account."""
+    reg, matrix = copy.deepcopy(_load())
+    found = problems(_chain(reg), matrix, root=root, fetch_review=_review(reviewer=reviewer, pr_author="someone"))
+    assert any(f"review author {reviewer!r} is an implementing account" in p for p in found), found
+
+
+def test_logins_are_compared_case_insensitively_for_the_owner(root):
+    reg, matrix = copy.deepcopy(_load())
+    reg = _chain(reg)
+    reg["confirmed_owner_account"] = "Owner-Account"
+    assert problems(reg, dict(matrix, status="APPROVED"), root=root,
+                    fetch_review=_review(reviewer="OWNER-ACCOUNT")) == []
 
 
 def test_reviewer_probe_all_nine_decided_by_an_unconfirmed_account_is_rejected():
@@ -101,7 +143,7 @@ def test_reviewer_probe_all_nine_decided_by_an_unconfirmed_account_is_rejected()
     (_review(state="COMMENTED"), "not APPROVED"),
     (_review(reviewer="xuuux-voox"), "is not 'owner-account'"),
     (_review(pr_author="owner-account"), "self-review"),
-    (_review(reviewer="uooouy", pr_author="x"), "self-review"),
+    (_review(reviewer="uooouy", pr_author="x"), "is an implementing account"),
     (_fetch_fails, "could not be fetched"),
 ], ids=["not-approved", "other-reviewer", "pr-author-reviews", "implementer-reviews", "fetch-failed"])
 def test_online_binding_rejects_a_review_that_does_not_prove_the_decision(root, review, message):
@@ -121,7 +163,7 @@ def test_online_binding_rejects_a_review_that_does_not_prove_the_decision(root, 
     (lambda r, m: _od03_without_naming(r), "does not name OD-03"),
     (lambda r, m: _decided(r, "OD-01", "owner-account", url="https://example.com/x"), "evidence_url"),
     (lambda r, m: _decided(r, "OD-01", "owner-account", url=None), "evidence_url"),
-    (lambda r, m: _chain(r).update(confirmed_owner_account="uooouy"), "equals the implementing account"),
+    (lambda r, m: _chain(r).update(confirmed_owner_account="uooouy"), "is an implementing account"),
     (lambda r, m: _decided(r, "OD-01", "owner-account").update(confirmed_owner_account="other"), "OD-01: decided by"),
     (lambda r, m: r.update(confirmed_owner_account="xuuux-voox"), "without a DECIDED OD-01"),
     (lambda r, m: m.update(status="APPROVED"), "matrix marked approved"),
