@@ -36,5 +36,10 @@ Only `test-only-model.yaml` changed digest (0fa04abb... -> f6cd75ce...), recorde
 - `mutation_checks.py`: 4 source mutants (gate ignored, exclusive bound, gate replacing the pass fraction, declared
   value not reported): 4/4 killed (`mutation_checks.log`).
 
+## Rerun on main 499fa09
+After PR #55 (F13-F15) was squash-merged, this change was rebased onto main 499fa09 and all evidence was regenerated
+there: mutation 4/4 killed, the three evaluation test files 186 passed (exit 0), `eval_suite --baseline` exit 0 with
+12/12 matches.
+
 ## Not verified here
 CI on Python 3.11-3.13. Independent review pending. F17, F18 and F9 remain open; UAO-P11-009 stays IN_PROGRESS.

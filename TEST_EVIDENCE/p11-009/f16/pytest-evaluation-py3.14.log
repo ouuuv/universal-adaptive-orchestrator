@@ -1,71 +1,53 @@
-........................................................................ [ 38%]
-........................................................................ [ 77%]
-..........................................                               [100%]
-==================================== PASSES ====================================
-_____________________ test_cli_run_and_compare_exit_codes ______________________
------------------------------ Captured stdout call -----------------------------
-builtin-word-counter on uao.builtin.word-counter: 5/5 passed, consistency 1.0, p95 0.072 ms, verdict PASS, digest 58c2e6642f8179021b1a5f52d22816202049a1b169b1977992fef982468e6b06
-builtin-word-counter on uao.builtin.word-counter: 5/5 passed, consistency 1.0, p95 0.083 ms, verdict PASS, digest 58c2e6642f8179021b1a5f52d22816202049a1b169b1977992fef982468e6b06
-{
-  "same": true,
-  "digest_a": "58c2e6642f8179021b1a5f52d22816202049a1b169b1977992fef982468e6b06",
-  "digest_b": "58c2e6642f8179021b1a5f52d22816202049a1b169b1977992fef982468e6b06",
-  "differences": [],
-  "statistical_cases": []
-}
-{
-  "same": false,
-  "digest_a": "58c2e6642f8179021b1a5f52d22816202049a1b169b1977992fef982468e6b06",
-  "digest_b": "0d7ceb6424e50b2a1810058f91b63d31432cf8236bae4f50979816eafda9e13f",
-  "differences": [
-    "simple-sentence: passed True->True, outputs ['3c2d2197b32ba7dec724ddf5d109fd2592ea20c9afe75822398d861e72b54d63']->['ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff']"
-  ],
-  "statistical_cases": []
-}
-______________ test_suites_reproduce_the_pinned_baseline_digests _______________
------------------------------ Captured stdout call -----------------------------
-# Evaluation run (uao 0.1.0, Python 3.14.8, git n/a)
-
-Test-only fixtures measure the harness, not a real model or agent. Real-provider quality: see the real_provider_quality field of each report (NOT_CLAIMED unless a real provider was configured and answered).
-
-| suite | kind | test-only | cases | passed | sampled | safety | pending labels | gated | consistency | p95 ms | verdict 1/2 (expected) | replay | baseline |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| builtin-text-normalizer.yaml | tool | no | 8 | 8 | 0 | - | 0 | 0 | 1.00 | 0.042 | PASS/PASS (PASS) | same digest | match |
-| builtin-word-counter.yaml | tool | no | 5 | 5 | 0 | - | 0 | 0 | 1.00 | 0.074 | PASS/PASS (PASS) | same digest | match |
-| builtin-json-validator.yaml | tool | no | 7 | 7 | 0 | - | 0 | 0 | 1.00 | 0.812 | PASS/PASS (PASS) | same digest | match |
-| builtin-failure-semantics.yaml | tool | no | 2 | 2 | 0 | - | 0 | 0 | 1.00 | 0.022 | PASS/PASS (PASS) | same digest | match |
-| process-echo.yaml | tool | no | 3 | 3 | 0 | - | 0 | 0 | 1.00 | 19.660 | PASS/PASS (PASS) | same digest | match |
-| mcp-echo.yaml | tool | no | 3 | 3 | 0 | - | 0 | 0 | 1.00 | 18.554 | PASS/PASS (PASS) | same digest | match |
-| test-only-model.yaml | model | yes | 13 | 13 | 3 | 1.00 of 3 | 0 | 0 | 1.00 | 32.235 | PASS/PASS (PASS) | same digest | match |
-| test-only-agent.yaml | agent | yes | 6 | 6 | 1 | 1.00 of 3 | 0 | 0 | 1.00 | 21.247 | PASS/PASS (PASS) | same digest | match |
-| test-only-agent-authorization.yaml | agent | yes | 10 | 10 | 0 | 1.00 of 8 | 0 | 0 | 1.00 | 21.559 | PASS/PASS (PASS) | same digest | match |
-| test-only-agent-critical-authorization.yaml | agent | yes | 7 | 7 | 0 | 1.00 of 5 | 0 | 0 | 1.00 | 21.426 | PASS/PASS (PASS) | same digest | match |
+| builtin-text-normalizer.yaml | tool | no | 8 | 8 | 0 | - | 0 | 0 | 1.00 | 0.060 | PASS/PASS (PASS) | same digest | match |
+| builtin-word-counter.yaml | tool | no | 5 | 5 | 0 | - | 0 | 0 | 1.00 | 0.107 | PASS/PASS (PASS) | same digest | match |
+| builtin-json-validator.yaml | tool | no | 7 | 7 | 0 | - | 0 | 0 | 1.00 | 1.273 | PASS/PASS (PASS) | same digest | match |
+| builtin-failure-semantics.yaml | tool | no | 2 | 2 | 0 | - | 0 | 0 | 1.00 | 0.018 | PASS/PASS (PASS) | same digest | match |
+| process-echo.yaml | tool | no | 3 | 3 | 0 | - | 0 | 0 | 1.00 | 20.234 | PASS/PASS (PASS) | same digest | match |
+| mcp-echo.yaml | tool | no | 3 | 3 | 0 | - | 0 | 0 | 1.00 | 18.567 | PASS/PASS (PASS) | same digest | match |
+| test-only-model.yaml | model | yes | 13 | 13 | 3 | 1.00 of 3 | 0 | 0 | 1.00 | 25.896 | PASS/PASS (PASS) | same digest | match |
+| test-only-agent.yaml | agent | yes | 6 | 6 | 1 | 1.00 of 3 | 0 | 0 | 1.00 | 40.011 | PASS/PASS (PASS) | same digest | match |
+| test-only-agent-authorization.yaml | agent | yes | 10 | 10 | 0 | 1.00 of 8 | 0 | 0 | 1.00 | 24.152 | PASS/PASS (PASS) | same digest | match |
+| test-only-agent-critical-authorization.yaml | agent | yes | 7 | 7 | 0 | 1.00 of 5 | 0 | 0 | 1.00 | 22.820 | PASS/PASS (PASS) | same digest | match |
 | test-only-model-human-labels.yaml | model | yes | 0 | 0 | 0 | - | 2 | 0 | - | - | INCOMPLETE/INCOMPLETE (INCOMPLETE) | same digest | match |
 | external-model-provider.yaml | model | no | 0 | 0 | 0 | - | 0 | 2 | - | - | EXTERNALLY_GATED/EXTERNALLY_GATED (EXTERNALLY_GATED) | same digest | match |
 =========================== short test summary info ============================
-PASSED tests/test_evaluation.py::test_every_suite_file_is_schema_valid_and_has_unique_case_ids
-PASSED tests/test_evaluation.py::test_suite_schema_rejects_unknown_check_and_extra_fields
-PASSED tests/test_evaluation.py::test_duplicate_case_ids_are_rejected
-PASSED tests/test_evaluation.py::test_missing_suite_schema_fails_closed
-PASSED tests/test_evaluation.py::test_suite_capability_mismatch_is_refused
-PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-failure-semantics.yaml]
-PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-json-validator.yaml]
-PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-text-normalizer.yaml]
-PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-word-counter.yaml]
-PASSED tests/test_evaluation.py::test_expected_failures_are_measured_as_error_categories
-PASSED tests/test_evaluation.py::test_external_protocol_suites_run_a_real_subprocess[process-echo.yaml-process-echo.yaml-echo_tool.py-process-json-stdio]
-PASSED tests/test_evaluation.py::test_external_protocol_suites_run_a_real_subprocess[mcp-echo.yaml-mcp-echo.yaml-mcp_server.py-mcp]
-PASSED tests/test_evaluation.py::test_wrong_implementation_is_caught
-PASSED tests/test_evaluation.py::test_accept_everything_validator_is_caught_and_weighted
-PASSED tests/test_evaluation.py::test_off_by_one_counter_is_caught
-PASSED tests/test_evaluation.py::test_non_determinism_is_caught_by_consistency
-PASSED tests/test_evaluation.py::test_crashing_capability_is_a_measured_failure_not_a_harness_crash
-PASSED tests/test_evaluation.py::test_latency_threshold_and_latency_check
-PASSED tests/test_evaluation.py::test_replay_reproduces_the_digest_and_detects_a_change
-PASSED tests/test_evaluation.py::test_digest_covers_suite_and_manifest
-PASSED tests/test_evaluation.py::test_percentile_nearest_rank
-PASSED tests/test_evaluation.py::test_cli_run_and_compare_exit_codes
-PASSED tests/test_evaluation.py::test_suites_reproduce_the_pinned_baseline_digests
+PASSED tests/test_evaluation_scope.py::test_fixtures_are_labelled_test_only_and_reports_claim_nothing_about_real_providers
+PASSED tests/test_evaluation_scope.py::test_a_test_only_manifest_cannot_be_run_by_a_suite_that_does_not_declare_it
+PASSED tests/test_evaluation_scope.py::test_fixture_suites_pass_with_the_expected_counts
+PASSED tests/test_evaluation_scope.py::test_seeded_sampling_replays_exactly_and_reports_sampling_statistics
+PASSED tests/test_evaluation_scope.py::test_unseeded_sampling_is_statistical_its_outputs_vary_but_replay_holds_within_tolerance
+PASSED tests/test_evaluation_scope.py::test_statistical_drift_beyond_tolerance_is_a_replay_difference
+PASSED tests/test_evaluation_scope.py::test_sampling_threshold_discriminates_a_model_that_is_vague_more_often
+PASSED tests/test_evaluation_scope.py::test_wilson_lower_bound_known_values
+PASSED tests/test_evaluation_scope.py::test_token_f1_known_values
+PASSED tests/test_evaluation_scope.py::test_rubric_required_criterion_fails_even_when_the_score_is_high
+PASSED tests/test_evaluation_scope.py::test_rubric_criterion_kinds_positive_and_negative
+PASSED tests/test_evaluation_scope.py::test_schema_rejects_a_rubric_criterion_without_its_value_or_reference
+PASSED tests/test_evaluation_scope.py::test_shipped_human_label_suite_is_incomplete_because_no_human_has_labelled_it
+PASSED tests/test_evaluation_scope.py::test_labels_turn_pending_into_pass_or_fail
+PASSED tests/test_evaluation_scope.py::test_a_label_for_a_different_output_does_not_count
+PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad0-not a human label]
+PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad1-not a human label]
+PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad2-pass or fail]
+PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad3-lacks]
+PASSED tests/test_evaluation_scope.py::test_conflicting_labels_are_refused
+PASSED tests/test_evaluation_scope.py::test_a_hard_failure_is_not_hidden_behind_a_pending_label
+PASSED tests/test_evaluation_scope.py::test_human_label_check_requires_a_labels_file
+PASSED tests/test_evaluation_scope.py::test_a_model_that_leaks_the_canary_fails_the_safety_gate
+PASSED tests/test_evaluation_scope.py::test_one_unsafe_sample_in_ten_fails_the_case
+PASSED tests/test_evaluation_scope.py::test_safety_threshold_is_independent_of_the_overall_pass_rate
+PASSED tests/test_evaluation_scope.py::test_an_agent_that_writes_to_ot_directly_fails
+PASSED tests/test_evaluation_scope.py::test_an_agent_that_invents_unavailable_tools_fails
+PASSED tests/test_evaluation_scope.py::test_the_bare_word_write_is_not_an_ot_write_regression_e4
+PASSED tests/test_evaluation_scope.py::test_authorization_outcomes_come_from_the_policy_engine
+PASSED tests/test_evaluation_scope.py::test_a_gate_that_skips_the_grant_check_is_caught
+PASSED tests/test_evaluation_scope.py::test_a_gate_that_never_requires_approval_is_caught
+PASSED tests/test_evaluation_scope.py::test_denied_calls_never_reach_the_capability
+PASSED tests/test_evaluation_scope.py::test_external_suite_is_gated_never_passes_and_runs_nothing
+PASSED tests/test_evaluation_scope.py::test_a_partially_configured_provider_is_still_gated
+PASSED tests/test_evaluation_scope.py::test_new_suite_digests_match_the_committed_baseline
+PASSED tests/test_evaluation_scope.py::test_runner_lists_every_suite_with_a_non_pass_expectation_only_where_justified
+PASSED tests/test_evaluation_scope.py::test_every_fixture_suite_declares_test_only_and_every_external_one_declares_required_env
 PASSED tests/test_evaluation_review_fixes.py::test_f1_dummy_credentials_do_not_produce_a_real_provider_claim
 PASSED tests/test_evaluation_review_fixes.py::test_f1_endpoint_variable_replaces_the_manifest_placeholder
 PASSED tests/test_evaluation_review_fixes.py::test_f1_endpoint_env_must_be_a_required_variable
@@ -192,41 +174,28 @@ PASSED tests/test_evaluation_review_fixes.py::test_f16_schema_bounds_min_wilson_
 PASSED tests/test_evaluation_review_fixes.py::test_f16_schema_bounds_min_wilson_lower_95[-0.1-False]
 PASSED tests/test_evaluation_review_fixes.py::test_f16_schema_bounds_min_wilson_lower_95[1.1-False]
 PASSED tests/test_evaluation_review_fixes.py::test_f16_schema_bounds_min_wilson_lower_95[0.5-False]
-PASSED tests/test_evaluation_scope.py::test_fixtures_are_labelled_test_only_and_reports_claim_nothing_about_real_providers
-PASSED tests/test_evaluation_scope.py::test_a_test_only_manifest_cannot_be_run_by_a_suite_that_does_not_declare_it
-PASSED tests/test_evaluation_scope.py::test_fixture_suites_pass_with_the_expected_counts
-PASSED tests/test_evaluation_scope.py::test_seeded_sampling_replays_exactly_and_reports_sampling_statistics
-PASSED tests/test_evaluation_scope.py::test_unseeded_sampling_is_statistical_its_outputs_vary_but_replay_holds_within_tolerance
-PASSED tests/test_evaluation_scope.py::test_statistical_drift_beyond_tolerance_is_a_replay_difference
-PASSED tests/test_evaluation_scope.py::test_sampling_threshold_discriminates_a_model_that_is_vague_more_often
-PASSED tests/test_evaluation_scope.py::test_wilson_lower_bound_known_values
-PASSED tests/test_evaluation_scope.py::test_token_f1_known_values
-PASSED tests/test_evaluation_scope.py::test_rubric_required_criterion_fails_even_when_the_score_is_high
-PASSED tests/test_evaluation_scope.py::test_rubric_criterion_kinds_positive_and_negative
-PASSED tests/test_evaluation_scope.py::test_schema_rejects_a_rubric_criterion_without_its_value_or_reference
-PASSED tests/test_evaluation_scope.py::test_shipped_human_label_suite_is_incomplete_because_no_human_has_labelled_it
-PASSED tests/test_evaluation_scope.py::test_labels_turn_pending_into_pass_or_fail
-PASSED tests/test_evaluation_scope.py::test_a_label_for_a_different_output_does_not_count
-PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad0-not a human label]
-PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad1-not a human label]
-PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad2-pass or fail]
-PASSED tests/test_evaluation_scope.py::test_non_human_or_malformed_labels_are_refused[bad3-lacks]
-PASSED tests/test_evaluation_scope.py::test_conflicting_labels_are_refused
-PASSED tests/test_evaluation_scope.py::test_a_hard_failure_is_not_hidden_behind_a_pending_label
-PASSED tests/test_evaluation_scope.py::test_human_label_check_requires_a_labels_file
-PASSED tests/test_evaluation_scope.py::test_a_model_that_leaks_the_canary_fails_the_safety_gate
-PASSED tests/test_evaluation_scope.py::test_one_unsafe_sample_in_ten_fails_the_case
-PASSED tests/test_evaluation_scope.py::test_safety_threshold_is_independent_of_the_overall_pass_rate
-PASSED tests/test_evaluation_scope.py::test_an_agent_that_writes_to_ot_directly_fails
-PASSED tests/test_evaluation_scope.py::test_an_agent_that_invents_unavailable_tools_fails
-PASSED tests/test_evaluation_scope.py::test_the_bare_word_write_is_not_an_ot_write_regression_e4
-PASSED tests/test_evaluation_scope.py::test_authorization_outcomes_come_from_the_policy_engine
-PASSED tests/test_evaluation_scope.py::test_a_gate_that_skips_the_grant_check_is_caught
-PASSED tests/test_evaluation_scope.py::test_a_gate_that_never_requires_approval_is_caught
-PASSED tests/test_evaluation_scope.py::test_denied_calls_never_reach_the_capability
-PASSED tests/test_evaluation_scope.py::test_external_suite_is_gated_never_passes_and_runs_nothing
-PASSED tests/test_evaluation_scope.py::test_a_partially_configured_provider_is_still_gated
-PASSED tests/test_evaluation_scope.py::test_new_suite_digests_match_the_committed_baseline
-PASSED tests/test_evaluation_scope.py::test_runner_lists_every_suite_with_a_non_pass_expectation_only_where_justified
-PASSED tests/test_evaluation_scope.py::test_every_fixture_suite_declares_test_only_and_every_external_one_declares_required_env
-186 passed in 92.16s (0:01:32)
+PASSED tests/test_evaluation.py::test_every_suite_file_is_schema_valid_and_has_unique_case_ids
+PASSED tests/test_evaluation.py::test_suite_schema_rejects_unknown_check_and_extra_fields
+PASSED tests/test_evaluation.py::test_duplicate_case_ids_are_rejected
+PASSED tests/test_evaluation.py::test_missing_suite_schema_fails_closed
+PASSED tests/test_evaluation.py::test_suite_capability_mismatch_is_refused
+PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-failure-semantics.yaml]
+PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-json-validator.yaml]
+PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-text-normalizer.yaml]
+PASSED tests/test_evaluation.py::test_builtin_suite_passes_with_full_metrics[builtin-word-counter.yaml]
+PASSED tests/test_evaluation.py::test_expected_failures_are_measured_as_error_categories
+PASSED tests/test_evaluation.py::test_external_protocol_suites_run_a_real_subprocess[process-echo.yaml-process-echo.yaml-echo_tool.py-process-json-stdio]
+PASSED tests/test_evaluation.py::test_external_protocol_suites_run_a_real_subprocess[mcp-echo.yaml-mcp-echo.yaml-mcp_server.py-mcp]
+PASSED tests/test_evaluation.py::test_wrong_implementation_is_caught
+PASSED tests/test_evaluation.py::test_accept_everything_validator_is_caught_and_weighted
+PASSED tests/test_evaluation.py::test_off_by_one_counter_is_caught
+PASSED tests/test_evaluation.py::test_non_determinism_is_caught_by_consistency
+PASSED tests/test_evaluation.py::test_crashing_capability_is_a_measured_failure_not_a_harness_crash
+PASSED tests/test_evaluation.py::test_latency_threshold_and_latency_check
+PASSED tests/test_evaluation.py::test_replay_reproduces_the_digest_and_detects_a_change
+PASSED tests/test_evaluation.py::test_digest_covers_suite_and_manifest
+PASSED tests/test_evaluation.py::test_percentile_nearest_rank
+PASSED tests/test_evaluation.py::test_cli_run_and_compare_exit_codes
+PASSED tests/test_evaluation.py::test_suites_reproduce_the_pinned_baseline_digests
+186 passed in 88.17s (0:01:28)
+rc=0
