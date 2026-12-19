@@ -1,4 +1,17 @@
 KILLED   M1 script hash left out of the digest
 KILLED   M2 interpreter version enters the digest
 KILLED   M3 no case key falls back to output-only label
-3/3 mutants killed
+KILLED   M4 interpreter flags hide the script
+KILLED   M5 python -m is not resolved
+KILLED   M6 a direct tool binds no hash
+KILLED   M7 UNVERIFIED identity may still PASS
+KILLED   M8 digest ignores the code files
+KILLED   R1 -m resolved from the harness cwd and sys.path
+KILLED   R2 a data file makes the identity VERIFIED
+KILLED   R3 run-time path rule ignored
+KILLED   R4 untrusted interpreter asked for sys.path
+KILLED   R5 other interpreters treated as the tool
+KILLED   R6 stdin code accepted silently
+KILLED   R7 argument files left out of the digest
+KILLED   R8 unknown long option accepted
+16/16 mutants killed

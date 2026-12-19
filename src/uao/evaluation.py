@@ -512,37 +512,150 @@ def _subprocess_provenance(manifest: CapabilityManifest) -> dict[str, Any] | Non
             out["version"] = (proc.stdout or proc.stderr).strip()[:80] or None
         except (OSError, subprocess.SubprocessError):
             pass
-    # PR #61 review: the code identity is every file the command names, not only ``command[1]``. ``python3 -u
-    # tool.py``, ``python3 -m pkg.tool`` and a directly executed ``tool.py`` / binary are all covered; when the
-    # command names no hashable code at all the identity is UNVERIFIED and the verdict fails closed.
-    interpreter = bool(re.fullmatch(r"python(\d+(\.\d+)*t?)?", Path(command[0]).name))
+    # PR #61 review (round 2): the code identity is the entry point the process will really execute, resolved the
+    # way the connector runs it (``resolve_command`` rules, an empty temporary cwd, no PYTHONPATH). Only that entry
+    # point makes the identity VERIFIED; other existing files named on the command line are hashed into the digest
+    # as ``argument`` but never count as code identity (they may be data). Anything the parser does not understand
+    # fails closed as UNVERIFIED, which turns a PASS into INCOMPLETE.
+    entry, reason = _entry_point(command, out, real)
     files: list[dict[str, str]] = []
-    if not interpreter and out["executable_sha256"]:  # command0 is the tool itself (script or binary)
-        files.append({"arg": command[0], "sha256": out["executable_sha256"]})
-    args = list(command[1:])
-    for i, arg in enumerate(args):
-        if not isinstance(arg, str):
-            continue
-        if interpreter and i > 0 and args[i - 1] == "-m":
-            path = _module_file(arg)
-            if path is not None:
-                files.append({"arg": f"-m {arg}", "sha256": _file_sha256(path)})
-        elif not arg.startswith("-") and Path(arg).is_file():
-            files.append({"arg": arg, "sha256": _file_sha256(Path(arg))})
+    if entry is not None:
+        files.append({"arg": entry[0], "sha256": entry[1], "role": "entry"})
+    entry_arg = entry[0] if entry else None
+    for arg in command[1:]:
+        if isinstance(arg, str) and arg != entry_arg and not arg.startswith("-") and _runtime_path(arg) is not None:
+            files.append({"arg": arg, "sha256": _file_sha256(_runtime_path(arg)), "role": "argument"})
     out["code_files"] = files
-    out["code_identity"] = "VERIFIED" if files else "UNVERIFIED"
-    if files and interpreter:  # backward-compatible report fields: the first named script
-        first = next((f for f in files if not f["arg"].startswith("-m ")), files[0])
-        out["script"], out["script_sha256"] = first["arg"], first["sha256"]
+    out["code_identity"] = "VERIFIED" if entry is not None else "UNVERIFIED"
+    out["code_identity_reason"] = reason
+    if entry is not None and _is_python(command[0]):  # backward-compatible report fields
+        out["script"], out["script_sha256"] = entry[0], entry[1]
     return out
 
 
-def _module_file(name: str) -> Path | None:
-    """Locate ``python -m name`` on disk without importing it (importing could execute package code)."""
+_PY_RE = re.compile(r"python(\d+(\.\d+)*t?)?")
+_PY_NOARG_FLAGS = set("bBdEhiIOPqRsSuvVx")
+# Non-Python interpreters whose binary must not enter the digest (it differs between hosts). Only the plain form
+# ``<interpreter> <script> [args]`` is understood; any option before the script fails closed.
+_OTHER_INTERPRETERS = frozenset({"sh", "bash", "dash", "zsh", "ksh", "node", "nodejs", "ruby", "perl", "php"})
+
+
+def _is_python(command0: str) -> bool:
+    return bool(_PY_RE.fullmatch(Path(command0).name))
+
+
+def _runtime_path(arg: str) -> Path | None:
+    """The file ``arg`` names when the connector runs the command (``BaseConnector.resolve_command`` rules).
+
+    The process runs in an empty temporary directory, so a relative argument is found only if the connector made
+    it absolute beforehand: it must contain ``/`` or end in ``.py`` and exist. Anything else is not a file there.
+    """
+    if os.path.isabs(arg):
+        return Path(arg) if Path(arg).is_file() else None
+    if ("/" in arg or arg.endswith(".py")) and os.path.exists(arg) and Path(arg).is_file():
+        return Path(os.path.abspath(arg))
+    return None
+
+
+def _entry_point(command: list[Any], out: dict[str, Any], real: Path | None) -> tuple[tuple[str, str] | None, str]:
+    """Return ((arg, sha256) of the code that will run, reason) or (None, reason) when it cannot be bound."""
+    if not all(isinstance(a, str) for a in command):
+        return None, "command contains a non-string argument"
+    name = Path(command[0]).name
+    if _is_python(command[0]):
+        return _python_entry(command, real)
+    if name in _OTHER_INTERPRETERS:
+        if len(command) < 2 or command[1].startswith("-"):
+            return None, f"{name}: only '{name} <script>' is understood; options or inline code are not bound"
+        path = _runtime_path(command[1])
+        if path is None:
+            return None, f"{name}: script {command[1]!r} is not a file at run time"
+        return (command[1], _file_sha256(path)), f"{name} script"
+    if out.get("executable_sha256"):  # command0 is the tool itself (script with a shebang, or a binary)
+        return (command[0], out["executable_sha256"]), "directly executed tool"
+    return None, "command0 could not be resolved to a file"
+
+
+def _python_entry(command: list[str], real: Path | None) -> tuple[tuple[str, str] | None, str]:
+    args = command[1:]
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok == "--":
+            i += 1
+            break
+        if tok == "-":
+            return None, "python: code read from stdin is not bound"
+        if tok.startswith("--"):
+            if tok == "--check-hash-based-pycs":
+                i += 2
+                continue
+            return None, f"python: option {tok!r} is not understood"
+        if not tok.startswith("-"):
+            break
+        j = 1
+        while j < len(tok):
+            ch = tok[j]
+            if ch in _PY_NOARG_FLAGS:
+                j += 1
+                continue
+            if ch == "c":
+                return None, "python -c: inline code is bound only through manifest_sha256, not as a code file"
+            if ch in "XW":  # option value attached or in the next argument
+                if j + 1 == len(tok):
+                    i += 1
+                break
+            if ch == "m":
+                module = tok[j + 1:] or (args[i + 1] if i + 1 < len(args) else "")
+                path = _module_file(module, real)
+                if path is None:
+                    return None, f"python -m {module}: module not found where the process will run"
+                return (f"-m {module}", _file_sha256(path)), "python -m module (entry file only)"
+            return None, f"python: option -{ch} is not understood"
+        i += 1
+    if i >= len(args):
+        return None, "python: no script, -m module or understood option"
+    path = _runtime_path(args[i])
+    if path is None:
+        return None, f"python: script {args[i]!r} is not a file at run time"
+    return (args[i], _file_sha256(path)), "python script"
+
+
+def _interpreter_sys_path(real: Path | None) -> list[str] | None:
+    """The default ``sys.path`` of a trusted interpreter as the connector runs it: empty cwd, no PYTHONPATH.
+
+    Only an interpreter that passes the same trust rule as ``--version`` is asked; otherwise None (UNVERIFIED).
+    """
+    import subprocess
+    import tempfile
+
+    trusted = {Path(sys.executable).resolve().parent, Path("/usr/bin"), Path("/usr/local/bin"), Path("/bin")}
+    if real is None or real.parent not in trusted or not _PY_RE.fullmatch(real.name):
+        return None
+    with tempfile.TemporaryDirectory(prefix="uao-syspath-") as tmp:
+        try:
+            proc = subprocess.run([str(real), "-c", "import json, sys; print(json.dumps(sys.path))"],
+                                  capture_output=True, text=True, timeout=10, cwd=tmp,
+                                  env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": tmp,
+                                       "LANG": "C.UTF-8"})
+            paths = json.loads(proc.stdout)
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return None
+    if not isinstance(paths, list):
+        return None
+    # "" and the temporary cwd are the empty working directory of the real run: nothing can be found there
+    return [p for p in paths if isinstance(p, str) and p and not p.startswith(tmp)]
+
+
+def _module_file(name: str, real: Path | None = None) -> Path | None:
+    """Locate ``python -m name`` on the interpreter's run-time path without importing it."""
     if not re.fullmatch(r"[A-Za-z_][\w]*(\.[A-Za-z_][\w]*)*", name):
         return None
+    paths = _interpreter_sys_path(real)
+    if paths is None:
+        return None
     rel = Path(*name.split("."))
-    for base in [Path.cwd(), *(Path(p) for p in sys.path if p)]:
+    for base in (Path(p) for p in paths):
         for cand in (base / rel.with_suffix(".py"), base / rel / "__main__.py"):
             if cand.is_file():
                 return cand
@@ -758,7 +871,8 @@ def run_suite(suite: dict[str, Any], manifest: CapabilityManifest, settings: Set
     verdict = _verdict(suite.get("acceptance", {}), metrics)
     if sub_prov is not None and sub_prov.get("code_identity") != "VERIFIED" and verdict["result"] == "PASS":
         # PR #61 review: a PASS is never reported for code whose identity could not be bound to the digest
-        verdict = {"result": "INCOMPLETE", "reasons": ["subprocess code identity UNVERIFIED: no hashable file"],
+        why = sub_prov.get("code_identity_reason") or "no entry point bound"
+        verdict = {"result": "INCOMPLETE", "reasons": [f"subprocess code identity UNVERIFIED: {why}"],
                    "thresholds": verdict["thresholds"]}
     report = {
         "schema": REPORT_SCHEMA_ID,
