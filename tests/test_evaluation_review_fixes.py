@@ -828,3 +828,196 @@ def test_f16_schema_bounds_min_wilson_lower_95(value, valid):
     case["sampling"]["min_wilson_lower_95"] = value
     errs = list(jsonschema.Draft202012Validator(_schema()).iter_errors(suite))
     assert (not errs) == valid, [e.message for e in errs]
+
+
+# ------------------------------------------------------------------ F9 completion: the tool script is in the digest
+def test_f9_the_subprocess_script_hash_is_part_of_the_digest(settings, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    rep = _run("process-echo.yaml", str(ROOT / "examples/capabilities/process-echo.yaml"), settings)
+    sub = rep["environment"]["subprocess"]
+    assert sub["script"] == "examples/tools/echo_tool.py" and len(sub["script_sha256"]) == 64
+    changed = copy.deepcopy(rep)
+    assert sub["code_identity"] == "VERIFIED" and sub["code_files"][0]["sha256"] == sub["script_sha256"]
+    changed["environment"]["subprocess"]["code_files"][0]["sha256"] = "0" * 64  # code changed, outputs did not
+    assert ev.result_digest(changed) != rep["result_digest"]
+
+
+def test_f9_the_interpreter_does_not_enter_the_digest(settings, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    rep = _run("process-echo.yaml", str(ROOT / "examples/capabilities/process-echo.yaml"), settings)
+    other = copy.deepcopy(rep)
+    other["environment"]["subprocess"].update(resolved="/opt/py3.11/bin/python3", version="Python 3.11.0",
+                                              executable_sha256="1" * 64)
+    assert ev.result_digest(other) == rep["result_digest"]  # CI runs 3.11-3.14 and must reproduce one digest
+
+
+# ------------------------------------------------------------------ PR #58 review LOW: no case key fails closed
+def test_f17_a_case_scoped_check_without_a_case_key_never_matches_an_output_only_label():
+    out = {"summary": "x"}
+    digest = ev.sha256_of("x")
+    label = {"verdict": "pass", "labeller": "synthetic-test-data"}
+    labels = {"table": {("c", digest, None, None): label}}
+    check = {"type": "human_label", "criterion": "c", "path": "summary"}
+    env = {"status": "succeeded", "output": out}
+    for ctx in (None, {}, {"case_id": "k"}, {"input_sha256": "a" * 64}):
+        ok, detail, extra = ev._check(check, env, 1.0, None, labels, ctx)
+        assert ok is False and extra["pending"] is True and "no case key" in detail
+    ok, _, extra = ev._check({**check, "label_scope": "output"}, env, 1.0, None, labels, None)
+    assert ok is True and extra["pending"] is False
+
+
+# ------------------------------------------------------------------ PR #61 review: every code form is bound
+def _prov(cmd):
+    return ev._subprocess_provenance(ev.CapabilityManifest.model_construct(entrypoint={"command": cmd}))
+
+
+def test_pr61_interpreter_flags_before_the_script_still_hash_it(tmp_path):
+    tool = tmp_path / "tool.py"; tool.write_text("print(1)\n")
+    out = _prov([sys.executable, "-u", str(tool)])
+    assert out["code_identity"] == "VERIFIED"
+    assert out["code_files"] == [{"arg": str(tool), "sha256": hashlib.sha256(tool.read_bytes()).hexdigest(),
+                                  "role": "entry"}]
+
+
+def test_pr61_python_dash_m_hashes_the_module_without_importing_it(tmp_path, monkeypatch):
+    pkg = tmp_path / "pkgx"; pkg.mkdir(); (pkg / "__init__.py").write_text("raise SystemExit('imported')\n")
+    (pkg / "tool.py").write_text("print(2)\n")
+    # the module is on the interpreter's run-time path (not merely in the harness cwd)
+    monkeypatch.setattr(ev, "_interpreter_sys_path", lambda real: [str(tmp_path)])
+    out = _prov([sys.executable, "-m", "pkgx.tool"])
+    assert out["code_identity"] == "VERIFIED"
+    assert out["code_files"][0]["arg"] == "-m pkgx.tool"
+    assert out["code_files"][0]["sha256"] == hashlib.sha256((pkg / "tool.py").read_bytes()).hexdigest()
+
+
+def test_pr61_a_directly_executed_tool_binds_its_own_hash(tmp_path):
+    tool = tmp_path / "tool.py"; tool.write_text("#!/usr/bin/env python3\nprint(3)\n"); tool.chmod(0o755)
+    out = _prov([str(tool)])
+    assert out["code_identity"] == "VERIFIED"
+    assert out["code_files"][0]["sha256"] == hashlib.sha256(tool.read_bytes()).hexdigest()
+
+
+def test_pr61_changing_a_direct_tool_changes_the_digest(settings, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    rep = _run("process-echo.yaml", str(ROOT / "examples/capabilities/process-echo.yaml"), settings)
+    a = copy.deepcopy(rep); a["environment"]["subprocess"]["code_files"] = [{"arg": "tool", "sha256": "1" * 64}]
+    b = copy.deepcopy(a); b["environment"]["subprocess"]["code_files"][0]["sha256"] = "2" * 64
+    assert ev.result_digest(a) != ev.result_digest(b)
+
+
+def test_pr61_an_interpreter_with_no_code_file_is_unverified():
+    out = _prov([sys.executable, "-c", "print(1)"])
+    assert out["code_identity"] == "UNVERIFIED" and out["code_files"] == []
+
+
+def test_pr61_unverified_code_identity_never_reports_pass(settings, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    real = ev._subprocess_provenance
+    monkeypatch.setattr(ev, "_subprocess_provenance",
+                        lambda m: {**(real(m) or {}), "code_files": [], "code_identity": "UNVERIFIED"})
+    rep = _run("process-echo.yaml", str(ROOT / "examples/capabilities/process-echo.yaml"), settings)
+    assert rep["verdict"]["result"] == "INCOMPLETE"
+    assert "code identity UNVERIFIED" in rep["verdict"]["reasons"][0]
+
+
+# ------------------------------------------------------------------ PR #61 review round 2 (uooouy on f7177e3)
+def test_pr61r2_data_file_next_to_an_unresolved_module_is_not_code_identity():
+    out = _prov([sys.executable, "-m", "not_on_disk_tool", "evaluation/labels/test-only-model.labels.yaml"])
+    assert out["code_identity"] == "UNVERIFIED" and "not found" in out["code_identity_reason"]
+    assert [f["role"] for f in out["code_files"]] == ["argument"]  # hashed into the digest, but not identity
+
+
+def test_pr61r2_inline_code_with_a_data_file_is_unverified(tmp_path):
+    data = tmp_path / "data.yaml"; data.write_text("a: 1\n")
+    out = _prov([sys.executable, "-c", "import os", str(data)])
+    assert out["code_identity"] == "UNVERIFIED" and "-c" in out["code_identity_reason"]
+
+
+def test_pr61r2_dash_m_is_not_resolved_from_the_harness_cwd(tmp_path, monkeypatch):
+    # the connector runs the process in an empty temporary directory: a module next to the harness cwd is not
+    # what runs there (ModuleNotFoundError), so it must not be reported as VERIFIED
+    pkg = tmp_path / "pkgy"; pkg.mkdir(); (pkg / "__init__.py").write_text(""); (pkg / "tool.py").write_text("")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.syspath_prepend(str(tmp_path))
+    out = _prov([sys.executable, "-m", "pkgy.tool"])
+    assert out["code_identity"] == "UNVERIFIED"
+
+
+def test_pr61r2_dash_m_resolves_a_stdlib_module_on_the_real_path():
+    import json.tool as jt
+    out = _prov([sys.executable, "-m", "json.tool"])
+    assert out["code_identity"] == "VERIFIED"
+    assert out["code_files"][0]["sha256"] == hashlib.sha256(Path(jt.__file__).read_bytes()).hexdigest()
+
+
+def test_pr61r2_untrusted_interpreter_cannot_resolve_dash_m(tmp_path):
+    # a capability-supplied file named python3 is never executed to learn its sys.path: if it were, it would
+    # answer with a directory that holds json/tool.py and leave a marker behind
+    lib = tmp_path / "lib"; (lib / "json").mkdir(parents=True); (lib / "json" / "tool.py").write_text("")
+    bindir = tmp_path / "bin"; bindir.mkdir()
+    fake = bindir / "python3"
+    fake.write_text(f"#!/bin/sh\ntouch {tmp_path}/ran\necho '[\"{lib}\"]'\n"); fake.chmod(0o755)
+    out = _prov([str(fake), "-m", "json.tool"])
+    assert out["code_identity"] == "UNVERIFIED" and not (tmp_path / "ran").exists()
+
+
+@pytest.mark.parametrize("cmd, why", [
+    (["-"], "stdin"), (["--version"], "not understood"), (["-Z", "x.py"], "not understood"),
+    (["echo_tool.py"], "not a file at run time"), ([], "no script"), (["-u"], "no script"),
+])
+def test_pr61r2_python_forms_that_cannot_be_bound_fail_closed(cmd, why):
+    out = _prov([sys.executable, *cmd])
+    assert out["code_identity"] == "UNVERIFIED" and why in out["code_identity_reason"]
+
+
+def test_pr61r2_relative_script_without_slash_or_py_is_not_found_at_run_time(tmp_path, monkeypatch):
+    (tmp_path / "tool").write_text("print(1)\n")
+    monkeypatch.chdir(tmp_path)
+    assert _prov([sys.executable, "tool"])["code_identity"] == "UNVERIFIED"
+    (tmp_path / "tool.py").write_text("print(1)\n")
+    assert _prov([sys.executable, "tool.py"])["code_identity"] == "VERIFIED"  # resolve_command makes it absolute
+
+
+def test_pr61r2_option_values_are_skipped(tmp_path):
+    tool = tmp_path / "tool.py"; tool.write_text("print(1)\n")
+    for flags in (["-X", "utf8"], ["-Xutf8"], ["-W", "ignore"], ["-Wignore"], ["-uB"], ["--check-hash-based-pycs", "never"]):
+        out = _prov([sys.executable, *flags, str(tool)])
+        assert out["code_identity"] == "VERIFIED" and out["code_files"][0]["arg"] == str(tool), flags
+
+
+def test_pr61r2_combined_flags_ending_in_m_or_c(tmp_path, monkeypatch):
+    assert _prov([sys.executable, "-uc", "print(1)"])["code_identity"] == "UNVERIFIED"
+    assert _prov([sys.executable, "-um", "json.tool"])["code_identity"] == "VERIFIED"
+    assert _prov([sys.executable, "-mjson.tool"])["code_files"][0]["arg"] == "-m json.tool"
+
+
+def test_pr61r2_other_interpreters_bind_the_script_not_the_binary(tmp_path):
+    sh = tmp_path / "t.sh"; sh.write_text("echo 1\n")
+    a = _prov(["bash", str(sh)])
+    assert a["code_identity"] == "VERIFIED" and a["code_files"] == [
+        {"arg": str(sh), "sha256": hashlib.sha256(sh.read_bytes()).hexdigest(), "role": "entry"}]
+    rep = {"environment": {"subprocess": a}}
+    other = copy.deepcopy(rep); other["environment"]["subprocess"]["executable_sha256"] = "9" * 64
+    core = lambda r: {k: r["environment"]["subprocess"].get(k) for k in ("command0", "code_files", "code_identity")}
+    assert core(rep) == core(other)  # the bash binary is reported only
+    assert _prov(["bash", "-c", "echo 1"])["code_identity"] == "UNVERIFIED"
+    assert _prov(["bash", "-x", str(sh)])["code_identity"] == "UNVERIFIED"
+    assert _prov(["node", str(tmp_path / "missing.js")])["code_identity"] == "UNVERIFIED"
+
+
+def test_pr61r2_argument_files_enter_the_digest(settings, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    rep = _run("process-echo.yaml", str(ROOT / "examples/capabilities/process-echo.yaml"), settings)
+    a = copy.deepcopy(rep)
+    a["environment"]["subprocess"]["code_files"].append({"arg": "x/data.yaml", "sha256": "1" * 64, "role": "argument"})
+    b = copy.deepcopy(a); b["environment"]["subprocess"]["code_files"][-1]["sha256"] = "2" * 64
+    assert ev.result_digest(a) != ev.result_digest(b)
+
+
+def test_pr61r2_unverified_reason_is_reported(settings, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    real = ev._subprocess_provenance
+    monkeypatch.setattr(ev, "_subprocess_provenance", lambda m: {**(real(m) or {}), "code_files": [],
+                        "code_identity": "UNVERIFIED", "code_identity_reason": "python -c: inline code"})
+    rep = _run("process-echo.yaml", str(ROOT / "examples/capabilities/process-echo.yaml"), settings)
+    assert rep["verdict"]["result"] == "INCOMPLETE" and "python -c: inline code" in rep["verdict"]["reasons"][0]
