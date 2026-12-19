@@ -49,6 +49,12 @@ NON_DECISIVE_STATES = frozenset({"COMMENTED", "DISMISSED", "PENDING"})
 KNOWN_STATES = DECISIVE_STATES | NON_DECISIVE_STATES
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 MAX_PAGES = 50
+# GET /pulls/{n}/commits never returns more than 250 commits, even with pagination. A pull request with more
+# commits than that cannot be evaluated from the API listing, so it fails closed instead of being judged on a
+# partial list.
+COMMITS_API_CAP = 250
+_CO_AUTHOR_RE = re.compile(r"^co-authored-by:[ \t]*(.*?)[ \t]*<([^<>\s]+)>[ \t]*$", re.I | re.M)
+_NOREPLY_RE = re.compile(r"^(?:\d+\+)?([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)@users\.noreply\.github\.com$")
 
 
 class InputError(Exception):
@@ -110,14 +116,35 @@ def _review_record(raw: Any, index: int) -> dict[str, Any]:
     }
 
 
-def _commit_logins(commits: Any) -> set[str]:
-    """Every GitHub account that authored or committed a commit of the pull request.
+def _co_author_logins(message: str) -> set[str]:
+    """Implementer accounts named in ``Co-authored-by`` trailers, by noreply address or by exact login as name.
+
+    Other co-authors (for example tooling trailers) are not implementer accounts and are not returned.
+    """
+    found: set[str] = set()
+    for name, email in _CO_AUTHOR_RE.findall(message):
+        match = _NOREPLY_RE.match(email.strip().lower())
+        for candidate in (match.group(1) if match else None, name.strip().lower()):
+            if candidate in IMPLEMENTER_REVIEWER:
+                found.add(candidate)
+    return found
+
+
+def _commit_logins(commits: Any, declared: int) -> set[str]:
+    """Every GitHub account that authored, committed or co-authored a commit of the pull request.
 
     A commit whose author is not linked to a GitHub account cannot be attributed, so it fails closed: the
     reviewer might have written it. ``web-flow`` (GitHub's own committer for web edits) is not a person.
+    The list must be complete: its length must equal the pull request's own ``commits`` count.
     """
     if not isinstance(commits, list) or not commits:
         raise InputError("pull request commits are missing or not a non-empty list")
+    if declared > COMMITS_API_CAP:
+        raise InputError(f"pull request has {declared} commits; the commits API returns at most {COMMITS_API_CAP}, "
+                         "refusing to evaluate a partial list")
+    if len(commits) != declared:
+        raise InputError(f"commit list has {len(commits)} entries but the pull request declares {declared}; "
+                         "refusing to evaluate a partial list")
     logins: set[str] = set()
     for i, c in enumerate(commits):
         if not isinstance(c, dict):
@@ -129,11 +156,18 @@ def _commit_logins(commits: Any) -> set[str]:
             login = _login(committer, f"commit {i} committer")
             if login != "web-flow":
                 logins.add(login)
+        meta = c.get("commit")
+        if not isinstance(meta, dict) or not isinstance(meta.get("message"), str):
+            raise InputError(f"commit {i} has no commit.message (co-author trailers cannot be checked)")
+        logins |= _co_author_logins(meta["message"])
     return logins
 
 
-def evaluate(pr: Any, reviews: Any, expected_head_sha: str | None = None, commits: Any = None) -> Decision:
-    """Evaluate one pull request against the complete list of its formal reviews.
+def evaluate(pr: Any, reviews: Any, expected_head_sha: str | None = None, *, commits: Any) -> Decision:
+    """Evaluate one pull request against the complete list of its formal reviews and commits.
+
+    ``commits`` is mandatory (keyword-only, no default): leaving it out must not silently skip the
+    reviewer-authored-commit rule.
 
     ``expected_head_sha`` is the SHA the caller will attach the result to (for example the SHA from the event or
     from the pull-request listing). If given and different from ``pr.head.sha`` the result is a failure: the
@@ -146,6 +180,9 @@ def evaluate(pr: Any, reviews: Any, expected_head_sha: str | None = None, commit
     if not isinstance(head, dict):
         raise InputError("missing pull request head")
     head_sha = _sha(head.get("sha"), "pull request head.sha")
+    declared = pr.get("commits")
+    if not isinstance(declared, int) or isinstance(declared, bool) or declared < 1:
+        raise InputError("pull request has no positive integer commits count")
     if expected_head_sha is not None:
         expected = _sha(expected_head_sha, "expected head SHA")
         if expected != head_sha:
@@ -165,9 +202,9 @@ def evaluate(pr: Any, reviews: Any, expected_head_sha: str | None = None, commit
     if any(r["login"] == author and r["state"] in DECISIVE_STATES for r in formal):
         return fail(f"implementer {author!r} submitted a decisive review on their own pull request")
 
-    if commits is not None:  # the audit and the CLI always pass the commit list
-        if required in _commit_logins(commits):
-            return fail(f"required reviewer {required!r} authored or committed a commit in this pull request")
+    if required in _commit_logins(commits, declared):
+        return fail(f"required reviewer {required!r} authored or committed (or co-authored) a commit in this "
+                    "pull request")
 
     decisive = [r for r in formal if r["login"] == required and r["state"] in DECISIVE_STATES]
     if not decisive:
@@ -334,7 +371,7 @@ def main(argv: list[str] | None = None, fetch: Fetcher | None = None) -> int:
         if args.command == "check":
             decision = evaluate(_load_json(args.pr_json, "pull request"),
                                 _load_json(args.reviews_json, "reviews"), args.expected_head_sha,
-                                _load_json(args.commits_json, "commits"))
+                                commits=_load_json(args.commits_json, "commits"))
             print(json.dumps({"check": "cross-identity-review", **decision._asdict()}, sort_keys=True))
             return 0 if decision.ok else 1
         token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")

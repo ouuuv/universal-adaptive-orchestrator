@@ -15,4 +15,12 @@ KILLED   I2 committer identity ignored
 KILLED   I3 unlinked commit authors accepted
 KILLED   I4 empty commit list accepted
 KILLED   I5 audit does not read commits
-17/17 killed; survived 0, crash 0, timeout 0
+KILLED   N2 merged audit does not read commits
+KILLED   C1 commits optional again
+KILLED   C2 partial commit list accepted
+KILLED   C3 API cap ignored
+KILLED   C4 declared count not validated
+KILLED   C5 co-author trailers ignored
+KILLED   C6 co-author by name ignored
+KILLED   C7 commit message not required
+25/25 killed; survived 0, crash 0, timeout 0

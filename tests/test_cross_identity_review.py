@@ -20,14 +20,24 @@ A, B, C = "a" * 40, "b" * 40, "c" * 40
 U, X = "uooouy", "xuuux-voox"
 
 
-def pr(author=U, sha=A, number=1):
-    return {"number": number, "user": {"login": author}, "head": {"sha": sha}}
+def pr(author=U, sha=A, number=1, commits=1):
+    return {"number": number, "user": {"login": author}, "head": {"sha": sha}, "commits": commits}
 
 
-def cm(author, committer=None, sha=A):
-    c = {"sha": sha, "author": None if author is None else {"login": author}}
+def cm(author, committer=None, sha=A, message="change"):
+    c = {"sha": sha, "author": None if author is None else {"login": author}, "commit": {"message": message}}
     c["committer"] = {"login": committer or author} if author is not None or committer else None
     return c
+
+
+def ev(p, reviews, expected_head_sha=None, commits=None):
+    """evaluate() with a complete commit list; by default one commit by the PR author."""
+    if commits is None:
+        author = ((p or {}).get("user") or {}).get("login") if isinstance(p, dict) else None
+        commits = [cm(author or U)]
+    if isinstance(p, dict) and isinstance(commits, list) and "commits" in p:
+        p = {**p, "commits": len(commits) or 1}
+    return cir.evaluate(p, reviews, expected_head_sha, commits=commits)
 
 
 def rv(login, state, sha=A, at="2026-12-18T07:00:00Z", rid=None):
@@ -47,12 +57,12 @@ def t(minute):
 
 @pytest.mark.parametrize("author, reviewer", [(U, X), (X, U)])
 def test_counterpart_approval_on_head_passes(author, reviewer):
-    d = cir.evaluate(pr(author), [rv(reviewer, "APPROVED")])
+    d = ev(pr(author), [rv(reviewer, "APPROVED")])
     assert d.ok and d.required_reviewer == reviewer and d.approval_sha == A
 
 
 def test_login_case_does_not_matter():
-    assert cir.evaluate(pr("UOOOUY"), [rv("Xuuux-Voox", "APPROVED")]).ok
+    assert ev(pr("UOOOUY"), [rv("Xuuux-Voox", "APPROVED")]).ok
 
 
 @pytest.mark.parametrize("reviews, why", [
@@ -69,43 +79,43 @@ def test_login_case_does_not_matter():
     ([rv(X, "APPROVED", sha=B, at=t(1)), rv(X, "DISMISSED", at=t(2))], "not the head"),
 ])
 def test_violations_fail(reviews, why):
-    d = cir.evaluate(pr(), reviews)
+    d = ev(pr(), reviews)
     assert not d.ok and why in d.reason
 
 
 def test_changes_requested_then_approved_passes():
-    assert cir.evaluate(pr(), [rv(X, "CHANGES_REQUESTED", at=t(1)), rv(X, "APPROVED", at=t(2))]).ok
+    assert ev(pr(), [rv(X, "CHANGES_REQUESTED", at=t(1)), rv(X, "APPROVED", at=t(2))]).ok
 
 
 def test_comment_after_approval_does_not_revoke_it():
-    assert cir.evaluate(pr(), [rv(X, "APPROVED", at=t(1)), rv(X, "COMMENTED", at=t(2))]).ok
+    assert ev(pr(), [rv(X, "APPROVED", at=t(1)), rv(X, "COMMENTED", at=t(2))]).ok
 
 
 def test_author_replies_are_not_reviews():
-    assert cir.evaluate(pr(), [rv(U, "COMMENTED", at=t(1)), rv(X, "APPROVED", at=t(2))]).ok
+    assert ev(pr(), [rv(U, "COMMENTED", at=t(1)), rv(X, "APPROVED", at=t(2))]).ok
 
 
 def test_same_timestamp_uses_review_id_order():
     a = rv(X, "APPROVED", at=t(1), rid=10)
     c = rv(X, "CHANGES_REQUESTED", at=t(1), rid=11)
-    assert not cir.evaluate(pr(), [a, c]).ok
-    assert cir.evaluate(pr(), [{**c, "id": 9}, a]).ok
+    assert not ev(pr(), [a, c]).ok
+    assert ev(pr(), [{**c, "id": 9}, a]).ok
 
 
 def test_pending_draft_is_ignored():
-    assert cir.evaluate(pr(), [{"state": "PENDING"}, rv(X, "APPROVED")]).ok
+    assert ev(pr(), [{"state": "PENDING"}, rv(X, "APPROVED")]).ok
 
 
 @pytest.mark.parametrize("author", ["ouuuv", "dependabot[bot]", "someone"])
 def test_unapproved_author_fails(author):
-    d = cir.evaluate(pr(author), [rv(X, "APPROVED"), rv(U, "APPROVED")])
+    d = ev(pr(author), [rv(X, "APPROVED"), rv(U, "APPROVED")])
     assert not d.ok and "not an approved implementer" in d.reason
 
 
 def test_sha_race_fails_closed():
-    d = cir.evaluate(pr(sha=B), [rv(X, "APPROVED", sha=B)], expected_head_sha=A)
+    d = ev(pr(sha=B), [rv(X, "APPROVED", sha=B)], expected_head_sha=A)
     assert not d.ok and d.reason.startswith("SHA race")
-    assert cir.evaluate(pr(sha=B), [rv(X, "APPROVED", sha=B)], expected_head_sha=B.upper()).ok
+    assert ev(pr(sha=B), [rv(X, "APPROVED", sha=B)], expected_head_sha=B.upper()).ok
 
 
 @pytest.mark.parametrize("bad_pr", [
@@ -115,7 +125,7 @@ def test_sha_race_fails_closed():
 ])
 def test_malformed_pull_request_fails_closed(bad_pr):
     with pytest.raises(cir.InputError):
-        cir.evaluate(bad_pr, [rv(X, "APPROVED")])
+        ev(bad_pr, [rv(X, "APPROVED")])
 
 
 @pytest.mark.parametrize("bad", [
@@ -132,14 +142,14 @@ def test_malformed_pull_request_fails_closed(bad_pr):
 ])
 def test_malformed_review_fails_closed_even_next_to_a_valid_approval(bad):
     with pytest.raises(cir.InputError):
-        cir.evaluate(pr(), [rv(X, "APPROVED"), bad])
+        ev(pr(), [rv(X, "APPROVED"), bad])
 
 
 @pytest.mark.parametrize("reviews", [{}, {"reviews": []}, "", None, 0])
 def test_reviews_not_a_list_fails_closed(reviews):
     # {} and "" iterate as empty: without the explicit list check they would read as "no reviews" (review X10)
     with pytest.raises(cir.InputError, match="not a list"):
-        cir.evaluate(pr(), reviews)
+        ev(pr(), reviews)
 
 
 # --------------------------------------------------------------------------- check CLI
@@ -156,7 +166,7 @@ def test_cli_exit_codes(tmp_path):
     (tmp_path / "no.json").write_text("[]")
     (tmp_path / "bad.json").write_text("{not json")
     (tmp_path / "c.json").write_text(json.dumps([cm(U)]))
-    (tmp_path / "cx.json").write_text(json.dumps([cm(U), cm(X)]))
+    (tmp_path / "cx.json").write_text(json.dumps([cm(U, committer=X)]))
     base = ["check", "--pr-json", str(tmp_path / "pr.json"), "--commits-json", str(tmp_path / "c.json"),
             "--reviews-json"]
     assert _cli("check", "--pr-json", str(tmp_path / "pr.json"), "--commits-json", str(tmp_path / "cx.json"),
@@ -205,9 +215,10 @@ class FakeGitHub:
         self.routes[f"/repos/o/r/{path}"] = (status, body, link)
 
     def pr(self, number, author, sha, reviews, merged_at=None, listed_sha=None, commits=None):
-        self.route(f"pulls/{number}", {**pr(author, sha, number), "merged_at": merged_at})
+        commits = commits if commits is not None else [cm(author, sha=sha)]
+        self.route(f"pulls/{number}", {**pr(author, sha, number, len(commits)), "merged_at": merged_at})
         self.route(f"pulls/{number}/reviews?per_page=100", reviews)
-        self.route(f"pulls/{number}/commits?per_page=100", commits if commits is not None else [cm(author, sha=sha)])
+        self.route(f"pulls/{number}/commits?per_page=100", commits)
         return {"number": number, "user": {"login": author}, "head": {"sha": listed_sha or sha},
                 "merged_at": merged_at}
 
@@ -413,12 +424,12 @@ def test_codeowners_names_exactly_the_two_implementers():
 
 @pytest.mark.parametrize("commits", [[cm(U), cm(X)], [cm(U, committer=X)], [cm(X)]])
 def test_a_reviewer_who_wrote_or_committed_a_commit_cannot_approve(commits):
-    d = cir.evaluate(pr(U), [rv(X, "APPROVED")], commits=commits)
+    d = ev(pr(U), [rv(X, "APPROVED")], commits=commits)
     assert not d.ok and "authored or committed" in d.reason
 
 
 def test_web_flow_committer_is_not_a_person():
-    assert cir.evaluate(pr(U), [rv(X, "APPROVED")], commits=[cm(U, committer="web-flow")]).ok
+    assert ev(pr(U), [rv(X, "APPROVED")], commits=[cm(U, committer="web-flow")]).ok
 
 
 @pytest.mark.parametrize("commits", [[], None, {}, [cm(None)], [{"author": {"login": U}}], ["x"]])
@@ -426,7 +437,7 @@ def test_missing_or_unattributable_commits_fail_closed(commits):
     if commits is None:  # None means "not supplied" to evaluate; the audit and CLI never pass None
         commits = "not a list"
     with pytest.raises(cir.InputError):
-        cir.evaluate(pr(U), [rv(X, "APPROVED")], commits=commits)
+        ev(pr(U), [rv(X, "APPROVED")], commits=commits)
 
 
 def test_audit_reads_commits_and_rejects_reviewer_commits(gh):
@@ -435,3 +446,82 @@ def test_audit_reads_commits_and_rejects_reviewer_commits(gh):
     rep = _audit(gh)
     assert rep["open"][0]["ok"] is False and "authored or committed" in rep["open"][0]["reason"]
     assert any(path.startswith("/repos/o/r/pulls/60/commits") for path, _ in gh.requests)
+
+
+# --------------------------------------------------------------------------- review of 77f2c30 (uooouy, 2026-12-19)
+
+
+def test_commits_argument_is_mandatory():
+    # leaving out the commit list must not silently skip the reviewer-commit rule
+    with pytest.raises(TypeError):
+        cir.evaluate(pr(), [rv(X, "APPROVED")])  # noqa
+
+
+def test_audit_merged_pr_with_a_reviewer_commit_is_a_violation(gh):
+    # review mutant N2: the merged loop must read commits too; it is the only loop that fails the job
+    gh.route(OPEN, [])
+    gh.route(CLOSED, [gh.pr(61, U, A, [rv(X, "APPROVED")], merged_at="2026-12-19T09:00:00Z",
+                            commits=[cm(U), cm(X)])])
+    rep = _audit(gh)
+    assert not rep["ok"] and rep["merged_violations"] == [61]
+    assert "authored or committed" in rep["merged"][0]["reason"]
+
+
+@pytest.mark.parametrize("declared, n", [(2, 1), (1, 2), (300, 250), (251, 251)])
+def test_partial_or_capped_commit_list_fails_closed(declared, n):
+    with pytest.raises(cir.InputError, match="partial list"):
+        cir.evaluate(pr(commits=declared), [rv(X, "APPROVED")], commits=[cm(U)] * n)
+
+
+def test_exactly_the_api_cap_is_accepted_when_complete():
+    assert cir.evaluate(pr(commits=250), [rv(X, "APPROVED")], commits=[cm(U)] * 250).ok
+
+
+@pytest.mark.parametrize("declared", [None, 0, -1, "1", True])
+def test_missing_commit_count_fails_closed(declared):
+    p = pr()
+    p["commits"] = declared
+    with pytest.raises(cir.InputError, match="commits count"):
+        cir.evaluate(p, [rv(X, "APPROVED")], commits=[cm(U)])
+
+
+def test_audit_refuses_a_listing_shorter_than_the_declared_count(gh):
+    gh.route(OPEN, [gh.pr(1, U, A, [rv(X, "APPROVED")])])
+    gh.route("pulls/1", {**pr(U, A, 1, 300), "merged_at": None})  # declares 300; listing has 1
+    gh.route(CLOSED, [])
+    with pytest.raises(cir.InputError, match="partial list"):
+        _audit(gh)
+
+
+@pytest.mark.parametrize("message", [
+    "fix\n\nCo-authored-by: xuuux-voox <334893315+xuuux-voox@users.noreply.github.com>",
+    "fix\n\nco-authored-by: Someone <xuuux-voox@users.noreply.github.com>",
+    "fix\n\nCo-Authored-By: XUUUX-VOOX <someone@example.com>",
+])
+def test_reviewer_as_co_author_cannot_approve(message):
+    d = ev(pr(U), [rv(X, "APPROVED")], commits=[cm(U, message=message)])
+    assert not d.ok and "co-authored" in d.reason
+
+
+@pytest.mark.parametrize("message", [
+    "fix\n\nCo-authored-by: Perplexity <noreply@perplexity.ai>",
+    "fix\n\nCo-authored-by: uooouy <368474296+uooouy@users.noreply.github.com>",  # the author themself
+    "mentions xuuux-voox in the body but has no trailer",
+])
+def test_other_co_authors_do_not_block(message):
+    assert ev(pr(U), [rv(X, "APPROVED")], commits=[cm(U, message=message)]).ok
+
+
+@pytest.mark.parametrize("meta", [None, {}, {"message": None}, "x"])
+def test_commit_without_message_fails_closed(meta):
+    c = cm(U)
+    c["commit"] = meta
+    with pytest.raises(cir.InputError, match="commit.message"):
+        ev(pr(U), [rv(X, "APPROVED")], commits=[c])
+
+
+def test_commit_helper_rejects_an_empty_list_on_its_own():
+    # defence in depth: evaluate() already rejects declared < 1, so an empty list is also caught by the count
+    # check; the helper must still refuse it if called with declared == 0 (mutant I4)
+    with pytest.raises(cir.InputError, match="non-empty"):
+        cir._commit_logins([], 0)

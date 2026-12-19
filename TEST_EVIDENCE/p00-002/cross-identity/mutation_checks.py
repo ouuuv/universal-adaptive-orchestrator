@@ -24,7 +24,7 @@ MUTANTS = {
         "expected_head_sha=listed_sha, commits=gh.get_list(f\"pulls/{number}/commits\"))\n        merged_results",
         "commits=gh.get_list(f\"pulls/{number}/commits\"))\n        merged_results"),
     "X10 reviews need not be a list": ("    if not isinstance(reviews, list):", "    if False:"),
-    "I1 reviewer-authored commits ignored": ("        if required in _commit_logins(commits):", "        if False:"),
+    "I1 reviewer-authored commits ignored": ("    if required in _commit_logins(commits, declared):", "    if False:"),
     "I2 committer identity ignored": ("            if login != \"web-flow\":", "            if False:"),
     "I3 unlinked commit authors accepted": (
         '        logins.add(_login(c.get("author"), f"commit {i} author (unlinked authors cannot be attributed)"))',
@@ -32,6 +32,23 @@ MUTANTS = {
     "I4 empty commit list accepted": ("    if not isinstance(commits, list) or not commits:", "    if not isinstance(commits, list):"),
     "I5 audit does not read commits": ('        d = evaluate(pr, reviews, expected_head_sha=listed_sha, commits=gh.get_list(f"pulls/{number}/commits"))\n        open_results',
                                        '        d = evaluate(pr, reviews, expected_head_sha=listed_sha)\n        open_results'),
+    # added after review of 77f2c30 (uooouy, 2026-12-19)
+    "N2 merged audit does not read commits": (
+        '        d = evaluate(pr, reviews, expected_head_sha=listed_sha, commits=gh.get_list(f"pulls/{number}/commits"))\n        merged_results',
+        '        d = evaluate(pr, reviews, expected_head_sha=listed_sha, commits=[{"sha": "0" * 40, "author": pr["user"], "committer": None, "commit": {"message": ""}}] * pr["commits"])\n        merged_results'),
+    "C1 commits optional again": ("expected_head_sha: str | None = None, *, commits: Any)",
+                                  "expected_head_sha: str | None = None, *, commits: Any = None)"),
+    "C2 partial commit list accepted": ("    if len(commits) != declared:", "    if False:"),
+    "C3 API cap ignored": ("    if declared > COMMITS_API_CAP:", "    if False:"),
+    "C4 declared count not validated": (
+        "    if not isinstance(declared, int) or isinstance(declared, bool) or declared < 1:",
+        "    if declared is None:"),
+    "C5 co-author trailers ignored": ('        logins |= _co_author_logins(meta["message"])', "        pass"),
+    "C6 co-author by name ignored": ("match.group(1) if match else None, name.strip().lower()",
+                                     "match.group(1) if match else None,"),
+    "C7 commit message not required": (
+        '        if not isinstance(meta, dict) or not isinstance(meta.get("message"), str):\n            raise',
+        '        if not isinstance(meta, dict) or not isinstance(meta.get("message"), str):\n            meta = {"message": ""}\n        if False:\n            raise'),
 }
 original = TOOL.read_text()
 result = {"KILLED": 0, "SURVIVED": 0, "CRASH": 0, "TIMEOUT": 0}

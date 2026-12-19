@@ -1,8 +1,9 @@
 # Cross-identity review (UAO-P00-002)
 
 Decision record: [`roadmap/decisions/2026-12-18_OWNER_DIRECTIVE_REV3.md`](../roadmap/decisions/2026-12-18_OWNER_DIRECTIVE_REV3.md)
-(REV3 §5, §7.6 and §8; this decides OD-06 of the owner-decision register, while OD-01, the identity of the owner
-account, stays open).
+(REV3 §5, §7.6 and §8). REV3 directs the rule below. It does not formally decide OD-06 of the owner-decision
+register: OD-06 depends on OD-01 (the identity of the owner account), which stays open, and the record is an agent
+transcription that the repository cannot verify.
 
 Rule: a change by `uooouy` needs a formal GitHub review in state `APPROVED` from `xuuux-voox`, and a change by
 `xuuux-voox` needs one from `uooouy`. The approval must be on the current head SHA. It must not be dismissed or
@@ -34,6 +35,16 @@ can count is therefore the counterpart's.
   `require_last_push_approval` covers the last pusher natively. A login says which credential was used, not which
   agent or person wrote the change. That is exactly how PR #60 failed: author-side work was pushed under the
   reviewer's credential after the sandbox identity was switched.
+  - Attribution comes from the commit e-mail that GitHub maps to a login, and that e-mail can be set freely.
+    Forging the reviewer's e-mail only blocks the PR (fail closed). The reverse case cannot be detected: commits
+    written by the reviewer but recorded under the author's e-mail and pushed with the author's credential look
+    exactly like the author's own work. No commit in this repository is signed, so there is no stronger signal.
+    The remaining control against that is procedural.
+  - `Co-authored-by` trailers are also checked: a trailer that names the required reviewer by noreply address or
+    by login fails the PR. Trailers that name other parties (for example tooling) are ignored.
+  - The commit list must be complete. `GET /pulls/{n}/commits` returns at most 250 commits, so the evaluator
+    compares the list with the PR's own `commits` count and fails closed when they differ or the count is above
+    250.
 - **Not a check of direct pushes.** A push to `main` without a PR is prevented by branch protection, and the
   audit does not detect it.
 
@@ -58,7 +69,8 @@ only when the diff changes, so the checker accepts such a carried-forward approv
 
 The following cases fail closed: an unknown review state; a missing or malformed author, SHA, review id, commit id
 or timestamp; any non-200 API response; a non-JSON or wrongly shaped body; a pagination link outside the API; more
-than 50 pages; a head SHA that changed between the listing and the detail read (SHA race); a missing token. The
+than 50 pages; a commit list that is missing, unattributable, without `commit.message`, or shorter or longer than
+the PR's `commits` count (or a PR with more than 250 commits); a head SHA that changed between the listing and the detail read (SHA race); a missing token. The
 `check` command exits with 0 for pass, 1 for a violation, and 2 for an input or API error.
 
 ## Bootstrap (one time)

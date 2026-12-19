@@ -57,7 +57,7 @@ xuuux-voox → uooouy
 
 | Register item (PR #57) | Effect of REV3 |
 |---|---|
-| OD-06: CODEOWNERS and required reviews | **Decided by REV3 §5, §7.6 and §8.** Both accounts are implementer identities with mutual review, at least 1 required review, and code-owner review required. |
+| OD-06: CODEOWNERS and required reviews | **Directed by REV3 §5, §7.6 and §8, not formally DECIDED.** REV3 directs that both accounts are implementer identities with mutual review, at least 1 required review, and code-owner review required. In the register (PR #57) OD-06 depends on OD-01, which is still open, and a DECIDED status needs a record from the confirmed owner. This record is an agent transcription that the repository cannot verify (see Verification limit), so OD-06 stays OPEN in the register until OD-01 is decided and the owner confirms. |
 | OD-01: which account holds the owner role | **Still open.** REV3 says that `xuuux-voox` is *approved by the owner* as admin; it does not say that `xuuux-voox` *is* the owner. It also makes `xuuux-voox` the required reviewer for `uooouy`, which supersedes the sentence in `EXECUTION_STATUS.md` ("the account is the owner's and not an independent reviewer") for reviews made from 2026-12-18. |
 | OD-02 .. OD-05, OD-07 .. OD-09 | Not decided by this record. |
 
