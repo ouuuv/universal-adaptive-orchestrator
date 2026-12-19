@@ -1,0 +1,49 @@
+name: cross-identity-audit
+
+# UAO-P00-002: independent audit of the cross-identity review rule.
+#
+# Only trusted triggers. schedule and workflow_dispatch run this file from the default branch, and push runs it
+# from a commit that is already on main. There is deliberately no pull_request, pull_request_review or
+# pull_request_target trigger: the first two run the workflow file from the PR merge ref, so a PR could edit
+# this file and forge the result, and the third is blocked by GitHub in public repositories by default
+# (governance/CROSS_IDENTITY_REVIEW.md). The authoritative merge gate is branch protection on main; this job
+# produces the evidence and fails if any PR merged after the cutover lacks the counterpart approval.
+#
+# Nothing from a pull request is checked out or executed, and no PR data is interpolated into a shell command.
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: cross-identity-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: cross-identity-audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Audit open and merged pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 tools/cross_identity_review.py audit --repo "$REPO" --summary "$GITHUB_STEP_SUMMARY" > audit.json
+      - name: Keep the audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cross-identity-audit
+          path: audit.json
+          if-no-files-found: warn

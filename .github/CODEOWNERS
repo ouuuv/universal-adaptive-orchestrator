@@ -1,2 +1,9 @@
-# Default owner for everything in the repository.
-* @uooouy
+# UAO-P00-002 (decision: roadmap/decisions/2026-12-18_OWNER_DIRECTIVE_REV3.md, sections 5, 7.6 and 8).
+# GitHub treats listed owners as alternatives and never lets an author approve their own PR. With exactly these
+# two owners, the counterpart account is the only possible code-owner approver, once branch protection sets
+# require_code_owner_reviews. That setting is enabled after this file is on main
+# (see governance/CROSS_IDENTITY_REVIEW.md, Bootstrap). Until then this file has no enforcing effect.
+# ouuuv is an Organization and cannot review. Both accounts are operated by AI agents, so their mutual review is
+# not human review.
+# The rule is re-checked from trusted code by .github/workflows/cross-identity-audit.yml.
+* @uooouy @xuuux-voox
